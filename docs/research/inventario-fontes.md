@@ -136,7 +136,9 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 - **Projetos:** 35
 - **Sessoes:** 510 (+ 3.407 subagents)
 - **Linhas JSONL:** 196.324
-- **Periodo:** a confirmar no notebook de inventario
+- **Periodo sessoes completas:** 24/fev/2026 a 26/mar/2026 (~1 mes). Sessoes de jan/2026 foram limpas pelo cleanup automatico.
+- **Periodo history.jsonl:** 30/nov/2025 a 26/mar/2026 (~4 meses). Registra cada prompt digitado (sem respostas), 10.094 entries.
+- **Inicio do uso:** jan/2026 (diretorios de projeto criados em 13/jan, mas sessoes nao sobreviveram)
 - **Modelo:** claude-opus-4-6
 
 ### Estrutura
