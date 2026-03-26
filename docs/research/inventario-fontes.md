@@ -140,7 +140,20 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 - **Backup encontrado:** `~/Desktop/local-workbench/My PROJECTS/Docs & Orgs/projects/`. 451 sessoes, 16/fev a 2/mar/2026. Contem 328 sessoes unicas nao presentes no live.
 - **Total combinado:** 838 sessoes unicas, 16/fev a 26/mar/2026.
 - **Periodo history.jsonl:** 30/nov/2025 a 26/mar/2026 (~4 meses). Registra cada prompt digitado (sem respostas), 10.094 entries.
-- **Inicio do uso:** jan/2026 (diretorios de projeto criados em 13/jan, mas sessoes nao sobreviveram — nem no backup)
+- **Inicio do uso:** jan/2026 (diretorios de projeto criados em 13/jan, mas sessoes nao sobreviveram — nem no backup). Estimativa de sessoes perdidas abaixo.
+
+### Estimativa de dados perdidos (jan/2026)
+
+Baseado no `history.jsonl` que registra cada prompt desde nov/2025:
+
+| Periodo | Prompts (history.jsonl) | Sessoes estimadas | Sessoes completas | Status |
+|---|---|---|---|---|
+| nov/2025 | 1 | 1 | 0 | Perdidas |
+| dez/2025 | 308 | 8 | 0 | Perdidas |
+| jan/2026 | 1.746 | 220 | 0 | Perdidas |
+| fev/2026 | 3.002 | 333 | ~333 | Maioria recuperada (live + backup) |
+| mar/2026 | 5.043 | 231 | ~231 | Live |
+| **Total** | **10.100** | **793** | **838** | ~229 sessoes perdidas (nov-jan) |
 - **Modelo:** claude-opus-4-6
 
 ### Estrutura
