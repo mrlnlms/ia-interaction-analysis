@@ -1,0 +1,20 @@
+[project]
+name = "ai-interaction-analysis"
+version = "0.1.0"
+description = "Estudo longitudinal de interacao humano-AI"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=2.2",
+    "pyarrow>=15.0",
+    "duckdb>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
