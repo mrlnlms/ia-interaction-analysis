@@ -7,7 +7,7 @@ from typing import Optional
 import pandas as pd
 
 
-VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code")
+VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek")
 VALID_ROLES = ("user", "assistant", "system")
 
 
@@ -42,6 +42,7 @@ class Message:
     token_count: Optional[int] = None
     word_count: Optional[int] = None
     language: Optional[str] = None
+    attachment_names: Optional[str] = None
 
     def __post_init__(self):
         if self.source not in VALID_SOURCES:

@@ -161,6 +161,53 @@ def test_conversation_projects_to_df():
     assert df.iloc[0]["confidence"] == 0.85
 
 
+def test_message_with_attachments():
+    """attachment_names armazena JSON array de nomes de arquivo."""
+    import json
+    files = ["relatorio.pdf", "screenshot.png"]
+    msg = Message(
+        message_id="msg_1",
+        conversation_id="deepseek_1",
+        source="deepseek",
+        sequence=1,
+        role="user",
+        content="Analise este arquivo",
+        model="deepseek-chat",
+        created_at=pd.Timestamp("2025-01-29"),
+        attachment_names=json.dumps(files),
+    )
+    d = msg.to_dict()
+    parsed = json.loads(d["attachment_names"])
+    assert parsed == ["relatorio.pdf", "screenshot.png"]
+
+
+def test_message_without_attachments():
+    msg = Message(
+        message_id="msg_1",
+        conversation_id="claude_1",
+        source="claude_ai",
+        sequence=1,
+        role="user",
+        content="Hello",
+        model=None,
+        created_at=pd.Timestamp("2026-01-01"),
+    )
+    assert msg.attachment_names is None
+
+
+def test_deepseek_is_valid_source():
+    conv = Conversation(
+        conversation_id="deepseek_1",
+        source="deepseek",
+        title="Test",
+        created_at=pd.Timestamp("2025-01-29"),
+        updated_at=pd.Timestamp("2025-01-29"),
+        message_count=2,
+        model="deepseek-chat",
+    )
+    assert conv.source == "deepseek"
+
+
 def test_invalid_source_raises():
     """source invalido deve levantar ValueError."""
     with pytest.raises(ValueError, match="source"):
