@@ -79,8 +79,9 @@ O script esta embutido nos notebooks de inventario. Para referencia, o projeto o
 | Conta | Status | Notebooks |
 |---|---|---|
 | hello.marlonlemes@gmail.com | Extraida (90 notebooks) | `docs/research/notebooklm-inventario.md` |
-| marloonlemes@gmail.com | Extraida (48 notebooks, sem links) | `docs/research/notebooklm-inventario-marloonlemes.md` |
-| **Total** | **138 notebooks** | |
+| marloonlemes@gmail.com | Extraida (46 notebooks) | `docs/research/notebooklm-inventario-marloonlemes.md` |
+| marlon.lemes@more.design | Extraida (11 notebooks) | `docs/research/notebooklm-inventario-more-design.md` |
+| **Total** | **147 notebooks** | |
 
 ## Mapeamento pro projeto
 
