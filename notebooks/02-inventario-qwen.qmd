@@ -1,0 +1,105 @@
+---
+title: "Inventario — Qwen"
+format: html
+---
+
+## Conversas
+
+```{python}
+import json
+import pandas as pd
+from datetime import datetime
+
+with open("../data/raw/Qwen Data March 26/Qwen Chat Export.json") as f:
+    raw = json.load(f)
+
+data = raw["data"]
+
+rows = []
+for conv in data:
+    msgs = conv["chat"]["messages"]
+    timestamps = [m["timestamp"] for m in msgs if m.get("timestamp")]
+    has_files = any(m.get("files") for m in msgs)
+    file_names = []
+    for m in msgs:
+        if m.get("files"):
+            file_names.extend(f.get("name", "") for f in m["files"])
+
+    models_used = sorted(set(
+        m["model"] for m in msgs if m.get("model")
+    ))
+
+    rows.append({
+        "id": conv["id"][:8],
+        "title": (conv["title"] or "(sem titulo)")[:60],
+        "started": datetime.fromtimestamp(min(timestamps)) if timestamps else None,
+        "ended": datetime.fromtimestamp(max(timestamps)) if timestamps else None,
+        "messages": len(msgs),
+        "models": ", ".join(models_used) if models_used else None,
+        "has_attachments": has_files,
+        "attachment_count": len(file_names),
+    })
+
+df = (
+    pd.DataFrame(rows)
+    .assign(
+        started=lambda x: pd.to_datetime(x["started"]),
+        ended=lambda x: pd.to_datetime(x["ended"]),
+        duration=lambda x: (x["ended"] - x["started"]).apply(
+            lambda d: f"{int(d.total_seconds()//3600)}h{int((d.total_seconds()%3600)//60):02d}m"
+            if pd.notna(d) else None
+        ),
+    )
+    .sort_values("started")
+    .reset_index(drop=True)
+)
+
+print(f"Total: {len(df)} conversas")
+print(f"Periodo: {df['started'].min().date()} a {df['ended'].max().date()}")
+print(f"Com attachments: {df['has_attachments'].sum()}")
+print(f"Total arquivos enviados: {df['attachment_count'].sum()}")
+```
+
+```{python}
+pd.set_option("display.max_rows", None)
+df[["id", "title", "started", "ended", "duration", "messages", "models", "has_attachments"]]
+```
+
+## Resumo por mes
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["started"].dt.to_period("M"))
+    .groupby("month")
+    .agg(
+        conversas=("id", "count"),
+        mensagens=("messages", "sum"),
+        com_attachments=("has_attachments", "sum"),
+    )
+)
+monthly
+```
+
+## Modelos utilizados
+
+```{python}
+from collections import Counter
+
+model_counts = Counter()
+for conv in data:
+    for m in conv["chat"]["messages"]:
+        if m.get("model"):
+            model_counts[m["model"]] += 1
+
+pd.DataFrame(
+    model_counts.most_common(),
+    columns=["model", "mensagens"]
+)
+```
+
+## Conversas com attachments
+
+```{python}
+df[df["has_attachments"]][["title", "started", "messages", "attachment_count"]]
+```
