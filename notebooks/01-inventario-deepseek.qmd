@@ -1,0 +1,73 @@
+---
+title: "Inventario — DeepSeek"
+format: html
+---
+
+## Conversas
+
+```{python}
+import json
+import pandas as pd
+
+with open("../data/raw/DeepSeek Data Mar 27 2026/conversations.json") as f:
+    data = json.load(f)
+
+rows = []
+for conv in data:
+    messages = [
+        v["message"] for v in conv["mapping"].values()
+        if v["message"] is not None
+    ]
+    timestamps = [m["inserted_at"] for m in messages]
+    has_files = any(m["files"] for m in messages)
+
+    rows.append({
+        "id": conv["id"][:8],
+        "title": conv["title"][:60] if conv["title"] else "(sem titulo)",
+        "started": min(timestamps) if timestamps else None,
+        "ended": max(timestamps) if timestamps else None,
+        "messages": len(messages),
+        "model": messages[0]["model"] if messages else None,
+        "has_attachments": has_files,
+    })
+
+df = (
+    pd.DataFrame(rows)
+    .assign(
+        started=lambda x: pd.to_datetime(x["started"]),
+        ended=lambda x: pd.to_datetime(x["ended"]),
+    )
+    .sort_values("started")
+    .reset_index(drop=True)
+)
+
+print(f"Total: {len(df)} conversas")
+print(f"Periodo: {df['started'].min().date()} a {df['ended'].max().date()}")
+print(f"Com attachments: {df['has_attachments'].sum()}")
+```
+
+```{python}
+df
+```
+
+## Resumo por mes
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["started"].dt.to_period("M"))
+    .groupby("month")
+    .agg(
+        conversas=("id", "count"),
+        mensagens=("messages", "sum"),
+        com_attachments=("has_attachments", "sum"),
+    )
+)
+monthly
+```
+
+## Conversas com attachments
+
+```{python}
+df[df["has_attachments"]][["title", "started", "messages"]]
+```
