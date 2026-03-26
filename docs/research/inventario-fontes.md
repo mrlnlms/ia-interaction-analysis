@@ -83,7 +83,48 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 
 ## Claude.ai
 
-**Status:** aguardando exploracao. Arquivo estimado em 250MB+.
+- **Arquivos:** `data/raw/Claude Data Mar 26 2026/` — conversations.json (292MB), memories.json, projects.json, users.json
+- **Conversas:** 1.008 (991 com mensagens, 17 vazias)
+- **Mensagens:** 24.947
+- **Periodo:** nov/2024 a mar/2026
+- **Modelo:** nao exportado nas mensagens (lacuna)
+
+### Estrutura
+- Lista de conversas, cada uma com `uuid`, `name`, `summary`, `created_at`, `updated_at`, `chat_messages`
+- Mensagens em lista (nao arvore): cada msg tem `uuid`, `sender`, `content`, `attachments`, `files`
+- Role: `human` (user) / `assistant`
+- Conteudo: `content` e uma lista de blocks, cada um com `type` e `text`
+- Content types: `text`, `tool_use`, `tool_result`, `token_budget`
+- Timestamps: ISO string com timezone (UTC)
+
+### Metadados extras
+- **projects.json:** 85 projects nativos do Claude.ai com nome, descricao, docs. Util para tagging de conversation_projects.
+- **memories.json:** memoria conversacional do Claude (5.211 chars) + 38 project memories. Resume o que o Claude aprendeu sobre o usuario.
+- **attachments:** 1.338 mensagens com attachments (paste.txt com extracted_content)
+- **files:** 2.544 mensagens com files (file_name)
+- **citations:** presente nos content blocks
+- **tool_use/tool_result:** artifacts e ferramentas usadas no Claude.ai
+
+### Mapeamento pro schema unificado
+| Claude.ai | Schema |
+|---|---|
+| `conversation.uuid` | `conversation_id` = `claude_{uuid}` |
+| `sender = "human"` | `role = "user"` |
+| `sender = "assistant"` | `role = "assistant"` |
+| Nao disponivel | `model` (lacuna no export) |
+| `content[].text` (type=text) | `content` |
+| `message.created_at` | `created_at` |
+| Indice na lista | `sequence` |
+| `files[].file_name` + `attachments[].file_name` | `attachment_names` (JSON array) |
+
+### Dados extras nao no schema v1 (preservar pra futuro)
+- Projects nativos (85) — mapear pra conversation_projects
+- Memories — analise qualitativa do que a AI "aprendeu"
+- Citations nos content blocks
+- tool_use/tool_result — artifacts criados
+- Attachments com extracted_content (conteudo do arquivo inline)
+
+---
 
 ## ChatGPT
 
