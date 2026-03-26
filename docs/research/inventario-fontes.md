@@ -136,9 +136,11 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 - **Projetos:** 35
 - **Sessoes:** 510 (+ 3.407 subagents)
 - **Linhas JSONL:** 196.324
-- **Periodo sessoes completas:** 24/fev/2026 a 26/mar/2026 (~1 mes). Sessoes de jan/2026 foram limpas pelo cleanup automatico.
+- **Periodo sessoes completas (live):** 24/fev/2026 a 26/mar/2026. 510 sessoes em `~/.claude/projects/`.
+- **Backup encontrado:** `~/Desktop/local-workbench/My PROJECTS/Docs & Orgs/projects/`. 451 sessoes, 16/fev a 2/mar/2026. Contem 328 sessoes unicas nao presentes no live.
+- **Total combinado:** 838 sessoes unicas, 16/fev a 26/mar/2026.
 - **Periodo history.jsonl:** 30/nov/2025 a 26/mar/2026 (~4 meses). Registra cada prompt digitado (sem respostas), 10.094 entries.
-- **Inicio do uso:** jan/2026 (diretorios de projeto criados em 13/jan, mas sessoes nao sobreviveram)
+- **Inicio do uso:** jan/2026 (diretorios de projeto criados em 13/jan, mas sessoes nao sobreviveram — nem no backup)
 - **Modelo:** claude-opus-4-6
 
 ### Estrutura
