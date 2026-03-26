@@ -19,5 +19,8 @@ build/
 .quarto/
 *_files/
 
+# Superpowers (specs e plans locais)
+docs/superpowers/
+
 # OS
 .DS_Store
