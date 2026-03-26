@@ -132,4 +132,61 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 
 ## Claude Code
 
-**Status:** aguardando exploracao. Sessoes em `~/.claude/` como JSONL.
+- **Localizacao:** `~/.claude/projects/` (fonte live, nao snapshot estático)
+- **Projetos:** 35
+- **Sessoes:** 510 (+ 3.407 subagents)
+- **Linhas JSONL:** 196.324
+- **Periodo:** a confirmar no notebook de inventario
+- **Modelo:** claude-opus-4-6
+
+### Estrutura
+- Um diretorio por projeto (path do diretorio encodado como nome)
+- Cada sessao e um arquivo JSONL ou diretorio com JSONL + subagents/
+- Cada linha JSONL e um evento com `type`, `timestamp`, `sessionId`, `message`
+- Types: user, assistant, system, progress, file-history-snapshot, queue-operation, custom-title, agent-name, worktree-state
+
+### Metadados por evento
+- `type`: user/assistant/system/progress
+- `sessionId`: id da sessao
+- `timestamp`: ISO string UTC
+- `cwd`: diretorio de trabalho
+- `gitBranch`: branch git ativa
+- `version`: versao do Claude Code
+- `parentUuid`: arvore de mensagens
+- `permissionMode`: modo de permissoes
+- `message.role`, `message.content` (text, tool_use, tool_result, thinking)
+- `message.model`: modelo usado
+- `message.usage`: tokens detalhados (input, output, cache_creation, cache_read)
+
+### Metadados extras (mais ricos que qualquer outra fonte)
+- **Tool calls completos:** nome da ferramenta, input, resultado
+- **Thinking blocks:** raciocinio interno do modelo (com signature)
+- **Token usage detalhado:** input, output, cache creation, cache read, service tier
+- **File history snapshots:** estado dos arquivos modificados
+- **Subagents:** sessoes de agentes despachados, com proprio JSONL
+- **Git context:** branch, cwd por mensagem
+- **Progress events:** streaming de tool calls
+
+### Mapeamento pro schema unificado
+| Claude Code | Schema |
+|---|---|
+| Diretorio do projeto | Derivar project name |
+| `sessionId` | `conversation_id` = `claude_code_{sessionId}` |
+| `type = "user"` | `role = "user"` |
+| `type = "assistant"` | `role = "assistant"` |
+| `message.model` | `model` |
+| `message.content` (text blocks) | `content` |
+| `timestamp` | `created_at` |
+| Ordem no JSONL | `sequence` |
+| Tool use blocks | `claude_code_events` (event_type, tool_name, etc.) |
+
+### Dados extras nao no schema v1 (preservar pra futuro)
+- Thinking blocks (raciocinio interno)
+- Token usage detalhado por mensagem
+- File history snapshots
+- Subagent sessions (recursivo)
+- Git branch/cwd context
+- Progress events (streaming)
+
+### Nota sobre fonte live
+Diferente das outras fontes (exports estaticos), os dados do Claude Code estao em `~/.claude/` e crescem conforme uso. Para reprodutibilidade, considerar criar snapshot em `data/raw/` em momento futuro.

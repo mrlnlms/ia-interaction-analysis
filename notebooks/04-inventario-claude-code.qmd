@@ -1,0 +1,163 @@
+---
+title: "Inventario — Claude Code"
+format: html
+---
+
+## Sessoes
+
+Dados lidos direto de `~/.claude/projects/` (fonte live, nao snapshot).
+
+```{python}
+import json
+from pathlib import Path
+from datetime import datetime
+import pandas as pd
+
+projects_dir = Path.home() / ".claude" / "projects"
+
+rows = []
+for proj_dir in sorted(projects_dir.iterdir()):
+    if not proj_dir.is_dir():
+        continue
+
+    project_name = proj_dir.name.replace("-Users-mosx-Desktop-", "").replace("-Users-mosx-", "~")
+
+    # Sessoes JSONL (diretas e em subpastas)
+    jsonl_files = list(proj_dir.glob("*.jsonl"))
+    for sess_dir in proj_dir.iterdir():
+        if sess_dir.is_dir() and (sess_dir / "subagents").exists() is False:
+            jsonl_files.extend(sess_dir.glob("*.jsonl"))
+
+    for jf in proj_dir.glob("*.jsonl"):
+        session_id = jf.stem[:8]
+        timestamps = []
+        user_msgs = 0
+        assistant_msgs = 0
+        tool_calls = 0
+        models = set()
+
+        with open(jf) as f:
+            for line in f:
+                try:
+                    obj = json.loads(line)
+                except:
+                    continue
+
+                t = obj.get("type")
+                ts = obj.get("timestamp")
+                if ts:
+                    timestamps.append(ts)
+
+                if t == "user":
+                    user_msgs += 1
+                elif t == "assistant":
+                    assistant_msgs += 1
+                    msg = obj.get("message", {})
+                    model = msg.get("model")
+                    if model:
+                        models.add(model)
+                    # Contar tool_use nos content blocks
+                    for block in msg.get("content", []):
+                        if isinstance(block, dict) and block.get("type") == "tool_use":
+                            tool_calls += 1
+
+        if not timestamps:
+            continue
+
+        ts_parsed = sorted([
+            datetime.fromisoformat(t.replace("Z", "+00:00"))
+            for t in timestamps
+        ])
+
+        # Contar subagents
+        sub_dir = jf.parent / jf.stem / "subagents"
+        subagent_count = len(list(sub_dir.glob("*.jsonl"))) if sub_dir.exists() else 0
+
+        rows.append({
+            "project": project_name[:40],
+            "session": session_id,
+            "started": ts_parsed[0],
+            "ended": ts_parsed[-1],
+            "user_msgs": user_msgs,
+            "assistant_msgs": assistant_msgs,
+            "tool_calls": tool_calls,
+            "subagents": subagent_count,
+            "model": ", ".join(sorted(models - {"<synthetic>"})) or None,
+        })
+
+df = (
+    pd.DataFrame(rows)
+    .assign(
+        started=lambda x: pd.to_datetime(x["started"], utc=True).dt.tz_localize(None),
+        ended=lambda x: pd.to_datetime(x["ended"], utc=True).dt.tz_localize(None),
+        duration=lambda x: (x["ended"] - x["started"]).apply(
+            lambda d: f"{int(d.total_seconds()//3600)}h{int((d.total_seconds()%3600)//60):02d}m"
+            if pd.notna(d) else None
+        ),
+    )
+    .sort_values("started")
+    .reset_index(drop=True)
+)
+
+print(f"Total: {len(df)} sessoes em {df['project'].nunique()} projetos")
+print(f"Periodo: {df['started'].min().date()} a {df['ended'].max().date()}")
+print(f"Total mensagens user: {df['user_msgs'].sum()}")
+print(f"Total mensagens assistant: {df['assistant_msgs'].sum()}")
+print(f"Total tool calls: {df['tool_calls'].sum()}")
+print(f"Total subagents: {df['subagents'].sum()}")
+```
+
+```{python}
+pd.set_option("display.max_rows", None)
+df[["project", "session", "started", "ended", "duration", "user_msgs", "assistant_msgs", "tool_calls", "subagents", "model"]]
+```
+
+## Resumo por projeto
+
+```{python}
+by_project = (
+    df
+    .groupby("project")
+    .agg(
+        sessoes=("session", "count"),
+        mensagens_user=("user_msgs", "sum"),
+        mensagens_assistant=("assistant_msgs", "sum"),
+        tool_calls=("tool_calls", "sum"),
+        subagents=("subagents", "sum"),
+        primeira=("started", "min"),
+        ultima=("ended", "max"),
+    )
+    .sort_values("ultima", ascending=False)
+)
+by_project
+```
+
+## Resumo por mes
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["started"].dt.to_period("M"))
+    .groupby("month")
+    .agg(
+        sessoes=("session", "count"),
+        user_msgs=("user_msgs", "sum"),
+        assistant_msgs=("assistant_msgs", "sum"),
+        tool_calls=("tool_calls", "sum"),
+    )
+)
+monthly
+```
+
+## Sessoes mais longas
+
+```{python}
+(
+    df
+    .assign(
+        duration_min=lambda x: (x["ended"] - x["started"]).dt.total_seconds() / 60
+    )
+    .nlargest(15, "duration_min")
+    [["project", "started", "duration", "user_msgs", "tool_calls", "subagents"]]
+)
+```
