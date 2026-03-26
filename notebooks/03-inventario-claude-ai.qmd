@@ -1,0 +1,115 @@
+---
+title: "Inventario — Claude.ai"
+format: html
+---
+
+## Conversas
+
+```{python}
+import json
+import pandas as pd
+
+with open("../data/raw/Claude Data Mar 26 2026/conversations.json") as f:
+    data = json.load(f)
+
+rows = []
+for conv in data:
+    msgs = conv["chat_messages"]
+    if not msgs:
+        continue
+
+    timestamps = [m["created_at"] for m in msgs if m.get("created_at")]
+    has_files = any(m["files"] for m in msgs)
+    has_attachments = any(m["attachments"] for m in msgs)
+    file_names = []
+    for m in msgs:
+        for f in m.get("files", []):
+            file_names.append(f.get("file_name", ""))
+        for a in m.get("attachments", []):
+            file_names.append(a.get("file_name", ""))
+
+    rows.append({
+        "id": conv["uuid"][:8],
+        "title": (conv["name"] or conv.get("summary") or "(sem nome)")[:60],
+        "started": min(timestamps) if timestamps else None,
+        "ended": max(timestamps) if timestamps else None,
+        "messages": len(msgs),
+        "has_files": has_files or has_attachments,
+        "file_count": len(file_names),
+    })
+
+df = (
+    pd.DataFrame(rows)
+    .assign(
+        started=lambda x: pd.to_datetime(x["started"], utc=True).dt.tz_localize(None),
+        ended=lambda x: pd.to_datetime(x["ended"], utc=True).dt.tz_localize(None),
+        duration=lambda x: (x["ended"] - x["started"]).apply(
+            lambda d: f"{int(d.total_seconds()//3600)}h{int((d.total_seconds()%3600)//60):02d}m"
+            if pd.notna(d) else None
+        ),
+    )
+    .sort_values("started")
+    .reset_index(drop=True)
+)
+
+print(f"Total: {len(df)} conversas (excl. {len(data) - len(df)} vazias)")
+print(f"Periodo: {df['started'].min().date()} a {df['ended'].max().date()}")
+print(f"Total mensagens: {df['messages'].sum()}")
+print(f"Com arquivos/attachments: {df['has_files'].sum()}")
+```
+
+```{python}
+pd.set_option("display.max_rows", None)
+df[["id", "title", "started", "ended", "duration", "messages", "has_files"]]
+```
+
+## Resumo por mes
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["started"].dt.to_period("M"))
+    .groupby("month")
+    .agg(
+        conversas=("id", "count"),
+        mensagens=("messages", "sum"),
+        com_arquivos=("has_files", "sum"),
+    )
+)
+monthly
+```
+
+## Projects (do Claude.ai)
+
+O Claude.ai tem um conceito nativo de "projects" — isso pode ajudar no tagging.
+
+```{python}
+with open("../data/raw/Claude Data Mar 26 2026/projects.json") as f:
+    projects = json.load(f)
+
+proj_rows = []
+for p in projects:
+    proj_rows.append({
+        "id": p["uuid"][:8],
+        "name": p["name"][:60],
+        "description": (p.get("description") or "")[:80],
+        "created_at": p["created_at"][:10],
+        "docs": len(p.get("docs", [])),
+    })
+
+pd.set_option("display.max_rows", None)
+pd.DataFrame(proj_rows).sort_values("created_at").reset_index(drop=True)
+```
+
+## Memories (do Claude.ai)
+
+```{python}
+with open("../data/raw/Claude Data Mar 26 2026/memories.json") as f:
+    memories = json.load(f)
+
+mem = memories[0]
+print(f"Conversations memory: {len(mem['conversations_memory'])} chars")
+print(f"Project memories: {len(mem['project_memories'])} projetos")
+print(f"\n--- Conversations memory (primeiros 500 chars) ---")
+print(mem["conversations_memory"][:500])
+```
