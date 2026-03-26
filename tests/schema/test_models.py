@@ -1,0 +1,190 @@
+# tests/schema/test_models.py
+import pytest
+import pandas as pd
+from src.schema.models import (
+    Conversation,
+    Message,
+    ClaudeCodeEvent,
+    ConversationProject,
+    conversations_to_df,
+    messages_to_df,
+    claude_code_events_to_df,
+    conversation_projects_to_df,
+)
+
+
+def test_conversation_to_dict():
+    conv = Conversation(
+        conversation_id="claude_abc123",
+        source="claude_ai",
+        title="Test chat",
+        created_at=pd.Timestamp("2026-01-01 10:00:00"),
+        updated_at=pd.Timestamp("2026-01-01 11:00:00"),
+        message_count=5,
+        model="claude-sonnet-4-6",
+    )
+    d = conv.to_dict()
+    assert d["conversation_id"] == "claude_abc123"
+    assert d["source"] == "claude_ai"
+    assert d["message_count"] == 5
+
+
+def test_message_to_dict():
+    msg = Message(
+        message_id="msg_001",
+        conversation_id="claude_abc123",
+        source="claude_ai",
+        sequence=1,
+        role="user",
+        content="Hello",
+        model=None,
+        created_at=pd.Timestamp("2026-01-01 10:00:00"),
+    )
+    d = msg.to_dict()
+    assert d["sequence"] == 1
+    assert d["role"] == "user"
+    assert d["model"] is None
+
+
+def test_claude_code_event_to_dict():
+    event = ClaudeCodeEvent(
+        event_id="evt_1",
+        message_id="msg_1",
+        source="claude_code",
+        event_type="bash_command",
+        tool_name="Bash",
+        command="git status",
+        success=True,
+    )
+    d = event.to_dict()
+    assert d["event_type"] == "bash_command"
+    assert d["source"] == "claude_code"
+    assert d["command"] == "git status"
+
+
+def test_conversation_project_to_dict():
+    proj = ConversationProject(
+        conversation_id="claude_1",
+        project_tag="mirror-notes",
+        tagged_by="manual",
+    )
+    d = proj.to_dict()
+    assert d["project_tag"] == "mirror-notes"
+    assert d["confidence"] is None
+
+
+def test_conversations_to_df():
+    convs = [
+        Conversation(
+            conversation_id="claude_1",
+            source="claude_ai",
+            title="Chat 1",
+            created_at=pd.Timestamp("2026-01-01"),
+            updated_at=pd.Timestamp("2026-01-01"),
+            message_count=3,
+            model="claude-sonnet-4-6",
+        ),
+        Conversation(
+            conversation_id="gpt_1",
+            source="chatgpt",
+            title="Chat 2",
+            created_at=pd.Timestamp("2026-01-02"),
+            updated_at=pd.Timestamp("2026-01-02"),
+            message_count=7,
+            model="gpt-4o",
+        ),
+    ]
+    df = conversations_to_df(convs)
+    assert isinstance(df, pd.DataFrame)
+    assert len(df) == 2
+    assert list(df.columns) == [
+        "conversation_id", "source", "title",
+        "created_at", "updated_at", "message_count", "model",
+    ]
+
+
+def test_messages_to_df():
+    msgs = [
+        Message(
+            message_id="msg_1",
+            conversation_id="claude_1",
+            source="claude_ai",
+            sequence=1,
+            role="user",
+            content="Oi",
+            model=None,
+            created_at=pd.Timestamp("2026-01-01 10:00:00"),
+        ),
+        Message(
+            message_id="msg_2",
+            conversation_id="claude_1",
+            source="claude_ai",
+            sequence=2,
+            role="assistant",
+            content="Ola!",
+            model="claude-sonnet-4-6",
+            created_at=pd.Timestamp("2026-01-01 10:00:01"),
+        ),
+    ]
+    df = messages_to_df(msgs)
+    assert len(df) == 2
+    assert df["sequence"].tolist() == [1, 2]
+
+
+def test_claude_code_events_to_df():
+    events = [
+        ClaudeCodeEvent(
+            event_id="evt_1",
+            message_id="msg_1",
+            source="claude_code",
+            event_type="file_edit",
+            tool_name="Edit",
+            file_path="src/main.py",
+        ),
+    ]
+    df = claude_code_events_to_df(events)
+    assert len(df) == 1
+    assert "event_type" in df.columns
+
+
+def test_conversation_projects_to_df():
+    projects = [
+        ConversationProject(
+            conversation_id="claude_1",
+            project_tag="qda",
+            tagged_by="nlp_suggested",
+            confidence=0.85,
+        ),
+    ]
+    df = conversation_projects_to_df(projects)
+    assert len(df) == 1
+    assert df.iloc[0]["confidence"] == 0.85
+
+
+def test_invalid_source_raises():
+    """source invalido deve levantar ValueError."""
+    with pytest.raises(ValueError, match="source"):
+        Conversation(
+            conversation_id="test_1",
+            source="invalid_source",
+            title=None,
+            created_at=pd.Timestamp("2026-01-01"),
+            updated_at=pd.Timestamp("2026-01-01"),
+            message_count=0,
+            model=None,
+        )
+
+
+def test_invalid_role_raises():
+    """role invalido deve levantar ValueError."""
+    with pytest.raises(ValueError, match="role"):
+        Message(
+            message_id="msg_1",
+            conversation_id="test_1",
+            source="claude_ai",
+            sequence=1,
+            role="invalid_role",
+            content="Hello",
+            model=None,
+            created_at=pd.Timestamp("2026-01-01"),
+        )
