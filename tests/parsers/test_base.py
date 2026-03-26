@@ -1,0 +1,70 @@
+# tests/parsers/test_base.py
+import pytest
+from pathlib import Path
+from src.parsers.base import BaseParser
+from src.schema.models import Conversation, Message
+
+
+class FakeParser(BaseParser):
+    """Parser concreto minimo pra testar a interface."""
+
+    source_name = "claude_ai"
+
+    def parse(self, input_path: Path) -> None:
+        self.conversations.append(
+            Conversation(
+                conversation_id=f"{self.source_name}_1",
+                source=self.source_name,
+                title="Fake chat",
+                created_at=self._ts("2026-01-01"),
+                updated_at=self._ts("2026-01-01"),
+                message_count=1,
+                model="fake-model",
+            )
+        )
+        self.messages.append(
+            Message(
+                message_id="msg_1",
+                conversation_id=f"{self.source_name}_1",
+                source=self.source_name,
+                sequence=1,
+                role="user",
+                content="Hello",
+                model=None,
+                created_at=self._ts("2026-01-01 10:00:00"),
+            )
+        )
+
+
+def test_parser_parse_populates_lists():
+    parser = FakeParser()
+    parser.parse(Path("/fake"))
+    assert len(parser.conversations) == 1
+    assert len(parser.messages) == 1
+
+
+def test_parser_to_dataframes():
+    parser = FakeParser()
+    parser.parse(Path("/fake"))
+    conv_df = parser.conversations_df()
+    msg_df = parser.messages_df()
+    assert len(conv_df) == 1
+    assert len(msg_df) == 1
+    assert conv_df.iloc[0]["source"] == "claude_ai"
+
+
+def test_parser_save_parquet(tmp_path):
+    parser = FakeParser()
+    parser.parse(Path("/fake"))
+    parser.save(tmp_path)
+    assert (tmp_path / "claude_ai_conversations.parquet").exists()
+    assert (tmp_path / "claude_ai_messages.parquet").exists()
+
+
+def test_parser_reset():
+    parser = FakeParser()
+    parser.parse(Path("/fake"))
+    assert len(parser.conversations) == 1
+    parser.reset()
+    assert len(parser.conversations) == 0
+    assert len(parser.messages) == 0
