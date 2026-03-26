@@ -107,11 +107,6 @@ print(f"Total tool calls: {df['tool_calls'].sum()}")
 print(f"Total subagents: {df['subagents'].sum()}")
 ```
 
-```{python}
-pd.set_option("display.max_rows", None)
-df[["project", "session", "started", "ended", "duration", "user_msgs", "assistant_msgs", "tool_calls", "subagents", "model"]]
-```
-
 ## Resumo por projeto
 
 ```{python}
