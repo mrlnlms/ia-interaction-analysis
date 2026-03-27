@@ -1,0 +1,92 @@
+---
+title: "Inventario — Perplexity"
+format: html
+---
+
+## Conversas
+
+```{python}
+import json
+import pandas as pd
+
+with open("../data/raw/Perplexity Data/perplexity-full-export.json") as f:
+    data = json.load(f)
+
+rows = []
+for thread in data:
+    msgs = thread.get("extracted_messages", [])
+    user_msgs = [m for m in msgs if m["role"] == "user"]
+    assistant_msgs = [m for m in msgs if m["role"] == "assistant"]
+
+    rows.append({
+        "id": thread["uuid"][:8],
+        "title": (thread["title"] or "(sem titulo)")[:60],
+        "last_query": thread["last_query_datetime"],
+        "messages": len(msgs),
+        "user_msgs": len(user_msgs),
+        "assistant_msgs": len(assistant_msgs),
+        "query_count": thread.get("query_count", 0),
+        "mode": thread.get("mode"),
+        "model": thread.get("display_model"),
+        "search_focus": thread.get("search_focus"),
+    })
+
+df = (
+    pd.DataFrame(rows)
+    .assign(
+        last_query=lambda x: pd.to_datetime(x["last_query"]),
+    )
+    .sort_values("last_query")
+    .reset_index(drop=True)
+)
+
+print(f"Total: {len(df)} conversas")
+print(f"Periodo: {df['last_query'].min().date()} a {df['last_query'].max().date()}")
+print(f"Total mensagens extraidas: {df['messages'].sum()}")
+print(f"  - user: {df['user_msgs'].sum()}")
+print(f"  - assistant: {df['assistant_msgs'].sum()}")
+```
+
+```{python}
+pd.set_option("display.max_rows", None)
+df[["id", "title", "last_query", "messages", "query_count", "mode", "model", "search_focus"]]
+```
+
+## Resumo por mes
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["last_query"].dt.to_period("M"))
+    .groupby("month")
+    .agg(
+        conversas=("id", "count"),
+        mensagens=("messages", "sum"),
+    )
+)
+monthly
+```
+
+## Distribuicao por modo e modelo
+
+```{python}
+print("Por modo:")
+print(df["mode"].value_counts().to_string())
+print()
+print("Por modelo:")
+print(df["model"].value_counts().to_string())
+print()
+print("Por search_focus:")
+print(df["search_focus"].value_counts().to_string())
+```
+
+## Conversas mais longas (por mensagens extraidas)
+
+```{python}
+(
+    df
+    .nlargest(10, "messages")
+    [["title", "last_query", "messages", "query_count", "mode"]]
+    .reset_index(drop=True)
+)
+```
