@@ -7,7 +7,7 @@ from typing import Optional
 import pandas as pd
 
 
-VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek")
+VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini")
 VALID_ROLES = ("user", "assistant", "system")
 
 

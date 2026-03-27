@@ -1,0 +1,118 @@
+---
+title: "Inventario — Gemini (conta 1: hello.marlonlemes)"
+format: html
+---
+
+## Conversas
+
+```{python}
+import json
+import pandas as pd
+
+with open("../data/raw/Gemini Data/account-1/gemini-enriched.json") as f:
+    data = json.load(f)
+
+rows = []
+for conv in data:
+    msgs = conv.get("messages", [])
+    user_msgs = [m for m in msgs if m.get("user")]
+    model_msgs = [m for m in msgs if m.get("model")]
+    ts_matched = sum(1 for m in msgs if m.get("timestamp_iso") and not m.get("timestamp_interpolated"))
+    ts_interpolated = sum(1 for m in msgs if m.get("timestamp_interpolated"))
+
+    rows.append({
+        "id": conv["href"].split("/")[-1][:12],
+        "title": (conv.get("title") or "(sem titulo)")[:60],
+        "turnos": conv["message_count"],
+        "user_msgs": len(user_msgs),
+        "model_msgs": len(model_msgs),
+        "first_ts": conv.get("first_timestamp"),
+        "last_ts": conv.get("last_timestamp"),
+        "ts_matched": ts_matched,
+        "ts_interpolated": ts_interpolated,
+    })
+
+df = pd.DataFrame(rows)
+df["first_ts"] = pd.to_datetime(df["first_ts"], utc=True)
+df["last_ts"] = pd.to_datetime(df["last_ts"], utc=True)
+
+print(f"Total: {len(df)} conversas, {df['turnos'].sum()} turnos")
+print(f"Periodo: {df['first_ts'].min().date()} a {df['first_ts'].max().date()}")
+print(f"Timestamps: {df['ts_matched'].sum()} diretos + {df['ts_interpolated'].sum()} interpolados")
+```
+
+```{python}
+pd.set_option("display.max_rows", None)
+df[["id", "title", "turnos", "first_ts", "ts_matched", "ts_interpolated"]].sort_values("first_ts")
+```
+
+## Resumo por mes
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["first_ts"].dt.to_period("M"))
+    .groupby("month")
+    .agg(
+        conversas=("id", "count"),
+        turnos=("turnos", "sum"),
+    )
+)
+monthly
+```
+
+## Distribuicao de turnos por conversa
+
+```{python}
+print(df["turnos"].describe().to_string())
+print()
+print("Conversas com mais turnos:")
+print(df.nlargest(10, "turnos")[["title", "turnos", "first_ts"]].to_string(index=False))
+```
+
+## Qualidade dos timestamps
+
+```{python}
+total_turnos = df["turnos"].sum()
+matched = df["ts_matched"].sum()
+interpolated = df["ts_interpolated"].sum()
+sem_ts = total_turnos - matched - interpolated
+
+print(f"Match direto:  {matched:3d} ({matched/total_turnos*100:.1f}%)")
+print(f"Interpolado:   {interpolated:3d} ({interpolated/total_turnos*100:.1f}%)")
+print(f"Sem timestamp: {sem_ts:3d} ({sem_ts/total_turnos*100:.1f}%)")
+print(f"Total:         {total_turnos}")
+```
+
+```{python}
+no_ts = df[df["ts_matched"] == 0]
+if len(no_ts) > 0:
+    print(f"Conversas sem timestamp ({len(no_ts)}):")
+    print(no_ts[["title", "turnos"]].to_string(index=False))
+else:
+    print("Todas as conversas tem pelo menos 1 timestamp.")
+```
+
+## Conteudo: tamanho das mensagens
+
+```{python}
+all_msgs = []
+for conv in data:
+    for msg in conv.get("messages", []):
+        all_msgs.append({
+            "conv_title": conv.get("title", "")[:40],
+            "user_len": len(msg.get("user", "")),
+            "model_len": len(msg.get("model", "")),
+            "model_html_len": len(msg.get("model_html", "")),
+        })
+
+msgs_df = pd.DataFrame(all_msgs)
+print("Tamanho dos prompts (user) em chars:")
+print(msgs_df["user_len"].describe().to_string())
+print()
+print("Tamanho das respostas (model) em chars:")
+print(msgs_df["model_len"].describe().to_string())
+print()
+print(f"Prompts vazios: {(msgs_df['user_len'] == 0).sum()} (provavelmente imagens/arquivos)")
+print(f"Respostas vazias: {(msgs_df['model_len'] == 0).sum()}")
+```

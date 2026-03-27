@@ -126,6 +126,47 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 
 ---
 
+## Perplexity
+
+- **Arquivos:** `data/raw/Perplexity Data/perplexity-full-export.json`, `threads-index.json`
+- **Conversas:** 78
+- **Mensagens extraidas:** 340 (via DOM scraping)
+- **Periodo:** ago/2024 a mar/2026
+- **Modelos:** turbo (maioria), concise/copilot modes
+- **Metodo de export:** scraper Playwright custom (baseado em simwai/perplexity-ai-export)
+
+### Estrutura
+- Lista de threads, cada um com metadados da API REST + mensagens extraidas do DOM
+- Metadados da API: `uuid`, `slug`, `title`, `query_str`, `last_query_datetime`, `mode`, `display_model`, `query_count`, `search_focus`, `sources`, `first_answer`
+- Mensagens extraidas: array de `{role, text}` — sem timestamps individuais
+- Nao tem `created_at` por thread, apenas `last_query_datetime`
+
+### Metadados extras
+- `search_focus`: internet, writing, etc.
+- `sources`: web, etc.
+- `mode`: concise, copilot
+- `query_count`: numero de queries por thread
+- `first_answer`: preview da primeira resposta (JSON string)
+- `social_info`: view_count, fork_count, like_count
+
+### Mapeamento pro schema unificado
+| Perplexity | Schema |
+|---|---|
+| `thread.uuid` | `conversation_id` = `perplexity_{uuid}` |
+| `extracted_messages[].role = "user"` | `role = "user"` |
+| `extracted_messages[].role = "assistant"` | `role = "assistant"` |
+| `display_model` | `model` |
+| `extracted_messages[].text` | `content` |
+| `last_query_datetime` | `updated_at` (unica data disponivel) |
+| Indice no array | `sequence` |
+
+### Limitacoes
+- Timestamps individuais por mensagem nao disponiveis (extração via DOM)
+- `created_at` da conversa nao disponivel na API, so `last_query_datetime`
+- Conteudo extraido via DOM pode ter formatação imperfeita vs original
+
+---
+
 ## ChatGPT
 
 **Status:** aguardando export.
@@ -207,3 +248,51 @@ Baseado no `history.jsonl` que registra cada prompt desde nov/2025:
 
 ### Nota sobre fonte live
 Diferente das outras fontes (exports estaticos), os dados do Claude Code estao em `~/.claude/` e crescem conforme uso. Para reprodutibilidade, considerar criar snapshot em `data/raw/` em momento futuro.
+
+---
+
+## Gemini
+
+- **Arquivo (conversas):** `data/raw/Gemini Data/account-1/gemini-full-export.json` (2.6MB)
+- **Arquivo (timestamps):** `data/raw/Gemini Data/account-1/MyActivity.html` (1.9MB, Google Takeout)
+- **Conversas:** 80 (47 conta 1 + 33 conta 2)
+- **Turnos:** 349 (230 + 119)
+- **Interacoes no MyActivity:** 366 (241 conta 1 + 125 conta 2)
+- **Timestamps matched:** 344/349 (98.6%)
+- **Periodo:** mai/2025 — mar/2026
+- **Modelo:** nao identificavel no export
+
+### Como foi exportado
+Combinacao de duas fontes (Gemini nao tem export nativo de conversas):
+1. **Scraper Playwright** (`scripts/gemini-export.py`) — navega em cada conversa via DOM
+2. **Google Takeout MyActivity** — timestamps exatos por prompt
+
+Detalhes em `docs/research/gemini-export-setup.md`.
+
+### Estrutura (scraper)
+- Lista de conversas, cada uma com `index`, `href`, `title`, `url`, `message_count`, `messages`
+- Cada mensagem: `turn_id`, `user` (texto), `model` (texto), `model_html` (HTML formatado)
+- Sem timestamps no DOM — vem do MyActivity
+
+### Estrutura (MyActivity)
+- HTML com blocos `.outer-cell`, cada um com:
+  - Texto do prompt (prefixado com "Prompted")
+  - Timestamp: `Mar 23, 2026, 1:22:13 AM GMT-03:00`
+  - Inicio da resposta do Gemini (pode estar truncada)
+
+### Mapeamento pro schema unificado
+| Gemini | Schema |
+|---|---|
+| `conv.href` (/app/{id}) | `conversation_id` = `gemini_{id}` |
+| `message.user` | `role = "user"` |
+| `message.model` | `role = "assistant"` |
+| `message.model_html` | metadata (preservar) |
+| MyActivity timestamp | `created_at` (cruzar por fuzzy match do prompt) |
+| `conv.title` | `conversation_title` |
+
+### Limitacoes
+- Timestamps nao estao no DOM das conversas, so no MyActivity
+- Conversas muito longas podem ter truncamento no lazy-loading
+- Deep Research tem layout diferente, conteudo pode vir resumido
+- Imagens geradas nao sao extraidas
+- Sem distincao de modelo Gemini usado

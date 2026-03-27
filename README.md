@@ -14,7 +14,7 @@ Combina tecnicas de data science (ETL, NLP, EDA, feature engineering) com fundam
 | DeepSeek | 78 | 714 | jan/2025 — mar/2026 |
 | NotebookLM | 147 notebooks | — | jun/2024 — mar/2026 |
 | ChatGPT | pendente | — | — |
-| Perplexity | ~50-70 threads | — | pendente |
+| Perplexity | 78 | 340 | ago/2024 — mar/2026 |
 
 ## Stack
 
@@ -53,7 +53,7 @@ Detalhes em `docs/research/fundamentacao-teorica.md`.
 - [x] Fundamentacao teorica
 - [x] Inventario de fontes (DeepSeek, Qwen, Claude.ai, Claude Code, NotebookLM)
 - [ ] Export do ChatGPT
-- [ ] Scraper do Perplexity
+- [x] Export do Perplexity (78 threads via Playwright scraper)
 - [ ] Parsers concretos por fonte
 - [ ] EDA inicial
 - [ ] Feature engineering

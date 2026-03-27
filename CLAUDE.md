@@ -33,7 +33,7 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
                                               → QMD notebooks (notebooks/)
 ```
 
-- **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ClaudeCodeEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek
+- **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ClaudeCodeEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity
 - **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`
 - **DuckDB:** `src/db.py` (DuckDBManager) registra parquets como views, queries retornam DataFrames
 - **Merge:** `src/merge.py` concatena parquets de `data/processed/` em `data/unified/`
@@ -48,7 +48,7 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 | DeepSeek | `data/raw/DeepSeek Data Mar 27 2026/` | Inventario feito |
 | NotebookLM | Extraido via Playwright (147 notebooks, 3 contas) | Inventario feito |
 | ChatGPT | Aguardando export | Pendente |
-| Perplexity | ~50-70 threads, usar simwai/perplexity-ai-export (Node.js) | Pendente |
+| Perplexity | `data/raw/Perplexity Data/` (78 threads, 340 msgs) | Inventario feito |
 
 Detalhes de mapeamento por fonte em `docs/research/inventario-fontes.md`.
 
