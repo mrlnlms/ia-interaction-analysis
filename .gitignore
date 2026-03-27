@@ -18,6 +18,10 @@ build/
 # Quarto
 .quarto/
 *_files/
+*.html
+
+# Positron
+.storage/
 
 # Superpowers (specs e plans locais)
 docs/superpowers/
