@@ -169,7 +169,61 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 
 ## ChatGPT
 
-**Status:** aguardando export.
+- **Arquivo:** `data/raw/ChatGPT Data Mar 27 2026/chatgpt_all_conversations.json` (50.5MB)
+- **Conversas:** 1.159
+- **Mensagens:** 19.173 (7.462 user, 9.446 assistant, 2.265 tool)
+- **Periodo:** dez/2022 a mar/2026
+- **Modelos:** 20 modelos (text-davinci-002-render-sha: 543, gpt-4o: 330, gpt-5-2: 39, gpt-5: 30, o1-preview: 29, gpt-5-1: 19, o1: 15, gpt-4-5: 14, entre outros)
+- **Projetos:** 48
+- **Conta:** Plus (personal)
+- **Metodo de export:** GPT2Claude Migration Kit v2.7 (bookmarklet open-source). Export oficial da OpenAI quebrado desde fev/2026.
+
+### Estrutura (format_version 7, flat)
+- Dict raiz com `export_date`, `tool`, `format_version`, `account`, `total_conversations`, `conversations`
+- Cada conversa: `id`, `title`, `create_time`, `update_time`, `model`, `project`, `project_id`, `archived`, `memory_scope`, `is_do_not_remember`, `has_branches`, `_mapping_node_count`, `message_count`, `messages`
+- Mensagens ja em lista flat (nao arvore): cada msg com `role`, `content`, `timestamp`, `model`
+- Roles: `user`, `assistant`, `tool`
+- Timestamps: mistos — float (unix) e string (ISO)
+- Branches preservados via campo `alternatives` em mensagens com edits
+
+### Metadados extras
+- **48 projetos nativos** do ChatGPT com nome (campo `project`)
+- `memory_scope`: global_enabled / project / null
+- `is_do_not_remember`: flag de privacidade
+- `has_branches`: indica edits/regeneracoes
+- `_mapping_node_count`: tamanho original da arvore de nodes
+- `archived`: flag de conversa arquivada
+- `account`: plan_type, features (lista extensa de beta features)
+
+### Mapeamento pro schema unificado
+| ChatGPT | Schema |
+|---|---|
+| `conversation.id` | `conversation_id` = `chatgpt_{id}` |
+| `message.role = "user"` | `role = "user"` |
+| `message.role = "assistant"` | `role = "assistant"` |
+| `message.role = "tool"` | `role = "system"` (ou campo separado) |
+| `conversation.model` ou `message.model` | `model` |
+| `message.content` | `content` |
+| `message.timestamp` | `created_at` (converter: float=unix, string=ISO) |
+| Indice na lista | `sequence` |
+| `conversation.project` | `conversation_project` |
+
+### Dados extras nao no schema v1 (preservar pra futuro)
+- Projetos nativos (48) com nomes
+- Tool calls (2.265 mensagens com role=tool)
+- Branches/alternatives (edits e regeneracoes)
+- Memory scope e do-not-remember flags
+- Account features (beta flags)
+- Mapping node count (complexidade original da conversa)
+
+### Notas sobre completude
+- **Viés de sobrevivência:** usuario deletou conversas ao longo do tempo, especialmente "perguntas rapidas" e uso pessoal. O que sobreviveu tende a ser profissional/intelectual.
+- **Gap temporal:** mai/2024 a out/2025 tem menos atividade — possivelmente coincide com migracao para Claude.ai.
+- **Exports manuais complementares:** 14 chats em Markdown em `/Users/mosx/Desktop/notion-projects/Organização Timline/GPT/` (jul-nov/2025) podem cobrir parte do gap.
+
+### Fonte adicional perdida: Microsoft Copilot/Bing Chat
+- Conta: hello.marlonlemes@outlook.com
+- Dados de 2023 (primeiros usos de GPT-4 via Bing) **permanentemente perdidos** — Microsoft deleta apos 90 dias de retencao.
 
 ## Claude Code
 

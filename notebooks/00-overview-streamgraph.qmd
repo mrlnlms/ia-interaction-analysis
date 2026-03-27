@@ -117,6 +117,29 @@ for account in [1, 2]:
 print(f"Gemini: {count} conversas (2 contas)")
 ```
 
+### ChatGPT
+
+```{python}
+with open("../data/raw/ChatGPT Data Mar 27 2026/chatgpt_all_conversations.json") as f:
+    gpt_data = json.load(f)
+
+count = 0
+for conv in gpt_data["conversations"]:
+    ts = conv.get("create_time")
+    if ts:
+        if isinstance(ts, (int, float)):
+            records.append({"date": pd.to_datetime(ts, unit="s", utc=True), "source": "ChatGPT"})
+            count += 1
+        elif isinstance(ts, str):
+            try:
+                records.append({"date": pd.to_datetime(ts, utc=True), "source": "ChatGPT"})
+                count += 1
+            except:
+                pass
+
+print(f"ChatGPT: {count} conversas")
+```
+
 ## Dados consolidados
 
 ```{python}
@@ -164,6 +187,7 @@ pivot_smooth = pivot_smooth[order]
 colors = {
     "Claude Code": "#D97706",
     "Claude.ai": "#7C3AED",
+    "ChatGPT": "#10a37f",
     "Qwen": "#059669",
     "DeepSeek": "#2563EB",
     "Perplexity": "#DC2626",

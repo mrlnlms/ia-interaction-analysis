@@ -34,8 +34,13 @@ for conv in data:
 df = (
     pd.DataFrame(rows)
     .assign(
-        started=lambda x: pd.to_datetime(x["started"]),
-        ended=lambda x: pd.to_datetime(x["ended"]),
+        started=lambda x: pd.to_datetime(x["started"], utc=True).dt.tz_localize(None),
+        ended=lambda x: pd.to_datetime(x["ended"], utc=True).dt.tz_localize(None),
+    )
+    .assign(
+        duration=lambda x: (x["ended"] - x["started"]).apply(
+            lambda d: f"{int(d.total_seconds()//3600)}h{int((d.total_seconds()%3600)//60):02d}m"
+        ),
     )
     .sort_values("started")
     .reset_index(drop=True)
@@ -47,7 +52,8 @@ print(f"Com attachments: {df['has_attachments'].sum()}")
 ```
 
 ```{python}
-df
+pd.set_option("display.max_rows", None)
+df[["id", "title", "started", "ended", "duration", "messages", "model", "has_attachments"]]
 ```
 
 ## Resumo por mes
@@ -65,6 +71,11 @@ monthly = (
 )
 monthly
 ```
+
+
+::: {.callout}
+*O app do DeepSeek Chat (o que você usou) foi lançado em 10 de janeiro de 2025, baseado no modelo DeepSeek-R1. Em 27 de janeiro já era o app mais baixado na App Store dos EUA, ultrapassando o ChatGPT. Seus dados começam em 29 de janeiro de 2025 — menos de 3 semanas depois do lançamento. Você foi early adopter.*
+:::
 
 ## Conversas com attachments
 

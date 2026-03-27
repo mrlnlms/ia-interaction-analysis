@@ -1,0 +1,224 @@
+---
+title: "Inventario — ChatGPT"
+format: html
+---
+
+## Conversas
+
+```{python}
+import json
+import pandas as pd
+from datetime import datetime
+
+with open("../data/raw/ChatGPT Data Mar 27 2026/chatgpt_all_conversations.json") as f:
+    data = json.load(f)
+
+rows = []
+for conv in data["conversations"]:
+    msgs = conv.get("messages", [])
+    user_msgs = [m for m in msgs if m.get("role") == "user"]
+    assistant_msgs = [m for m in msgs if m.get("role") == "assistant"]
+    tool_msgs = [m for m in msgs if m.get("role") == "tool"]
+
+    # timestamps — podem ser float ou string ISO
+    timestamps = []
+    for m in msgs:
+        ts = m.get("timestamp")
+        if isinstance(ts, (int, float)) and ts > 0:
+            timestamps.append(ts)
+        elif isinstance(ts, str):
+            try:
+                timestamps.append(datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp())
+            except:
+                pass
+
+    create_time = conv.get("create_time")
+    if isinstance(create_time, str):
+        try:
+            create_time = datetime.fromisoformat(create_time.replace("Z", "+00:00")).timestamp()
+        except:
+            create_time = None
+
+    update_time = conv.get("update_time")
+    if isinstance(update_time, str):
+        try:
+            update_time = datetime.fromisoformat(update_time.replace("Z", "+00:00")).timestamp()
+        except:
+            update_time = None
+
+    started = min(timestamps) if timestamps else create_time
+    ended = max(timestamps) if timestamps else update_time
+
+    rows.append({
+        "id": conv["id"][:8],
+        "title": (conv.get("title") or "(sem titulo)")[:60],
+        "started": datetime.fromtimestamp(started) if started else None,
+        "ended": datetime.fromtimestamp(ended) if ended else None,
+        "messages": conv.get("message_count", len(msgs)),
+        "user_msgs": len(user_msgs),
+        "assistant_msgs": len(assistant_msgs),
+        "tool_msgs": len(tool_msgs),
+        "model": conv.get("model"),
+        "project": conv.get("project"),
+        "archived": conv.get("archived", False),
+        "has_branches": conv.get("has_branches", False),
+    })
+
+df = (
+    pd.DataFrame(rows)
+    .sort_values("started")
+    .reset_index(drop=True)
+)
+
+print(f"Total: {len(df)} conversas")
+print(f"Periodo: {df['started'].min().date()} a {df['started'].max().date()}")
+print(f"Total mensagens: {df['messages'].sum()}")
+print(f"  - user: {df['user_msgs'].sum()}")
+print(f"  - assistant: {df['assistant_msgs'].sum()}")
+print(f"  - tool: {df['tool_msgs'].sum()}")
+print(f"Conversas com branches (edits): {df['has_branches'].sum()}")
+print(f"Conversas arquivadas: {df['archived'].sum()}")
+```
+
+```{python}
+pd.set_option("display.max_rows", 20)
+df[["id", "title", "started", "messages", "model", "project"]].head(20)
+```
+
+## Resumo por mes
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["started"].dt.to_period("M"))
+    .groupby("month")
+    .agg(
+        conversas=("id", "count"),
+        mensagens=("messages", "sum"),
+        user_msgs=("user_msgs", "sum"),
+        assistant_msgs=("assistant_msgs", "sum"),
+    )
+)
+monthly
+```
+
+## Distribuicao por modelo
+
+```{python}
+model_stats = (
+    df
+    .groupby("model")
+    .agg(
+        conversas=("id", "count"),
+        mensagens=("messages", "sum"),
+    )
+    .sort_values("conversas", ascending=False)
+)
+model_stats
+```
+
+## Evolucao de modelos ao longo do tempo
+
+```{python}
+model_timeline = (
+    df
+    .assign(month=df["started"].dt.to_period("M"))
+    .groupby(["month", "model"])
+    .size()
+    .unstack(fill_value=0)
+)
+model_timeline
+```
+
+::: {.callout-note}
+*A evolucao de modelos conta a historia: text-davinci (GPT-3.5) domina ate 2024, GPT-4o surge em maio/2024, e a familia GPT-5 aparece a partir de agosto/2025. Voce acompanhou toda a transicao de geracoes do ChatGPT.*
+:::
+
+## Projetos
+
+```{python}
+project_stats = (
+    df
+    .assign(project=df["project"].fillna("(sem projeto)"))
+    .groupby("project")
+    .agg(
+        conversas=("id", "count"),
+        mensagens=("messages", "sum"),
+        primeiro_uso=("started", "min"),
+        ultimo_uso=("started", "max"),
+    )
+    .sort_values("conversas", ascending=False)
+)
+project_stats
+```
+
+## Early uses (2022-2023)
+
+```{python}
+early = df[df["started"] < "2024-01-01"].copy()
+print(f"Conversas antes de 2024: {len(early)}")
+print(f"Periodo: {early['started'].min().date()} a {early['started'].max().date()}")
+print(f"Modelos: {early['model'].value_counts().to_dict()}")
+print()
+```
+
+```{python}
+pd.set_option("display.max_rows", None)
+pd.set_option("display.max_colwidth", 60)
+early[["title", "started", "messages", "model", "project"]]
+```
+
+::: {.callout-note}
+*O ChatGPT foi lancado publicamente em 30 de novembro de 2022. Seus primeiros registros sao de dezembro de 2022 — voce estava entre os primeiros usuarios. Esses early chats com text-davinci (GPT-3.5) sao um registro raro de como as pessoas interagiam com LLMs antes da era GPT-4.*
+:::
+
+## Distribuicao de tamanho das conversas
+
+```{python}
+print("Estatisticas de mensagens por conversa:")
+print(df["messages"].describe().to_string())
+print()
+print("Top 10 conversas mais longas:")
+top = df.nlargest(10, "messages")[["title", "messages", "model", "project", "started"]]
+print(top.to_string(index=False))
+```
+
+## Uso de tools (code interpreter, search, DALL-E)
+
+```{python}
+tool_usage = df[df["tool_msgs"] > 0]
+print(f"Conversas com tool calls: {len(tool_usage)} ({len(tool_usage)/len(df)*100:.1f}%)")
+print(f"Total tool messages: {df['tool_msgs'].sum()}")
+print()
+print("Top 10 conversas com mais tool calls:")
+top_tools = tool_usage.nlargest(10, "tool_msgs")[["title", "tool_msgs", "model", "project"]]
+print(top_tools.to_string(index=False))
+```
+
+## Timeline visual
+
+```{python}
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
+fig, ax = plt.subplots(figsize=(14, 4))
+
+monthly_plot = (
+    df
+    .assign(month=df["started"].dt.to_period("M"))
+    .groupby("month")
+    .agg(conversas=("id", "count"), mensagens=("messages", "sum"))
+    .reset_index()
+)
+monthly_plot["month_dt"] = monthly_plot["month"].dt.to_timestamp()
+
+ax.bar(monthly_plot["month_dt"], monthly_plot["conversas"], width=25, alpha=0.7, color="#10a37f", label="conversas")
+ax.set_ylabel("Conversas")
+ax.set_title("Atividade no ChatGPT ao longo do tempo")
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+plt.xticks(rotation=45)
+plt.legend()
+plt.tight_layout()
+plt.show()
+```
