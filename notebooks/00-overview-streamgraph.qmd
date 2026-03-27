@@ -1,0 +1,328 @@
+---
+title: "Overview — Streamgraph de atividade por plataforma"
+format: html
+---
+
+## Extracao de datas por fonte
+
+```{python}
+import json
+import pandas as pd
+from pathlib import Path
+from datetime import datetime
+
+records = []  # (date, source)
+```
+
+### Claude.ai
+
+```{python}
+with open("../data/raw/Claude Data Mar 26 2026/conversations.json") as f:
+    claude_data = json.load(f)
+
+for conv in claude_data:
+    ts = conv.get("created_at")
+    if ts:
+        records.append({"date": pd.to_datetime(ts, utc=True), "source": "Claude.ai"})
+
+print(f"Claude.ai: {len([r for r in records if r['source'] == 'Claude.ai'])} conversas")
+```
+
+### Claude Code
+
+```{python}
+claude_code_dir = Path.home() / ".claude" / "projects"
+count = 0
+
+for jsonl_file in claude_code_dir.rglob("*.jsonl"):
+    try:
+        with open(jsonl_file) as f:
+            first_line = f.readline().strip()
+            if first_line:
+                obj = json.loads(first_line)
+                ts = obj.get("timestamp")
+                if ts:
+                    records.append({"date": pd.to_datetime(ts, utc=True), "source": "Claude Code"})
+                    count += 1
+    except Exception:
+        pass
+
+print(f"Claude Code: {count} sessoes")
+```
+
+### DeepSeek
+
+```{python}
+with open("../data/raw/DeepSeek Data Mar 27 2026/conversations.json") as f:
+    ds_data = json.load(f)
+
+count = 0
+for conv in ds_data:
+    ts = conv.get("inserted_at")
+    if ts:
+        records.append({"date": pd.to_datetime(ts, utc=True), "source": "DeepSeek"})
+        count += 1
+
+print(f"DeepSeek: {count} conversas")
+```
+
+### Qwen
+
+```{python}
+with open("../data/raw/Qwen Data March 26/Qwen Chat Export.json") as f:
+    qwen_raw = json.load(f)
+
+qwen_data = qwen_raw["data"] if isinstance(qwen_raw, dict) else qwen_raw
+
+count = 0
+for conv in qwen_data:
+    ts = conv.get("created_at")
+    if ts:
+        records.append({"date": pd.to_datetime(ts, unit="s", utc=True), "source": "Qwen"})
+        count += 1
+
+print(f"Qwen: {count} conversas")
+```
+
+### Perplexity
+
+```{python}
+with open("../data/raw/Perplexity Data/perplexity-full-export.json") as f:
+    pplx_data = json.load(f)
+
+count = 0
+for thread in pplx_data:
+    ts = thread.get("last_query_datetime")
+    if ts:
+        records.append({"date": pd.to_datetime(ts, utc=True), "source": "Perplexity"})
+        count += 1
+
+print(f"Perplexity: {count} conversas")
+```
+
+### Gemini
+
+```{python}
+count = 0
+for account in [1, 2]:
+    path = f"../data/raw/Gemini Data/account-{account}/gemini-enriched.json"
+    with open(path) as f:
+        gemini_data = json.load(f)
+    for conv in gemini_data:
+        ts = conv.get("first_timestamp")
+        if ts:
+            records.append({"date": pd.to_datetime(ts, utc=True), "source": "Gemini"})
+            count += 1
+
+print(f"Gemini: {count} conversas (2 contas)")
+```
+
+## Dados consolidados
+
+```{python}
+df = pd.DataFrame(records)
+df["week"] = df["date"].dt.to_period("W").apply(lambda p: p.start_time)
+
+print(f"Total: {len(df)} registros")
+print(f"Periodo: {df['date'].min().date()} a {df['date'].max().date()}")
+print()
+print("Por fonte:")
+print(df["source"].value_counts().to_string())
+```
+
+## Streamgraph
+
+```{python}
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+import numpy as np
+
+# Agrupa por semana e fonte
+pivot = (
+    df
+    .groupby(["week", "source"])
+    .size()
+    .unstack(fill_value=0)
+)
+
+# Garante todas as semanas no range
+full_range = pd.date_range(
+    pivot.index.min(),
+    pivot.index.max(),
+    freq="W-MON",
+)
+pivot = pivot.reindex(full_range, fill_value=0)
+
+# Suaviza com rolling window
+pivot_smooth = pivot.rolling(window=3, center=True, min_periods=1).mean()
+
+# Ordem das camadas (maiores embaixo)
+order = pivot.sum().sort_values(ascending=False).index.tolist()
+pivot_smooth = pivot_smooth[order]
+
+# Cores por plataforma
+colors = {
+    "Claude Code": "#D97706",
+    "Claude.ai": "#7C3AED",
+    "Qwen": "#059669",
+    "DeepSeek": "#2563EB",
+    "Perplexity": "#DC2626",
+    "Gemini": "#0EA5E9",
+}
+color_list = [colors.get(col, "#6B7280") for col in pivot_smooth.columns]
+
+# Plot
+fig, ax = plt.subplots(figsize=(16, 6))
+
+ax.stackplot(
+    pivot_smooth.index,
+    pivot_smooth.T.values,
+    labels=pivot_smooth.columns,
+    colors=color_list,
+    alpha=0.85,
+    baseline="wiggle",  # streamgraph
+)
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Atividade por plataforma de AI ao longo do tempo", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+
+# Clean
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.spines["left"].set_visible(False)
+ax.tick_params(left=False)
+ax.set_yticks([])
+
+plt.tight_layout()
+plt.show()
+```
+
+## Streamgraph sem Claude Code
+
+```{python}
+df_no_cc = df[df["source"] != "Claude Code"]
+
+pivot_no_cc = (
+    df_no_cc
+    .groupby(["week", "source"])
+    .size()
+    .unstack(fill_value=0)
+)
+
+full_range_no_cc = pd.date_range(
+    pivot_no_cc.index.min(),
+    pivot_no_cc.index.max(),
+    freq="W-MON",
+)
+pivot_no_cc = pivot_no_cc.reindex(full_range_no_cc, fill_value=0)
+pivot_no_cc_smooth = pivot_no_cc.rolling(window=3, center=True, min_periods=1).mean()
+
+order_no_cc = pivot_no_cc.sum().sort_values(ascending=False).index.tolist()
+pivot_no_cc_smooth = pivot_no_cc_smooth[order_no_cc]
+color_list_no_cc = [colors.get(col, "#6B7280") for col in pivot_no_cc_smooth.columns]
+
+fig, ax = plt.subplots(figsize=(16, 6))
+
+ax.stackplot(
+    pivot_no_cc_smooth.index,
+    pivot_no_cc_smooth.T.values,
+    labels=pivot_no_cc_smooth.columns,
+    colors=color_list_no_cc,
+    alpha=0.85,
+    baseline="wiggle",
+)
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Atividade por plataforma (sem Claude Code)", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(pivot_no_cc_smooth.index.min(), pivot_no_cc_smooth.index.max())
+
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.spines["left"].set_visible(False)
+ax.tick_params(left=False)
+ax.set_yticks([])
+
+plt.tight_layout()
+plt.show()
+```
+
+## Versao stacked area (alternativa)
+
+```{python}
+fig, ax = plt.subplots(figsize=(16, 6))
+
+ax.stackplot(
+    pivot_smooth.index,
+    pivot_smooth.T.values,
+    labels=pivot_smooth.columns,
+    colors=color_list,
+    alpha=0.85,
+    baseline="zero",  # stacked area classico
+)
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Atividade acumulada por plataforma de AI", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+
+plt.tight_layout()
+plt.show()
+```
+
+## Atividade acumulada sem Claude Code
+
+```{python}
+fig, ax = plt.subplots(figsize=(16, 6))
+
+ax.stackplot(
+    pivot_no_cc_smooth.index,
+    pivot_no_cc_smooth.T.values,
+    labels=pivot_no_cc_smooth.columns,
+    colors=color_list_no_cc,
+    alpha=0.85,
+    baseline="zero",
+)
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Atividade acumulada por plataforma (sem Claude Code)", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(pivot_no_cc_smooth.index.min(), pivot_no_cc_smooth.index.max())
+
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+
+plt.tight_layout()
+plt.show()
+```
+
+## Tabela mensal
+
+```{python}
+monthly = (
+    df
+    .assign(month=df["date"].dt.to_period("M"))
+    .groupby(["month", "source"])
+    .size()
+    .unstack(fill_value=0)
+)
+monthly["TOTAL"] = monthly.sum(axis=1)
+monthly
+```
