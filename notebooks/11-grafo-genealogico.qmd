@@ -1,207 +1,243 @@
 ---
-title: "Grafo Genealógico — do Sicredi ao Foundations.md"
+title: "Grafo Genealógico — cadeia conceitual"
 format: html
 ---
 
-Visualização da cadeia de conversas, commits e conceitos que levaram
-do trabalho profissional no Sicredi até o Foundations.md.
+Genealogia das ideias: como um conceito levou ao outro, da migração
+Notion→Obsidian até o Foundations.md. Não é timeline de conversas —
+é timeline de PENSAMENTO.
 
 ```{python}
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
-
-COLORS = {
-    "chatgpt": "#10a37f",
-    "claude": "#7C3AED",
-    "deepseek": "#2563EB",
-    "qwen": "#EAB308",
-    "perplexity": "#DC2626",
-    "gemini": "#0EA5E9",
-    "notebooklm": "#F59E0B",
-    "cursor": "#666666",
-    "commit": "#1F2937",
-    "output": "#059669",
-    "fantasma": "#D1D5DB",
-}
 ```
 
-## Grafo: a cadeia completa
+## Cadeia conceitual completa
 
 ```{python}
 #| column: screen-inset
 
-# Definir nós: (id, label, plataforma, data, tipo)
+# Nós = conceitos/ideias (não conversas)
+# (id, label, cor_categoria, tamanho)
 nodes = [
-    # Fio 1 — Plugin
-    ("proto_1", "Primeiro QDA\n(94 msgs)", "chatgpt", "19/jun/24", "chat"),
-    ("html_inq", '"não quero HTML\nno texto"', "chatgpt", "11/jul/24", "chat"),
-    ("html_exp", "HTML span\nexperiment", "commit", "16/out/24", "commit"),
-    ("cm6_research", "Pesquisa CM6\n(19 msgs)", "chatgpt", "19/mai/25", "chat"),
-    ("cursor_poc", "Cursor IDE\nPOC CM6", "cursor", "mai/25", "fantasma"),
-    ("cm6_claude", "CodeMarker Dev\n(149 msgs)", "claude", "15/mai/25", "chat"),
-    ("cm6_commit", "commit: CM6 inicial", "commit", "16/mai/25", "commit"),
-    ("tag_v1", "TAG v1.0\nvisual pronto", "commit", "22/mai/25", "commit"),
+    # Fase 0: Notion → Obsidian (2023)
+    ("notion_limites", "Notion tem limites\npra dados estruturados", "#9CA3AF", 400),
+    ("migra_obsidian", "Migra pro Obsidian\n(markdown + YAML)", "#9CA3AF", 400),
+    ("yaml_bonito", "Como exibir YAML\nbonito no editor?", "#60A5FA", 500),
+    ("dataview_scripts", "Scripts dinâmicos\n(Dataview + Templater)", "#60A5FA", 500),
+    ("primeiro_plugin", "E se eu fizesse\num PLUGIN?", "#60A5FA", 600),
 
-    # Fio 2 — Profissional
-    ("sicredi_nps", "NPS Sicredi\n(trabalho)", "claude", "jan/25", "chat"),
-    ("sicredi_acm", "ACM repositório\n215 achados", "chatgpt", "abr/25", "chat"),
-    ("territorios", "Territórios de\nExperiência (101 msgs)", "chatgpt", "22/abr/25", "chat"),
-    ("entrega", "Entrega +\n'é legítimo?'", "chatgpt", "04/abr/25", "chat"),
-    ("codif_real", "Codificação\nentrevistas reais", "claude", "14/mai/25", "chat"),
-    ("maxqda", "MaxQDA\nfrustração", "chatgpt", "16/mai/25", "chat"),
+    # Fase 1: Plugins Obsidian (2024)
+    ("toolbar", "Toolbar dinâmica\n(Mirror Notes)", "#60A5FA", 400),
+    ("marcar_texto", "E se eu pudesse\nMARCAR texto?", "#818CF8", 700),
+    ("html_polui", "HTML polui\no documento...", "#F87171", 600),
+    ("sete_protos", "7 protótipos em 1 mês\n(jun-jul/2024)", "#818CF8", 500),
 
-    # Convergência → Fio 3
-    ("oque_fazer", '"o que faço com\nesses códigos?"\n(150 msgs)', "chatgpt", "23/mai/25", "chat"),
-    ("ena_research", "Deep Research\nENA (175k chars)", "chatgpt", "24/mai/25", "chat"),
-    ("comp_prompt_1", "Comparative\nprompting\n(DS+Qwen+GPT)", "deepseek", "24/mai/25", "chat"),
-    ("notebooklm_saldana", "Áudio Saldaña\n(NotebookLM)", "notebooklm", "24-25/mai", "fantasma"),
-    ("quantitizacao", "Quantitização\nnomeada (90 msgs)", "chatgpt", "26/mai/25", "chat"),
-    ("mixed_analysis", "Mixed Analysis\nOnwuegbuzie", "claude", "26/mai/25", "chat"),
-    ("socio_semantic", '"Socio-semantic\nframework"\n(GPT nomeou)', "chatgpt", "27/mai/25", "chat"),
-    ("socio_claude", "Socio-semantic\noperacionalizado\n(117 msgs)", "claude", "28/mai/25", "chat"),
-    ("comp_prompt_5", "Comparative\nmassivo\n5 plataformas", "perplexity", "28/mai/25", "chat"),
-    ("memo", "Memo teórico\nautobiografia", "chatgpt", "29/mai/25", "chat"),
-    ("hermeneutica", "Dupla\nhermenêutica", "claude", "01/jun/25", "chat"),
-    ("rabbit_hole", "BURACO DE COELHO\nKnorr-Cetina\nvon Foerster\nLatour\n(62 msgs)", "claude", "04/jun/25", "chat"),
-    ("routledge", "Routledge Guide\nvalidação", "claude", "03/jun/25", "chat"),
-    ("foundations", "Foundations.md\n3.200 linhas", "output", "05/jun/25", "output"),
+    # Transição (incubação)
+    ("incubacao", "⏸ 7 meses\nincubação", "#D1D5DB", 300),
+
+    # Fase 2: CM6 + Trabalho (2025)
+    ("cm6_decorators", "CodeMirror 6 tem\nDecorators!", "#34D399", 700),
+    ("cursor_poc", "Cursor implementa\nPOC (fonte fantasma)", "#9CA3AF", 400),
+    ("plugin_funcional", "Plugin funcional\nTAG v1.0", "#34D399", 600),
+
+    # Trabalho profissional
+    ("sicredi_work", "Projeto Sicredi\n(pesquisa UX)", "#FCA5A5", 400),
+    ("acm_repositorio", "ACM no repositório\nde insights", "#FCA5A5", 600),
+    ("territorios", "4 Territórios de\nExperiência", "#FCA5A5", 500),
+    ("codif_entrevistas", "Codifica entrevistas\nreais → frustração\ncom MaxQDA", "#FCA5A5", 500),
+
+    # Convergência: a pergunta
+    ("oque_fazer", "O que faço\ncom esses códigos?", "#F59E0B", 900),
+    ("e_legitimo", "É epistemologicamente\nlegítimo?", "#F59E0B", 800),
+
+    # Fio teórico
+    ("ena", "ENA sugerido\npelo ChatGPT", "#C084FC", 500),
+    ("quantitizacao", "Quantitização\nnomeada como conceito", "#C084FC", 800),
+    ("mixed_analysis", "Mixed Analysis\n≠ Mixed Methods", "#C084FC", 600),
+    ("dados_segunda_ordem", "Dados de\nsegunda ordem", "#C084FC", 600),
+
+    # Buraco de coelho
+    ("mise_en_abyme", "Mise en abyme\npesquisa dentro\nde pesquisa", "#E879F9", 500),
+    ("knorr_cetina", "Epistemic Objects\n(Knorr-Cetina)", "#E879F9", 600),
+    ("von_foerster", "Cibernética de\nSegunda Ordem\n(von Foerster)", "#E879F9", 700),
+    ("latour", "Cadeias de\ntransformação\n(Latour)", "#E879F9", 700),
+    ("r_analysis", "Inversão da\nunidade de análise\n(R-analysis)", "#E879F9", 600),
+
+    # Output
+    ("routledge", "Routledge Guide\n(validação)", "#6EE7B7", 500),
+    ("foundations", "Foundations.md\n3.200 linhas\n~60 fontes", "#059669", 1000),
 ]
 
-# Definir arestas: (de, para)
+# Arestas = "conceito A levou a conceito B"
 edges = [
-    # Fio 1
-    ("proto_1", "html_inq"),
-    ("html_inq", "html_exp"),
-    ("html_exp", "cm6_research"),
-    ("cm6_research", "cursor_poc"),
-    ("cursor_poc", "cm6_claude"),
-    ("cm6_claude", "cm6_commit"),
-    ("cm6_commit", "tag_v1"),
+    # Notion → Obsidian → Plugins
+    ("notion_limites", "migra_obsidian"),
+    ("migra_obsidian", "yaml_bonito"),
+    ("yaml_bonito", "dataview_scripts"),
+    ("dataview_scripts", "primeiro_plugin"),
+    ("primeiro_plugin", "toolbar"),
+    ("toolbar", "marcar_texto"),
+    ("marcar_texto", "sete_protos"),
+    ("marcar_texto", "html_polui"),
+    ("html_polui", "incubacao"),
+    ("incubacao", "cm6_decorators"),
+    ("cm6_decorators", "cursor_poc"),
+    ("cursor_poc", "plugin_funcional"),
 
-    # Fio 2
-    ("sicredi_nps", "sicredi_acm"),
-    ("sicredi_acm", "territorios"),
-    ("sicredi_acm", "entrega"),
-    ("entrega", "codif_real"),
-    ("codif_real", "maxqda"),
-    ("maxqda", "cm6_claude"),  # frustração dispara retomada do plugin
+    # Trabalho profissional
+    ("sicredi_work", "acm_repositorio"),
+    ("acm_repositorio", "territorios"),
+    ("acm_repositorio", "e_legitimo"),
+    ("codif_entrevistas", "cm6_decorators"),  # frustração com MaxQDA
 
     # Convergência
-    ("tag_v1", "oque_fazer"),
+    ("plugin_funcional", "oque_fazer"),
     ("territorios", "oque_fazer"),
-    ("oque_fazer", "ena_research"),
-    ("ena_research", "comp_prompt_1"),
-    ("notebooklm_saldana", "quantitizacao"),
-    ("comp_prompt_1", "quantitizacao"),
+    ("e_legitimo", "oque_fazer"),
+
+    # Fio teórico
+    ("oque_fazer", "ena"),
+    ("ena", "quantitizacao"),
     ("quantitizacao", "mixed_analysis"),
-    ("quantitizacao", "socio_semantic"),
-    ("socio_semantic", "socio_claude"),
-    ("mixed_analysis", "socio_claude"),
-    ("socio_claude", "comp_prompt_5"),
-    ("comp_prompt_5", "memo"),
-    ("memo", "hermeneutica"),
-    ("hermeneutica", "rabbit_hole"),
-    ("rabbit_hole", "routledge"),
+    ("e_legitimo", "dados_segunda_ordem"),
+
+    # Buraco de coelho
+    ("dados_segunda_ordem", "mise_en_abyme"),
+    ("mise_en_abyme", "knorr_cetina"),
+    ("mise_en_abyme", "von_foerster"),
+    ("mise_en_abyme", "latour"),
+    ("latour", "r_analysis"),
+    ("quantitizacao", "latour"),  # "Latour = operacionalização do quantitizar"
+
+    # Saída
+    ("mixed_analysis", "routledge"),
+    ("von_foerster", "routledge"),
+    ("knorr_cetina", "routledge"),
+    ("r_analysis", "foundations"),
     ("routledge", "foundations"),
-    ("entrega", "hermeneutica"),  # "é legítimo?" → dupla hermenêutica
+    ("latour", "foundations"),
 ]
 
-# Layout manual por camadas (x=tempo, y=plataforma/fio)
-positions = {
-    # Fio 1 (topo)
-    "proto_1":           (0, 8),
-    "html_inq":          (1, 8),
-    "html_exp":          (3, 8),
-    "cm6_research":      (8, 9),
-    "cursor_poc":        (9, 9),
-    "cm6_claude":        (8, 7),
-    "cm6_commit":        (9, 8),
-    "tag_v1":            (10, 8),
+# Layout: conceitos organizados como fluxo da esquerda pra direita
+# x = progressão temporal/conceitual, y = separação por fio
+pos = {
+    # Fase 0 (esquerda)
+    "notion_limites":    (0, 7),
+    "migra_obsidian":    (1, 7),
+    "yaml_bonito":       (2, 8),
+    "dataview_scripts":  (3, 7),
+    "primeiro_plugin":   (4, 8),
 
-    # Fio 2 (meio-baixo)
-    "sicredi_nps":       (4, 4),
-    "sicredi_acm":       (6, 4),
-    "territorios":       (7, 3),
-    "entrega":           (6, 2),
-    "codif_real":        (8, 4),
-    "maxqda":            (8, 5),
+    # Fase 1
+    "toolbar":           (5, 7),
+    "marcar_texto":      (6, 8),
+    "sete_protos":       (7, 7),
+    "html_polui":        (7, 9),
+    "incubacao":         (8, 9),
 
-    # Convergência (centro-direita)
-    "oque_fazer":        (11, 6),
-    "ena_research":      (12, 7),
-    "comp_prompt_1":     (12, 5),
-    "notebooklm_saldana":(11, 4),
-    "quantitizacao":     (13, 6),
-    "mixed_analysis":    (13, 4),
-    "socio_semantic":    (14, 7),
-    "socio_claude":      (14, 5),
-    "comp_prompt_5":     (15, 4),
-    "memo":              (15, 6),
-    "hermeneutica":      (16, 3),
-    "rabbit_hole":       (17, 5),
-    "routledge":         (18, 4),
-    "foundations":       (19, 5),
+    # Fase 2 — Plugin
+    "cm6_decorators":    (9, 8),
+    "cursor_poc":        (10, 9),
+    "plugin_funcional":  (11, 8),
+
+    # Fase 2 — Profissional
+    "sicredi_work":      (7, 3),
+    "acm_repositorio":   (8, 3),
+    "territorios":       (9, 2),
+    "codif_entrevistas": (9, 5),
+    "e_legitimo":        (9, 4),
+
+    # Convergência
+    "oque_fazer":        (12, 6),
+
+    # Fio teórico
+    "ena":               (13, 7),
+    "quantitizacao":     (14, 6),
+    "mixed_analysis":    (14, 4),
+    "dados_segunda_ordem":(12, 3),
+
+    # Buraco de coelho
+    "mise_en_abyme":     (13, 2),
+    "knorr_cetina":      (14, 1),
+    "von_foerster":      (15, 2),
+    "latour":            (15, 4),
+    "r_analysis":        (16, 3),
+
+    # Output
+    "routledge":         (16, 5),
+    "foundations":       (18, 4),
 }
 
-# Plot
-fig, ax = plt.subplots(figsize=(24, 12))
+# Cores das categorias para legenda
+cat_colors = {
+    "Contexto (Notion→Obsidian)": "#9CA3AF",
+    "Plugins e código": "#60A5FA",
+    "QDA e marcação": "#818CF8",
+    "Problema / bloqueio": "#F87171",
+    "Solução técnica": "#34D399",
+    "Trabalho profissional": "#FCA5A5",
+    "Pergunta convergente": "#F59E0B",
+    "Conceitos teóricos": "#C084FC",
+    "Buraco de coelho filosófico": "#E879F9",
+    "Output final": "#059669",
+}
 
-# Desenhar arestas
+fig, ax = plt.subplots(figsize=(26, 14))
+
+# Arestas
 for src, dst in edges:
-    x0, y0 = positions[src]
-    x1, y1 = positions[dst]
+    x0, y0 = pos[src]
+    x1, y1 = pos[dst]
+
+    # Distinguir arestas do buraco de coelho
+    is_rabbit = src in ["mise_en_abyme", "knorr_cetina", "von_foerster", "latour",
+                         "dados_segunda_ordem"] or dst in ["mise_en_abyme", "knorr_cetina",
+                         "von_foerster", "latour", "r_analysis"]
+
     ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
-                arrowprops=dict(arrowstyle="->", color="#9CA3AF", lw=1.2,
-                               connectionstyle="arc3,rad=0.1"))
+                arrowprops=dict(
+                    arrowstyle="-|>",
+                    color="#E879F9" if is_rabbit else "#94A3B8",
+                    lw=1.8 if is_rabbit else 1.2,
+                    connectionstyle="arc3,rad=0.12",
+                    alpha=0.7,
+                ))
 
-# Desenhar nós
-for node_id, label, platform, date, tipo in nodes:
-    x, y = positions[node_id]
-    color = COLORS.get(platform, "#6B7280")
+# Nós
+for node_id, label, color, size in nodes:
+    x, y = pos[node_id]
+    ax.scatter(x, y, s=size, c=color, zorder=5,
+               edgecolors="white", linewidths=2, alpha=0.9)
+    ax.text(x, y - 0.65, label, ha="center", va="top", fontsize=6.5,
+            fontweight="bold", color="#1F2937",
+            bbox=dict(boxstyle="round,pad=0.25", facecolor="white",
+                      alpha=0.85, edgecolor=color, linewidth=1))
 
-    if tipo == "fantasma":
-        ax.scatter(x, y, s=800, c="white", edgecolors=color, linewidths=2,
-                   zorder=5, linestyle="dashed")
-    elif tipo == "output":
-        ax.scatter(x, y, s=1200, c=color, marker="s", zorder=5,
-                   edgecolors="black", linewidths=1.5)
-    elif tipo == "commit":
-        ax.scatter(x, y, s=600, c=color, marker="D", zorder=5,
-                   edgecolors="white", linewidths=1)
-    else:
-        ax.scatter(x, y, s=800, c=color, zorder=5,
-                   edgecolors="white", linewidths=1.5)
+# Labels de fase
+ax.text(0, 10, "FASE 0\nNotion → Obsidian\n(2023)", fontsize=9,
+        fontweight="bold", color="#6B7280", va="top")
+ax.text(5.5, 10, "FASE 1\nPlugins\n(jun-jul 2024)", fontsize=9,
+        fontweight="bold", color="#818CF8", va="top")
+ax.text(9, 10, "FASE 2\nCM6 + Sicredi\n(jan-mai 2025)", fontsize=9,
+        fontweight="bold", color="#34D399", va="top")
+ax.text(12, 10, "CONVERGÊNCIA\n(mai 2025)", fontsize=9,
+        fontweight="bold", color="#F59E0B", va="top")
+ax.text(14.5, 10, "TEORIA\n(mai-jun 2025)", fontsize=9,
+        fontweight="bold", color="#C084FC", va="top")
+ax.text(17, 10, "OUTPUT\n(jun 2025)", fontsize=9,
+        fontweight="bold", color="#059669", va="top")
 
-    # Label
-    ax.text(x, y - 0.7, label, ha="center", va="top", fontsize=6.5,
-            fontweight="bold", color="#374151",
-            bbox=dict(boxstyle="round,pad=0.2", facecolor="white", alpha=0.8, edgecolor="none"))
-    # Data
-    ax.text(x, y + 0.5, date, ha="center", va="bottom", fontsize=5.5,
-            color="#6B7280", style="italic")
+# Legenda
+legend_items = [mpatches.Patch(color=c, label=l) for l, c in cat_colors.items()]
+ax.legend(handles=legend_items, loc="lower left", fontsize=7.5,
+          framealpha=0.9, ncol=2, title="Categorias conceituais", title_fontsize=9)
 
-# Legendas dos fios
-ax.text(0.5, 9.5, "FIO 1: PLUGIN", fontsize=10, fontweight="bold", color="#2563EB")
-ax.text(4, 1, "FIO 2: PROFISSIONAL", fontsize=10, fontweight="bold", color="#DC2626")
-ax.text(11, 9, "FIO 3: TEÓRICO (convergência)", fontsize=10, fontweight="bold", color="#7C3AED")
-
-# Legenda de plataformas
-legend_items = [
-    mpatches.Patch(color=COLORS["chatgpt"], label="ChatGPT"),
-    mpatches.Patch(color=COLORS["claude"], label="Claude.ai"),
-    mpatches.Patch(color=COLORS["deepseek"], label="DeepSeek"),
-    mpatches.Patch(color=COLORS["perplexity"], label="Perplexity"),
-    mpatches.Patch(color=COLORS["notebooklm"], label="NotebookLM"),
-    mpatches.Patch(color=COLORS["cursor"], label="Cursor (fantasma)"),
-    mpatches.Patch(color=COLORS["commit"], label="Commit (git)"),
-    mpatches.Patch(color=COLORS["output"], label="Output final"),
-]
-ax.legend(handles=legend_items, loc="lower left", fontsize=8, framealpha=0.9, ncol=2)
-
-ax.set_xlim(-1, 20.5)
+ax.set_xlim(-1, 19.5)
 ax.set_ylim(0, 10.5)
-ax.set_title("Genealogia intelectual: do Sicredi ao Foundations.md\n(jun/2024 — jun/2025, 7+ plataformas)",
+ax.set_title("Genealogia conceitual: como cada ideia levou à seguinte\n"
+             "(jan/2023 → jun/2025)",
              fontsize=16, fontweight="bold", pad=20)
 ax.axis("off")
 plt.tight_layout()
@@ -212,22 +248,34 @@ plt.show()
 print("""
 LEITURA DO GRAFO:
 
-  ● Círculos coloridos = conversas com AI (cor = plataforma)
-  ◇ Losangos escuros = commits no git
-  ■ Quadrado verde = output final (Foundations.md)
-  ○ Círculos tracejados = fontes fantasma (dados perdidos)
+  O tamanho de cada nó indica a importância conceitual.
+  As setas roxas destacam o buraco de coelho filosófico.
 
-  Setas = "gerou" ou "inspirou"
+  A CADEIA DE IDEIAS:
 
-  FIOS:
-  Azul (topo): Plugin — de "primeiro QDA" até TAG v1.0
-  Vermelho (baixo): Profissional — Sicredi, ACM, Territórios
-  Roxo (direita): Teórico — convergência dos dois fios
+  "Notion tem limites" → migra pro Obsidian → quer exibir YAML bonito
+  → aprende Dataview/Templater → "e se eu fizesse um plugin?"
+  → faz toolbar (Mirror Notes) → "e se eu pudesse MARCAR texto?"
+  → 7 protótipos em 1 mês → "HTML polui o documento"
+  → 7 MESES DE INCUBAÇÃO → descobre CM6 decorators
+  → Cursor implementa POC → plugin funcional (TAG v1.0)
 
-  MOMENTOS-CHAVE:
-  • maxqda → cm6_claude: frustração com ferramenta dispara retomada do plugin
-  • tag_v1 + territorios → "o que faço com esses códigos?": convergência dos fios
-  • rabbit_hole: 62 msgs às 5h da manhã, Knorr-Cetina + von Foerster + Latour
-  • cursor_poc: elo fantasma — ChatGPT pesquisou, Cursor implementou, Claude evoluiu
+  EM PARALELO: Sicredi → ACM no repositório → Territórios
+  + frustração com MaxQDA dispara retomada do plugin
+
+  CONVERGÊNCIA: plugin pronto + territórios entregues
+  → "O QUE FAÇO COM ESSES CÓDIGOS?"
+  → "É EPISTEMOLOGICAMENTE LEGÍTIMO?"
+
+  CASCATA TEÓRICA: ENA → quantitização → Mixed Analysis
+  + dados de segunda ordem → mise en abyme
+  → Knorr-Cetina + von Foerster + Latour
+  → inversão da unidade de análise (R-analysis)
+  → Routledge Guide (validação) → FOUNDATIONS.MD
+
+  INSIGHT: a coceira começou com YAML no Obsidian em 2023.
+  Dois anos depois, virou um corpo teórico de 3.200 linhas
+  sobre transformação de dados em métodos mistos.
+  A ferramenta catapultou o pensamento.
 """)
 ```
