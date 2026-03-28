@@ -1,0 +1,363 @@
+---
+title: "EDA — Dataset Unificado"
+format: html
+---
+
+```{python}
+import sys
+sys.path.insert(0, "..")
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+import numpy as np
+from pathlib import Path
+from src.db import DuckDBManager
+
+db = DuckDBManager(Path("../data/unified"))
+
+# Cores por plataforma
+COLORS = {
+    "claude_ai": "#7C3AED",
+    "chatgpt": "#10a37f",
+    "qwen": "#059669",
+    "deepseek": "#2563EB",
+    "perplexity": "#DC2626",
+    "gemini": "#0EA5E9",
+    "notebooklm": "#F59E0B",
+}
+
+LABELS = {
+    "claude_ai": "Claude.ai",
+    "chatgpt": "ChatGPT",
+    "qwen": "Qwen",
+    "deepseek": "DeepSeek",
+    "perplexity": "Perplexity",
+    "gemini": "Gemini",
+    "notebooklm": "NotebookLM",
+}
+
+plt.rcParams["figure.dpi"] = 120
+plt.rcParams["figure.facecolor"] = "white"
+```
+
+# 1. Visao geral
+
+```{python}
+overview = db.query("""
+    SELECT
+        c.source,
+        COUNT(DISTINCT c.conversation_id) as conversas,
+        COALESCE(m.msgs, 0) as mensagens,
+        MIN(c.created_at) as primeira,
+        MAX(c.created_at) as ultima
+    FROM conversations c
+    LEFT JOIN (
+        SELECT source, COUNT(*) as msgs
+        FROM messages
+        GROUP BY source
+    ) m ON c.source = m.source
+    GROUP BY c.source, m.msgs
+    ORDER BY mensagens DESC
+""")
+overview["fonte"] = overview["source"].map(LABELS)
+overview[["fonte", "conversas", "mensagens", "primeira", "ultima"]]
+```
+
+```{python}
+totals = db.query("SELECT COUNT(*) as convs FROM conversations")
+totals_m = db.query("SELECT COUNT(*) as msgs FROM messages")
+print(f"Total: {totals.iloc[0]['convs']} conversas, {totals_m.iloc[0]['msgs']} mensagens")
+```
+
+## Streamgraph — conversas por semana
+
+```{python}
+convs = db.query("""
+    SELECT source, created_at
+    FROM conversations
+    WHERE source != 'notebooklm'
+""")
+convs["week"] = convs["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
+
+pivot = convs.groupby(["week", "source"]).size().unstack(fill_value=0)
+
+full_range = pd.date_range(pivot.index.min(), pivot.index.max(), freq="W-MON")
+pivot = pivot.reindex(full_range, fill_value=0)
+pivot_smooth = pivot.rolling(window=3, center=True, min_periods=1).mean()
+
+order = pivot.sum().sort_values(ascending=False).index.tolist()
+pivot_smooth = pivot_smooth[order]
+color_list = [COLORS.get(col, "#6B7280") for col in pivot_smooth.columns]
+label_list = [LABELS.get(col, col) for col in pivot_smooth.columns]
+
+fig, ax = plt.subplots(figsize=(16, 6))
+ax.stackplot(
+    pivot_smooth.index,
+    pivot_smooth.T.values,
+    labels=label_list,
+    colors=color_list,
+    alpha=0.85,
+    baseline="wiggle",
+)
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_title("Conversas por semana — todas as plataformas", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.spines["left"].set_visible(False)
+ax.tick_params(left=False)
+ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+
+# 2. Mensagens
+
+## Volume por fonte
+
+```{python}
+vol = db.query("""
+    SELECT source, COUNT(*) as n
+    FROM messages
+    GROUP BY source
+    ORDER BY n DESC
+""")
+
+fig, ax = plt.subplots(figsize=(10, 5))
+bars = ax.barh(
+    [LABELS.get(s, s) for s in vol["source"]],
+    vol["n"],
+    color=[COLORS.get(s, "#6B7280") for s in vol["source"]],
+    alpha=0.85,
+)
+for bar, val in zip(bars, vol["n"]):
+    ax.text(bar.get_width() + 200, bar.get_y() + bar.get_height()/2,
+            f"{val:,}", va="center", fontsize=10)
+ax.set_xlabel("Mensagens")
+ax.set_title("Volume de mensagens por plataforma", fontsize=14, fontweight="bold")
+ax.invert_yaxis()
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## Tamanho de conversa (msgs/conversa) por fonte
+
+```{python}
+conv_sizes = db.query("""
+    SELECT c.source, c.conversation_id, COUNT(m.message_id) as msg_count
+    FROM conversations c
+    JOIN messages m ON c.conversation_id = m.conversation_id
+    GROUP BY c.source, c.conversation_id
+""")
+
+sources_order = conv_sizes.groupby("source")["msg_count"].median().sort_values(ascending=False).index.tolist()
+
+fig, ax = plt.subplots(figsize=(10, 5))
+data = [conv_sizes[conv_sizes["source"] == s]["msg_count"].values for s in sources_order]
+bp = ax.boxplot(
+    data,
+    labels=[LABELS.get(s, s) for s in sources_order],
+    patch_artist=True,
+    showfliers=False,
+    widths=0.6,
+)
+for patch, src in zip(bp["boxes"], sources_order):
+    patch.set_facecolor(COLORS.get(src, "#6B7280"))
+    patch.set_alpha(0.7)
+
+ax.set_ylabel("Mensagens por conversa")
+ax.set_title("Distribuicao de tamanho de conversa por plataforma", fontsize=14, fontweight="bold")
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+# Estatisticas descritivas
+stats = conv_sizes.groupby("source")["msg_count"].describe()[["mean", "50%", "min", "max"]]
+stats.columns = ["media", "mediana", "min", "max"]
+stats.index = stats.index.map(LABELS)
+stats.sort_values("media", ascending=False).round(1)
+```
+
+## Ratio user vs assistant
+
+```{python}
+roles = db.query("""
+    SELECT source, role, COUNT(*) as n
+    FROM messages
+    WHERE role IN ('user', 'assistant')
+    GROUP BY source, role
+""")
+
+role_pivot = roles.pivot(index="source", columns="role", values="n").fillna(0)
+role_pivot["ratio"] = role_pivot["assistant"] / role_pivot["user"]
+role_pivot.index = role_pivot.index.map(LABELS)
+role_pivot.sort_values("ratio", ascending=False)[["user", "assistant", "ratio"]].round(2)
+```
+
+# 3. Temporal
+
+## Heatmap — dia da semana x hora
+
+```{python}
+temporal = db.query("""
+    SELECT
+        EXTRACT(DOW FROM created_at) as dow,
+        EXTRACT(HOUR FROM created_at) as hour,
+        COUNT(*) as n
+    FROM messages
+    WHERE created_at IS NOT NULL
+    GROUP BY dow, hour
+""")
+
+# Pivot pra matriz 7x24
+heatmap = temporal.pivot(index="dow", columns="hour", values="n").fillna(0)
+heatmap = heatmap.reindex(range(7), fill_value=0)
+heatmap = heatmap.reindex(columns=range(24), fill_value=0)
+
+day_labels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"]
+
+fig, ax = plt.subplots(figsize=(14, 4))
+im = ax.imshow(heatmap.values, aspect="auto", cmap="YlOrRd", interpolation="nearest")
+ax.set_yticks(range(7))
+ax.set_yticklabels(day_labels)
+ax.set_xticks(range(0, 24, 2))
+ax.set_xticklabels([f"{h:02d}h" for h in range(0, 24, 2)])
+ax.set_xlabel("Hora (UTC)")
+ax.set_title("Quando voce conversa com AIs", fontsize=14, fontweight="bold")
+plt.colorbar(im, ax=ax, label="Mensagens", shrink=0.8)
+plt.tight_layout()
+plt.show()
+```
+
+## Tendencia semanal por fonte
+
+```{python}
+msgs = db.query("""
+    SELECT source, created_at
+    FROM messages
+    WHERE created_at IS NOT NULL
+""")
+msgs["week"] = msgs["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
+
+msg_weekly = msgs.groupby(["week", "source"]).size().unstack(fill_value=0)
+full_range_m = pd.date_range(msg_weekly.index.min(), msg_weekly.index.max(), freq="W-MON")
+msg_weekly = msg_weekly.reindex(full_range_m, fill_value=0)
+msg_weekly_smooth = msg_weekly.rolling(window=4, center=True, min_periods=1).mean()
+
+fig, ax = plt.subplots(figsize=(16, 6))
+for col in msg_weekly_smooth.columns:
+    ax.plot(
+        msg_weekly_smooth.index,
+        msg_weekly_smooth[col],
+        label=LABELS.get(col, col),
+        color=COLORS.get(col, "#6B7280"),
+        linewidth=1.5,
+        alpha=0.85,
+    )
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Mensagens por semana")
+ax.set_title("Tendencia de uso por plataforma (rolling 4 semanas)", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(msg_weekly_smooth.index.min(), msg_weekly_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 4. Campos novos
+
+## Modes de interacao
+
+```{python}
+modes = db.query("""
+    SELECT source, mode, COUNT(*) as n
+    FROM conversations
+    WHERE mode IS NOT NULL
+    GROUP BY source, mode
+    ORDER BY n DESC
+""")
+modes["fonte"] = modes["source"].map(LABELS)
+modes[["fonte", "mode", "n"]]
+```
+
+## Thinking (chain-of-thought)
+
+```{python}
+thinking = db.query("""
+    SELECT
+        source,
+        COUNT(*) as total,
+        COUNT(thinking) as com_thinking,
+        ROUND(100.0 * COUNT(thinking) / COUNT(*), 1) as pct
+    FROM messages
+    WHERE role = 'assistant'
+    GROUP BY source
+    ORDER BY pct DESC
+""")
+thinking["fonte"] = thinking["source"].map(LABELS)
+thinking[["fonte", "total", "com_thinking", "pct"]]
+```
+
+## Tool results
+
+```{python}
+tools = db.query("""
+    SELECT
+        source,
+        COUNT(*) as total,
+        COUNT(tool_results) as com_tool,
+        ROUND(100.0 * COUNT(tool_results) / COUNT(*), 1) as pct
+    FROM messages
+    WHERE role = 'assistant'
+    GROUP BY source
+    ORDER BY pct DESC
+""")
+tools["fonte"] = tools["source"].map(LABELS)
+tools[["fonte", "total", "com_tool", "pct"]]
+```
+
+## Content types
+
+```{python}
+ct = db.query("""
+    SELECT content_types, COUNT(*) as n
+    FROM messages
+    WHERE content_types IS NOT NULL
+    GROUP BY content_types
+    ORDER BY n DESC
+    LIMIT 15
+""")
+ct
+```
+
+## Attachments
+
+```{python}
+attach = db.query("""
+    SELECT
+        source,
+        COUNT(*) as total,
+        COUNT(attachment_names) as com_anexo,
+        ROUND(100.0 * COUNT(attachment_names) / COUNT(*), 1) as pct
+    FROM messages
+    GROUP BY source
+    ORDER BY pct DESC
+""")
+attach["fonte"] = attach["source"].map(LABELS)
+attach[["fonte", "total", "com_anexo", "pct"]]
+```
+
+```{python}
+db.close()
+```
