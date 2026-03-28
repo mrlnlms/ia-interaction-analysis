@@ -480,14 +480,101 @@ if len(matches_df) > 0:
     plt.show()
 ```
 
+## Episodios de comparative prompting
+
+Um "episodio" = um prompt unico enviado pra multiplas plataformas.
+Agrupa matches do mesmo dia pelo conteudo (deduplica pares → conta prompts unicos).
+
 ```{python}
 if len(matches_df) > 0:
-    # Top 10 exemplos (maior similaridade)
-    top = matches_df.nlargest(10, "score")
-    for i, row in top.iterrows():
-        print(f"\n--- Score: {row['score']}% | {LABELS.get(row['source_a'], row['source_a'])} x {LABELS.get(row['source_b'], row['source_b'])} | {row['day'].date()} ---")
-        print(f"  A: {row['content_a']}...")
-        print(f"  B: {row['content_b']}...")
+    # Agrupar por (day, content_a truncado) pra identificar episodios unicos
+    # Cada episodio: um prompt, N plataformas envolvidas
+    episodes = []
+    for day, group in matches_df.groupby("day"):
+        # Clusterizar por conteudo similar dentro do dia
+        seen_contents = []
+        for _, row in group.iterrows():
+            content = row["content_a"]
+            # Verificar se ja existe episodio similar neste dia
+            found = False
+            for ep in seen_contents:
+                if fuzz.ratio(content[:200], ep["content"][:200]) >= 80:
+                    ep["sources"].add(row["source_a"])
+                    ep["sources"].add(row["source_b"])
+                    found = True
+                    break
+            if not found:
+                seen_contents.append({
+                    "day": day,
+                    "content": content,
+                    "sources": {row["source_a"], row["source_b"]},
+                })
+
+        for ep in seen_contents:
+            episodes.append({
+                "day": ep["day"],
+                "content_preview": ep["content"][:80],
+                "n_platforms": len(ep["sources"]),
+                "platforms": ", ".join(sorted([LABELS.get(s, s) for s in ep["sources"]])),
+            })
+
+    episodes_df = pd.DataFrame(episodes)
+    episodes_df["day"] = pd.to_datetime(episodes_df["day"])
+
+    print(f"Total de episodios de comparative prompting: {len(episodes_df)}")
+    print(f"Media de plataformas por episodio: {episodes_df['n_platforms'].mean():.1f}")
+    print(f"\n=== Distribuicao de plataformas por episodio ===")
+    print(episodes_df["n_platforms"].value_counts().sort_index().to_string())
+```
+
+```{python}
+#| column: screen-inset
+if len(matches_df) > 0:
+    # Timeline de episodios por mes
+    ep_monthly = episodes_df.groupby(episodes_df["day"].dt.to_period("M")).size()
+
+    fig, axes = plt.subplots(1, 2, figsize=(16, 4), gridspec_kw={"width_ratios": [2, 1]})
+
+    # Episodios por mes
+    ep_monthly.plot(kind="bar", ax=axes[0], color="#2563EB", alpha=0.8)
+    axes[0].set_ylabel("Episodios")
+    axes[0].set_title("Episodios de comparative prompting por mes", fontsize=13, fontweight="bold")
+    axes[0].spines["top"].set_visible(False)
+    axes[0].spines["right"].set_visible(False)
+    axes[0].tick_params(axis="x", rotation=45)
+
+    # Distribuicao de plataformas por episodio
+    episodes_df["n_platforms"].value_counts().sort_index().plot(
+        kind="bar", ax=axes[1], color="#2563EB", alpha=0.8
+    )
+    axes[1].set_xlabel("Plataformas envolvidas")
+    axes[1].set_ylabel("Episodios")
+    axes[1].set_title("Quantas plataformas por episodio", fontsize=13, fontweight="bold")
+    axes[1].spines["top"].set_visible(False)
+    axes[1].spines["right"].set_visible(False)
+
+    plt.tight_layout()
+    plt.show()
+```
+
+```{python}
+if len(matches_df) > 0:
+    # Exemplos de episodios com mais plataformas
+    top_episodes = episodes_df.nlargest(10, "n_platforms")
+    print("=== Top 10 episodios com mais plataformas ===\n")
+    for _, ep in top_episodes.iterrows():
+        print(f"  {ep['day'].date()} | {ep['n_platforms']} plataformas | {ep['platforms']}")
+        print(f"    \"{ep['content_preview']}...\"\n")
+```
+
+## Top 10 episodios com mais plataformas
+
+```{python}
+if len(matches_df) > 0:
+    top_ep = episodes_df.nlargest(10, "n_platforms").reset_index(drop=True)
+    for _, ep in top_ep.iterrows():
+        print(f"\n--- {ep['day'].date()} | {ep['n_platforms']} plataformas: {ep['platforms']} ---")
+        print(f"  \"{ep['content_preview']}...\"")
 ```
 
 ```{python}
