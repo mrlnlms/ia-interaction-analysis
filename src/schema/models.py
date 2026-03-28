@@ -9,7 +9,7 @@ import pandas as pd
 
 VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini", "notebooklm", "codex", "gemini_cli")
 VALID_ROLES = ("user", "assistant", "system")
-VALID_MODES = ("chat", "search", "research", "copilot")
+VALID_MODES = ("chat", "search", "research", "copilot", "concise")
 
 
 @dataclass
