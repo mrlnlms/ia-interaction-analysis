@@ -1,0 +1,83 @@
+"""Parser para dados exportados do Gemini (enriched format)."""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from src.parsers.base import BaseParser
+from src.schema.models import Conversation, Message
+
+
+class GeminiParser(BaseParser):
+    source_name = "gemini"
+
+    def parse(self, input_path: Path) -> None:
+        with open(input_path, encoding="utf-8") as f:
+            conversations = json.load(f)
+
+        for conv_data in conversations:
+            turns = conv_data.get("messages", [])
+            if not turns:
+                continue
+
+            conv_id = conv_data.get("href", "").split("/")[-1]
+            if not conv_id:
+                conv_id = f"gemini_{conv_data.get('index', 0)}"
+
+            first_ts = conv_data.get("first_timestamp")
+            last_ts = conv_data.get("last_timestamp")
+            created_at = self._ts(first_ts) if first_ts else pd.NaT
+            updated_at = self._ts(last_ts) if last_ts else created_at
+
+            messages = []
+            seq = 0
+            for turn in turns:
+                turn_ts_str = turn.get("timestamp_iso")
+                turn_ts = self._ts(turn_ts_str) if turn_ts_str else created_at
+
+                user_text = turn.get("user", "")
+                model_text = turn.get("model", "")
+
+                if user_text:
+                    seq += 1
+                    messages.append(Message(
+                        message_id=f"{conv_id}_{turn['turn_id']}_user",
+                        conversation_id=conv_id,
+                        source=self.source_name,
+                        sequence=seq,
+                        role="user",
+                        content=user_text,
+                        model=None,
+                        created_at=turn_ts,
+                        account=self.account,
+                        content_types="text",
+                    ))
+
+                if model_text:
+                    seq += 1
+                    messages.append(Message(
+                        message_id=f"{conv_id}_{turn['turn_id']}_asst",
+                        conversation_id=conv_id,
+                        source=self.source_name,
+                        sequence=seq,
+                        role="assistant",
+                        content=model_text,
+                        model=None,
+                        created_at=turn_ts,
+                        account=self.account,
+                        content_types="text",
+                    ))
+
+            self.conversations.append(Conversation(
+                conversation_id=conv_id,
+                source=self.source_name,
+                title=conv_data.get("title") or None,
+                created_at=created_at,
+                updated_at=updated_at,
+                message_count=len(messages),
+                model=None,
+                account=self.account,
+                mode="chat",
+            ))
+            self.messages.extend(messages)
