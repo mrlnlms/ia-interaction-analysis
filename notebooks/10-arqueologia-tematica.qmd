@@ -663,7 +663,7 @@ Os commits provam que o código continuou evoluindo enquanto a fundamentação t
 """)
 ```
 
-## Timeline visual: 3 sinais — Mirror Notes + Qualia Coding + Conversas AI
+## Timeline visual: plugins × conversas AI
 
 902 commits (2 plugins) + 2.489 conversas em 639 dias de atividade.
 
@@ -683,95 +683,134 @@ mn_commits = []
 for line in result_mn.stdout.strip().split("\n"):
     if "|||" in line:
         date_str, msg = line.split("|||", 1)
-        mn_commits.append({"date": pd.Timestamp(date_str.strip())})
+        mn_commits.append({"date": pd.Timestamp(date_str.strip()), "plugin": "Mirror Notes"})
 mn_df = pd.DataFrame(mn_commits)
 mn_df["day"] = mn_df["date"].dt.date
 
-# Agregar por semana pra suavizar
-def weekly_counts(df, date_col="day"):
+# Juntar os dois plugins
+qc_with_label = commits_df.copy()
+qc_with_label["plugin"] = "Qualia Coding"
+all_commits = pd.concat([mn_df[["date", "day", "plugin"]], qc_with_label[["date", "day", "plugin"]]])
+
+def weekly_counts_by(df, group_col, date_col="day"):
     df = df.copy()
     df["week"] = pd.to_datetime(df[date_col]).dt.to_period("W").apply(lambda p: p.start_time)
-    return df.groupby("week").size().reset_index(name="n")
+    return df.groupby(["week", group_col]).size().unstack(fill_value=0)
 
-mn_weekly = weekly_counts(mn_df)
-qc_weekly = weekly_counts(commits_df)
-conv_weekly = weekly_counts(convs)
+plugin_weekly = weekly_counts_by(all_commits, "plugin")
+conv_by_source = convs.copy()
+conv_by_source["week"] = conv_by_source["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
+conv_pivot = conv_by_source.groupby(["week", "source"]).size().unstack(fill_value=0)
 
 # Range completo
 all_weeks = pd.date_range("2024-06-01", "2026-03-28", freq="W-MON")
+plugin_weekly = plugin_weekly.reindex(all_weeks, fill_value=0)
+conv_pivot = conv_pivot.reindex(all_weeks, fill_value=0)
 
-mn_weekly = mn_weekly.set_index("week").reindex(all_weeks, fill_value=0)
-qc_weekly = qc_weekly.set_index("week").reindex(all_weeks, fill_value=0)
-conv_weekly = conv_weekly.set_index("week").reindex(all_weeks, fill_value=0)
+source_order = conv_pivot.sum().sort_values(ascending=False).index.tolist()
+conv_pivot = conv_pivot[source_order]
 
-# 3 subplots empilhados
-fig, axes = plt.subplots(3, 1, figsize=(16, 10), sharex=True,
-                          gridspec_kw={"hspace": 0.08, "height_ratios": [1, 1, 1.2]})
+# --- VERSÃO 1: período completo ---
+fig, axes = plt.subplots(2, 1, figsize=(16, 8), sharex=True,
+                          gridspec_kw={"hspace": 0.06, "height_ratios": [1, 1.2]})
 
-# Mirror Notes
-axes[0].fill_between(mn_weekly.index, mn_weekly["n"], color="#F59E0B", alpha=0.6)
-axes[0].plot(mn_weekly.index, mn_weekly["n"], color="#D97706", linewidth=1)
-axes[0].set_ylabel("Mirror Notes\ncommits/semana", fontsize=9)
-axes[0].set_ylim(bottom=0)
+# Plugins (stacked)
+plugin_colors = {"Mirror Notes": "#F59E0B", "Qualia Coding": "#2563EB"}
+plugin_order = [c for c in ["Mirror Notes", "Qualia Coding"] if c in plugin_weekly.columns]
+axes[0].stackplot(plugin_weekly.index,
+                   [plugin_weekly[p].values for p in plugin_order],
+                   labels=plugin_order,
+                   colors=[plugin_colors[p] for p in plugin_order],
+                   alpha=0.7)
+axes[0].set_ylabel("Commits / semana", fontsize=10)
+axes[0].legend(loc="upper left", fontsize=8, framealpha=0.9)
 axes[0].spines["top"].set_visible(False)
 axes[0].spines["right"].set_visible(False)
 axes[0].spines["bottom"].set_visible(False)
 axes[0].tick_params(bottom=False)
 
-# Qualia Coding
-axes[1].fill_between(qc_weekly.index, qc_weekly["n"], color="#2563EB", alpha=0.6)
-axes[1].plot(qc_weekly.index, qc_weekly["n"], color="#1D4ED8", linewidth=1)
-axes[1].set_ylabel("Qualia Coding\ncommits/semana", fontsize=9)
-axes[1].set_ylim(bottom=0)
-axes[1].spines["top"].set_visible(False)
-axes[1].spines["right"].set_visible(False)
-axes[1].spines["bottom"].set_visible(False)
-axes[1].tick_params(bottom=False)
-
-# Conversas com AI (colorido por plataforma)
-conv_by_source = convs.copy()
-conv_by_source["week"] = conv_by_source["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
-conv_pivot = conv_by_source.groupby(["week", "source"]).size().unstack(fill_value=0)
-conv_pivot = conv_pivot.reindex(all_weeks, fill_value=0)
-
-source_order = conv_pivot.sum().sort_values(ascending=False).index.tolist()
-conv_pivot = conv_pivot[source_order]
+# Conversas (stacked por plataforma)
 color_list = [COLORS.get(s, "#6B7280") for s in source_order]
 label_list = [LABELS.get(s, s) for s in source_order]
-
-axes[2].stackplot(conv_pivot.index, conv_pivot.T.values,
+axes[1].stackplot(conv_pivot.index, conv_pivot.T.values,
                    labels=label_list, colors=color_list, alpha=0.75)
-axes[2].set_ylabel("Conversas AI\npor semana", fontsize=9)
-axes[2].set_ylim(bottom=0)
-axes[2].legend(loc="upper left", fontsize=7, ncol=3, framealpha=0.9)
-axes[2].spines["top"].set_visible(False)
-axes[2].spines["right"].set_visible(False)
+axes[1].set_ylabel("Conversas / semana", fontsize=10)
+axes[1].legend(loc="upper left", fontsize=7, ncol=3, framealpha=0.9)
+axes[1].spines["top"].set_visible(False)
+axes[1].spines["right"].set_visible(False)
 
-axes[2].xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
-axes[2].xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+axes[1].xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+axes[1].xaxis.set_major_locator(mdates.MonthLocator(interval=3))
 
-# Anotações nos marcos
+# Marcos
 for ax in axes:
-    for date, color in [
-        ("2024-06-06", "#F59E0B"),   # Mirror Notes nasce
-        ("2024-06-19", "#2563EB"),   # Qualia nasce
-        ("2025-05-22", "#DC2626"),   # TAG v1.0
-        ("2025-05-24", "#DC2626"),   # ENA
-        ("2025-06-05", "#DC2626"),   # Foundations.md
-    ]:
-        ax.axvline(pd.Timestamp(date), color=color, alpha=0.3, linewidth=1, linestyle="--")
+    for date in ["2024-06-06", "2024-06-19", "2025-05-22", "2025-05-24", "2025-06-05"]:
+        ax.axvline(pd.Timestamp(date), color="#DC2626", alpha=0.2, linewidth=1, linestyle="--")
 
-# Labels dos marcos no topo
-axes[0].set_title("Co-evolução: plugins × conversas com AI (jun/2024 — mar/2026)", fontsize=14, fontweight="bold")
-for date, label, ha in [
-    ("2024-06-06", "Mirror\nnasce", "center"),
-    ("2024-06-19", "Qualia\nnasce", "center"),
-    ("2025-05-22", "TAG\nv1.0", "center"),
-    ("2025-05-24", "ENA", "left"),
-    ("2025-06-05", "Foundations\n.md", "center"),
+axes[0].set_title("Co-evolução: plugins × conversas com AI (completo)", fontsize=14, fontweight="bold")
+for date, label in [
+    ("2024-06-06", "Mirror\nnasce"),
+    ("2024-06-19", "Qualia\nnasce"),
+    ("2025-05-22", "TAG v1.0"),
+    ("2025-05-24", "ENA"),
+    ("2025-06-05", "Foundations"),
 ]:
-    axes[0].annotate(label, xy=(pd.Timestamp(date), axes[0].get_ylim()[1] * 0.85),
-                     fontsize=7, ha=ha, color="#DC2626", fontweight="bold")
+    axes[0].annotate(label, xy=(pd.Timestamp(date), axes[0].get_ylim()[1] * 0.8),
+                     fontsize=7, ha="center", color="#DC2626", fontweight="bold")
+
+plt.tight_layout()
+plt.show()
+```
+
+### Versão 2: sem fev-mar/2026 (distorção do Claude Code intensivo)
+
+```{python}
+#| column: screen-inset
+# Filtrar até jan/2026
+cutoff = pd.Timestamp("2026-01-31")
+pw_cut = plugin_weekly[plugin_weekly.index <= cutoff]
+cv_cut = conv_pivot[conv_pivot.index <= cutoff]
+
+fig, axes = plt.subplots(2, 1, figsize=(16, 8), sharex=True,
+                          gridspec_kw={"hspace": 0.06, "height_ratios": [1, 1.2]})
+
+axes[0].stackplot(pw_cut.index,
+                   [pw_cut[p].values for p in plugin_order],
+                   labels=plugin_order,
+                   colors=[plugin_colors[p] for p in plugin_order],
+                   alpha=0.7)
+axes[0].set_ylabel("Commits / semana", fontsize=10)
+axes[0].legend(loc="upper left", fontsize=8, framealpha=0.9)
+axes[0].spines["top"].set_visible(False)
+axes[0].spines["right"].set_visible(False)
+axes[0].spines["bottom"].set_visible(False)
+axes[0].tick_params(bottom=False)
+
+axes[1].stackplot(cv_cut.index, cv_cut.T.values,
+                   labels=label_list, colors=color_list, alpha=0.75)
+axes[1].set_ylabel("Conversas / semana", fontsize=10)
+axes[1].legend(loc="upper left", fontsize=7, ncol=3, framealpha=0.9)
+axes[1].spines["top"].set_visible(False)
+axes[1].spines["right"].set_visible(False)
+
+axes[1].xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+axes[1].xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+
+for ax in axes:
+    for date in ["2024-06-06", "2024-06-19", "2025-05-22", "2025-05-24", "2025-06-05"]:
+        ax.axvline(pd.Timestamp(date), color="#DC2626", alpha=0.2, linewidth=1, linestyle="--")
+
+axes[0].set_title("Co-evolução: plugins × conversas com AI (até jan/2026 — sem distorção)",
+                   fontsize=14, fontweight="bold")
+for date, label in [
+    ("2024-06-06", "Mirror\nnasce"),
+    ("2024-06-19", "Qualia\nnasce"),
+    ("2025-05-22", "TAG v1.0"),
+    ("2025-05-24", "ENA"),
+    ("2025-06-05", "Foundations"),
+]:
+    axes[0].annotate(label, xy=(pd.Timestamp(date), axes[0].get_ylim()[1] * 0.8),
+                     fontsize=7, ha="center", color="#DC2626", fontweight="bold")
 
 plt.tight_layout()
 plt.show()
