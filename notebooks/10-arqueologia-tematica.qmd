@@ -506,6 +506,219 @@ O review de Kaltenhauser, Stefanidi & Schöning (CHI 2024) cobre 31 papers de 20
 nenhum deles opera nessa sobreposição de 4 camadas com dados de interação cross-plataforma
 recuperados programaticamente. Este projeto é, até onde sabemos, inédito nesse aspecto.
 
+# Cruzamento: commits do Qualia Coding × conversas com AI
+
+O repositorio do plugin Qualia Coding tem 612 commits com datas backdated (jun/2024 — mar/2026).
+Cruzar commits com conversas do mesmo dia revela como codigo e pensamento avancaram juntos.
+
+```{python}
+import subprocess
+
+result = subprocess.run(
+    ["git", "log", "--format=%ai|||%s", "--reverse"],
+    cwd="/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding",
+    capture_output=True, text=True
+)
+
+commits = []
+for line in result.stdout.strip().split("\n"):
+    if "|||" in line:
+        date_str, msg = line.split("|||", 1)
+        commits.append({"date": pd.Timestamp(date_str.strip()), "msg": msg.strip()})
+
+commits_df = pd.DataFrame(commits)
+commits_df["day"] = commits_df["date"].dt.date
+
+convs = db.query("""
+    SELECT source, title, created_at, message_count
+    FROM conversations
+    WHERE created_at IS NOT NULL AND source != 'notebooklm'
+""")
+convs["day"] = convs["created_at"].dt.date
+
+print(f"Commits no Qualia repo: {len(commits_df)}")
+print(f"Range: {commits_df['day'].min()} a {commits_df['day'].max()}")
+print(f"Conversas com AI: {len(convs)}")
+```
+
+## Fase 1: Primeiros protótipos (jun-jul 2024) — só ChatGPT
+
+```{python}
+phase1 = commits_df[commits_df["day"] <= pd.Timestamp("2024-07-31").date()]
+phase1_days = set(phase1["day"])
+
+# Conversas nesses dias
+phase1_convs = convs[convs["day"].isin(phase1_days) |
+                      convs["day"].isin([d + pd.Timedelta(days=1) for d in phase1_days])]
+
+print(f"Commits na Fase 1: {len(phase1)}")
+print(f"Conversas nos mesmos dias: {len(phase1_convs)}")
+print(f"\nPlataformas usadas:")
+print(phase1_convs["source"].map(LABELS).value_counts().to_string())
+
+print(f"\n{'='*80}")
+print(f"  FASE 1: cada commit e as conversas do dia")
+print(f"{'='*80}")
+
+seen_days = set()
+for _, commit in phase1.iterrows():
+    day = commit["day"]
+    if day in seen_days:
+        continue
+    seen_days.add(day)
+
+    day_commits = phase1[phase1["day"] == day]
+    day_convs = convs[(convs["day"] >= day - pd.Timedelta(days=0)) &
+                       (convs["day"] <= day + pd.Timedelta(days=0))]
+
+    print(f"\n  📦 {day} — {len(day_commits)} commit(s)")
+    for _, c in day_commits.iterrows():
+        print(f"     {c['msg']}")
+
+    if len(day_convs) > 0:
+        print(f"  💬 {len(day_convs)} conversa(s):")
+        for _, cv in day_convs.iterrows():
+            print(f"     {LABELS.get(cv['source'], cv['source']):12s} | {cv['message_count']:3d} msgs | {cv['title']}")
+    else:
+        print(f"  💬 (sem conversas nesse dia)")
+```
+
+## O gap: out/2024 — 1 commit solitário
+
+```{python}
+gap = commits_df[(commits_df["day"] > pd.Timestamp("2024-07-31").date()) &
+                  (commits_df["day"] < pd.Timestamp("2025-05-01").date())]
+
+for _, commit in gap.iterrows():
+    day = commit["day"]
+    day_convs = convs[convs["day"] == day]
+    print(f"  📦 {day}: {commit['msg']}")
+    if len(day_convs) > 0:
+        for _, cv in day_convs.iterrows():
+            print(f"     {LABELS.get(cv['source'], cv['source']):12s} | {cv['title']}")
+    else:
+        print(f"     (sem conversas)")
+    print(f"\n  ⏸ {(pd.Timestamp('2025-05-16') - pd.Timestamp(str(day))).days} dias de silêncio até a retomada")
+```
+
+## Fase 2: Retomada CodeMarker CM6 (mai 2025) — multiplatforma
+
+```{python}
+phase2 = commits_df[(commits_df["day"] >= pd.Timestamp("2025-05-15").date()) &
+                     (commits_df["day"] <= pd.Timestamp("2025-05-28").date())]
+phase2_days = set(phase2["day"])
+
+phase2_convs = convs[convs["day"].isin(phase2_days)]
+
+print(f"Commits na Fase 2: {len(phase2)}")
+print(f"Conversas nos mesmos dias: {len(phase2_convs)}")
+print(f"\nPlataformas usadas:")
+print(phase2_convs["source"].map(LABELS).value_counts().to_string())
+
+print(f"\n{'='*80}")
+print(f"  FASE 2: transição plugin → teoria")
+print(f"{'='*80}")
+
+seen_days = set()
+for _, commit in phase2.iterrows():
+    day = commit["day"]
+    if day in seen_days:
+        continue
+    seen_days.add(day)
+
+    day_commits = phase2[phase2["day"] == day]
+    day_convs = convs[convs["day"] == day]
+
+    print(f"\n  📦 {day} — {len(day_commits)} commit(s)")
+    for _, c in day_commits.iterrows():
+        print(f"     {c['msg']}")
+
+    if len(day_convs) > 0:
+        print(f"  💬 {len(day_convs)} conversa(s):")
+        for _, cv in day_convs.sort_values("created_at").iterrows():
+            print(f"     {LABELS.get(cv['source'], cv['source']):12s} | {cv['message_count']:3d} msgs | {cv['title']}")
+```
+
+## O momento-chave: TAG v1.0.0 → pergunta teórica
+
+```{python}
+print("""
+O cruzamento revela o momento exato da transição entre Fio 1 (plugin) e Fio 3 (teoria):
+
+  22/mai 2025 — commit: "TAG v1.0.0 — visual pronto, falta interacoes"
+                O plugin estava visualmente funcional.
+
+  23/mai 2025 — conversa: "Quantitative Análise de Códigos" (150 msgs, ChatGPT)
+                No dia seguinte: "o que faço com esses códigos?"
+
+  24/mai 2025 — conversas: "Análises Quantitativas em Codificação" + comparative prompting
+                (DeepSeek, Qwen, ChatGPT). ENA sugerido pela primeira vez.
+
+  25/mai 2025 — commits: v20, v21, v22 (código) + "Conversão quali-quanti" (teoria)
+                Código e teoria avançam NO MESMO DIA, em paralelo.
+
+A prática (plugin visualmente pronto) gerou a pergunta teórica (o que fazer com os dados).
+O Fio 1 e o Fio 3 do briefing do Archaeologist não são sequenciais — são simultâneos.
+Os commits provam que o código continuou evoluindo enquanto a fundamentação teórica nascia.
+""")
+```
+
+## Timeline visual: commits × conversas
+
+```{python}
+#| column: screen-inset
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
+# Commits por dia
+commit_daily = commits_df.groupby("day").size().reset_index(name="commits")
+commit_daily["day"] = pd.to_datetime(commit_daily["day"])
+
+# Conversas por dia (só dias com commits)
+conv_daily = convs.groupby("day").size().reset_index(name="conversas")
+conv_daily["day"] = pd.to_datetime(conv_daily["day"])
+
+# Merge
+merged = pd.merge(commit_daily, conv_daily, on="day", how="outer").fillna(0)
+merged = merged.sort_values("day")
+# Filtrar só o período relevante (jun/2024 - jun/2025)
+merged = merged[(merged["day"] >= "2024-06-01") & (merged["day"] <= "2025-06-15")]
+
+fig, ax1 = plt.subplots(figsize=(16, 5))
+
+ax1.bar(merged["day"], merged["commits"], width=1.5, color="#2563EB", alpha=0.7, label="Commits (Qualia)")
+ax1.set_ylabel("Commits", color="#2563EB")
+ax1.tick_params(axis="y", labelcolor="#2563EB")
+
+ax2 = ax1.twinx()
+ax2.bar(merged["day"], merged["conversas"], width=1.5, color="#7C3AED", alpha=0.5, label="Conversas (AI)")
+ax2.set_ylabel("Conversas com AI", color="#7C3AED")
+ax2.tick_params(axis="y", labelcolor="#7C3AED")
+
+# Marcar momentos-chave
+for date, label, y in [
+    ("2024-06-19", "1o QDA", 8),
+    ("2024-10-16", "gap", 3),
+    ("2025-05-16", "CM6 retoma", 12),
+    ("2025-05-22", "TAG v1.0", 15),
+    ("2025-05-24", "ENA", 18),
+]:
+    ax1.annotate(label, xy=(pd.Timestamp(date), y),
+                fontsize=8, ha="center", color="#DC2626", fontweight="bold")
+
+ax1.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax1.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax1.set_title("Commits do plugin × conversas com AI — a co-evolução", fontsize=14, fontweight="bold")
+
+lines1, labels1 = ax1.get_legend_handles_labels()
+lines2, labels2 = ax2.get_legend_handles_labels()
+ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper left")
+
+ax1.spines["top"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
 ```{python}
 db.close()
 ```
