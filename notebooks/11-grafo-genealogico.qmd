@@ -94,7 +94,7 @@ edges = [
 
     # Convergência
     ("plugin_funcional", "oque_fazer"),
-    ("territorios", "oque_fazer"),
+    ("territorios", "dados_segunda_ordem"),
     ("e_legitimo", "oque_fazer"),
 
     # Fio teórico
