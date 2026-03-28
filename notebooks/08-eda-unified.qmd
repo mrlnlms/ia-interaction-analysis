@@ -20,7 +20,7 @@ db = DuckDBManager(Path("../data/unified"))
 COLORS = {
     "claude_ai": "#7C3AED",
     "chatgpt": "#10a37f",
-    "qwen": "#059669",
+    "qwen": "#EAB308",
     "deepseek": "#2563EB",
     "perplexity": "#DC2626",
     "gemini": "#0EA5E9",
@@ -73,11 +73,13 @@ print(f"Total: {totals.iloc[0]['convs']} conversas, {totals_m.iloc[0]['msgs']} m
 ## Streamgraph — conversas por semana
 
 ```{python}
+#| column: screen-inset
 convs = db.query("""
     SELECT source, created_at
     FROM conversations
-    WHERE source != 'notebooklm'
+    WHERE source != 'notebooklm' AND created_at IS NOT NULL
 """)
+convs = convs.dropna(subset=["created_at"])
 convs["week"] = convs["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
 
 pivot = convs.groupby(["week", "source"]).size().unstack(fill_value=0)
@@ -119,6 +121,7 @@ plt.show()
 ## Volume por fonte
 
 ```{python}
+#| column: screen-inset
 vol = db.query("""
     SELECT source, COUNT(*) as n
     FROM messages
@@ -148,6 +151,7 @@ plt.show()
 ## Tamanho de conversa (msgs/conversa) por fonte
 
 ```{python}
+#| column: screen-inset
 conv_sizes = db.query("""
     SELECT c.source, c.conversation_id, COUNT(m.message_id) as msg_count
     FROM conversations c
@@ -161,7 +165,7 @@ fig, ax = plt.subplots(figsize=(10, 5))
 data = [conv_sizes[conv_sizes["source"] == s]["msg_count"].values for s in sources_order]
 bp = ax.boxplot(
     data,
-    labels=[LABELS.get(s, s) for s in sources_order],
+    tick_labels=[LABELS.get(s, s) for s in sources_order],
     patch_artist=True,
     showfliers=False,
     widths=0.6,
@@ -207,6 +211,7 @@ role_pivot.sort_values("ratio", ascending=False)[["user", "assistant", "ratio"]]
 ## Heatmap — dia da semana x hora
 
 ```{python}
+#| column: screen-inset
 temporal = db.query("""
     SELECT
         EXTRACT(DOW FROM created_at) as dow,
@@ -224,7 +229,7 @@ heatmap = heatmap.reindex(columns=range(24), fill_value=0)
 
 day_labels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"]
 
-fig, ax = plt.subplots(figsize=(14, 4))
+fig, ax = plt.subplots(figsize=(10, 5))
 im = ax.imshow(heatmap.values, aspect="auto", cmap="YlOrRd", interpolation="nearest")
 ax.set_yticks(range(7))
 ax.set_yticklabels(day_labels)
@@ -240,11 +245,13 @@ plt.show()
 ## Tendencia semanal por fonte
 
 ```{python}
+#| column: screen-inset
 msgs = db.query("""
     SELECT source, created_at
     FROM messages
     WHERE created_at IS NOT NULL
 """)
+msgs = msgs.dropna(subset=["created_at"])
 msgs["week"] = msgs["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
 
 msg_weekly = msgs.groupby(["week", "source"]).size().unstack(fill_value=0)
@@ -254,9 +261,16 @@ msg_weekly_smooth = msg_weekly.rolling(window=4, center=True, min_periods=1).mea
 
 fig, ax = plt.subplots(figsize=(16, 6))
 for col in msg_weekly_smooth.columns:
+    # Plotar so a partir da primeira semana com dados reais, sem zeros iniciais do rolling
+    raw = msg_weekly[col]
+    first_nonzero = raw[raw > 0].index.min()
+    if first_nonzero is None:
+        continue
+    series = msg_weekly_smooth[col][msg_weekly_smooth.index >= first_nonzero]
+    series = series[series > 0]
     ax.plot(
-        msg_weekly_smooth.index,
-        msg_weekly_smooth[col],
+        series.index,
+        series.values,
         label=LABELS.get(col, col),
         color=COLORS.get(col, "#6B7280"),
         linewidth=1.5,
@@ -356,6 +370,124 @@ attach = db.query("""
 """)
 attach["fonte"] = attach["source"].map(LABELS)
 attach[["fonte", "total", "com_anexo", "pct"]]
+```
+
+# 5. Comparative Prompting — mesmo prompt em multiplas plataformas
+
+Deteccao de prompts similares enviados em plataformas diferentes no mesmo dia (±1 dia).
+Indica comportamento de "AI shopping" — comparar respostas de diferentes modelos.
+
+```{python}
+#| column: screen-inset
+from rapidfuzz import fuzz
+from itertools import combinations
+
+# Mensagens de user com data e conteudo
+user_msgs = db.query("""
+    SELECT message_id, conversation_id, source, content, created_at
+    FROM messages
+    WHERE role = 'user'
+      AND created_at IS NOT NULL
+      AND content IS NOT NULL
+      AND LENGTH(content) > 20
+""")
+user_msgs = user_msgs.dropna(subset=["created_at"])
+user_msgs["day"] = user_msgs["created_at"].dt.date
+
+print(f"Mensagens de user com >20 chars: {len(user_msgs)}")
+print(f"Dias unicos: {user_msgs['day'].nunique()}")
+```
+
+```{python}
+# Dias com mensagens em 2+ fontes
+multi_source_days = (
+    user_msgs.groupby("day")["source"]
+    .apply(lambda x: x.nunique())
+    .reset_index()
+)
+multi_source_days.columns = ["day", "n_sources"]
+multi_source_days = multi_source_days[multi_source_days["n_sources"] >= 2]
+
+print(f"Dias com mensagens em 2+ plataformas: {len(multi_source_days)}")
+```
+
+```{python}
+# Comparar pares cross-plataforma dentro de cada dia
+SIMILARITY_THRESHOLD = 70  # % minimo de similaridade
+
+matches = []
+target_days = set(multi_source_days["day"])
+
+for day in sorted(target_days):
+    day_msgs = user_msgs[user_msgs["day"] == day]
+    sources = day_msgs["source"].unique()
+
+    if len(sources) < 2:
+        continue
+
+    # Comparar mensagens de fontes diferentes
+    for src_a, src_b in combinations(sources, 2):
+        msgs_a = day_msgs[day_msgs["source"] == src_a]
+        msgs_b = day_msgs[day_msgs["source"] == src_b]
+
+        for _, ma in msgs_a.iterrows():
+            for _, mb in msgs_b.iterrows():
+                score = fuzz.ratio(ma["content"][:500], mb["content"][:500])
+                if score >= SIMILARITY_THRESHOLD:
+                    matches.append({
+                        "day": day,
+                        "source_a": src_a,
+                        "source_b": src_b,
+                        "score": score,
+                        "content_a": ma["content"][:100],
+                        "content_b": mb["content"][:100],
+                        "msg_id_a": ma["message_id"],
+                        "msg_id_b": mb["message_id"],
+                        "conv_id_a": ma["conversation_id"],
+                        "conv_id_b": mb["conversation_id"],
+                    })
+
+matches_df = pd.DataFrame(matches)
+print(f"Pares com similaridade >= {SIMILARITY_THRESHOLD}%: {len(matches_df)}")
+```
+
+```{python}
+if len(matches_df) > 0:
+    print(f"\n=== Distribuicao de scores ===")
+    print(matches_df["score"].describe().round(1))
+    print(f"\n=== Pares por combinacao de plataformas ===")
+    pair_counts = matches_df.groupby(["source_a", "source_b"]).size().reset_index(name="n")
+    pair_counts["source_a"] = pair_counts["source_a"].map(LABELS)
+    pair_counts["source_b"] = pair_counts["source_b"].map(LABELS)
+    print(pair_counts.sort_values("n", ascending=False).to_string(index=False))
+```
+
+```{python}
+if len(matches_df) > 0:
+    # Timeline: quando o comparative prompting aconteceu
+    matches_df["day"] = pd.to_datetime(matches_df["day"])
+
+    by_month = matches_df.groupby(matches_df["day"].dt.to_period("M")).size()
+
+    fig, ax = plt.subplots(figsize=(16, 4))
+    by_month.plot(kind="bar", ax=ax, color="#7C3AED", alpha=0.8)
+    ax.set_ylabel("Pares similares encontrados")
+    ax.set_title("Comparative prompting ao longo do tempo", fontsize=14, fontweight="bold")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    plt.xticks(rotation=45)
+    plt.tight_layout()
+    plt.show()
+```
+
+```{python}
+if len(matches_df) > 0:
+    # Top 10 exemplos (maior similaridade)
+    top = matches_df.nlargest(10, "score")
+    for i, row in top.iterrows():
+        print(f"\n--- Score: {row['score']}% | {LABELS.get(row['source_a'], row['source_a'])} x {LABELS.get(row['source_b'], row['source_b'])} | {row['day'].date()} ---")
+        print(f"  A: {row['content_a']}...")
+        print(f"  B: {row['content_b']}...")
 ```
 
 ```{python}
