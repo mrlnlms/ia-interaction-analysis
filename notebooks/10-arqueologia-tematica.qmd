@@ -1,0 +1,251 @@
+---
+title: "Arqueologia Tematica — rastreando a emergencia de ideias"
+format: html
+---
+
+Rastrear quando conceitos-chave apareceram pela primeira vez nas conversas com AIs.
+Objetivo: reconstruir a trajetoria intelectual que levou a pesquisa atual.
+
+```{python}
+import sys
+sys.path.insert(0, "..")
+
+import pandas as pd
+from pathlib import Path
+from src.db import DuckDBManager
+
+db = DuckDBManager(Path("../data/unified"))
+
+LABELS = {
+    "claude_ai": "Claude.ai",
+    "chatgpt": "ChatGPT",
+    "qwen": "Qwen",
+    "deepseek": "DeepSeek",
+    "perplexity": "Perplexity",
+    "gemini": "Gemini",
+    "notebooklm": "NotebookLM",
+}
+```
+
+```{python}
+def search_topic(keywords, label, limit=30):
+    """Busca mensagens do user que mencionam qualquer uma das keywords."""
+    conditions = " OR ".join([f"content ILIKE '%{kw}%'" for kw in keywords])
+    title_conditions = " OR ".join([f"title ILIKE '%{kw}%'" for kw in keywords])
+
+    # Mensagens
+    msgs = db.query(f"""
+        SELECT source, conversation_id, created_at, content
+        FROM messages
+        WHERE role = 'user' AND content IS NOT NULL
+          AND ({conditions})
+        ORDER BY created_at
+    """)
+
+    # Titulos
+    titles = db.query(f"""
+        SELECT source, conversation_id, title, created_at
+        FROM conversations
+        WHERE title IS NOT NULL AND ({title_conditions})
+        ORDER BY created_at
+    """)
+
+    print(f"\n{'='*80}")
+    print(f"  {label}")
+    print(f"{'='*80}")
+    print(f"\n  Mensagens encontradas: {len(msgs)}")
+    print(f"  Conversas com titulo relevante: {len(titles)}")
+
+    if len(msgs) > 0:
+        first = msgs.iloc[0]
+        print(f"\n  PRIMEIRA MENCAO: {first['created_at'].date()} | {LABELS.get(first['source'], first['source'])}")
+        print(f"  \"{first['content'][:200]}...\"")
+
+        # Por fonte
+        print(f"\n  Por plataforma:")
+        for src, group in msgs.groupby("source"):
+            print(f"    {LABELS.get(src, src):12s}: {len(group):3d} mencoes | primeira: {group['created_at'].min().date()}")
+
+    if len(titles) > 0:
+        print(f"\n  Conversas (titulos):")
+        for _, row in titles.head(limit).iterrows():
+            dt = row['created_at'].date() if pd.notna(row['created_at']) else '?'
+            print(f"    {dt} | {LABELS.get(row['source'], row['source']):12s} | {row['title']}")
+
+    return msgs, titles
+```
+
+# 1. Analise Qualitativa
+
+```{python}
+qual_msgs, qual_titles = search_topic(
+    ["analise qualitativa", "análise qualitativa", "qualitative analysis",
+     "qualitative research", "qualitative coding", "codificação qualitativa",
+     "codificacao qualitativa"],
+    "ANALISE QUALITATIVA"
+)
+```
+
+# 2. Analise Tematica
+
+```{python}
+themat_msgs, themat_titles = search_topic(
+    ["analise tematica", "análise temática", "thematic analysis",
+     "open coding", "axial coding", "codificacao aberta", "codificação aberta"],
+    "ANALISE TEMATICA / CODING"
+)
+```
+
+# 3. Grounded Theory
+
+```{python}
+gt_msgs, gt_titles = search_topic(
+    ["grounded theory", "teoria fundamentada"],
+    "GROUNDED THEORY"
+)
+```
+
+# 4. Autoetnografia
+
+```{python}
+auto_msgs, auto_titles = search_topic(
+    ["autoetnografia", "autoethnograph", "auto-etnografia", "auto-ethnograph",
+     "autoetno"],
+    "AUTOETNOGRAFIA"
+)
+```
+
+# 5. Conversation Analysis
+
+```{python}
+ca_msgs, ca_titles = search_topic(
+    ["conversation analysis", "analise de conversas", "análise de conversas",
+     "analise da conversa", "análise da conversa"],
+    "CONVERSATION ANALYSIS"
+)
+```
+
+# 6. Human-AI Interaction
+
+```{python}
+hai_msgs, hai_titles = search_topic(
+    ["human-ai interaction", "human ai interaction", "interacao humano-ai",
+     "interação humano-ai", "interacao humano ai", "interação humano ia",
+     "HAI research"],
+    "HUMAN-AI INTERACTION"
+)
+```
+
+# 7. ENA — Epistemic Network Analysis
+
+```{python}
+ena_msgs, ena_titles = search_topic(
+    ["epistemic network", "ENA ", "ena analysis", "network analysis epistemic",
+     "analise epistemica", "análise epistêmica", "rede epistemica",
+     "rede epistêmica"],
+    "ENA — EPISTEMIC NETWORK ANALYSIS"
+)
+```
+
+# 8. QDA / Plugin Obsidian
+
+```{python}
+qda_msgs, qda_titles = search_topic(
+    ["QDA", "qualitative data analysis", "mosxqda", "qualia coding",
+     "codemarker", "CodeMarker"],
+    "QDA / PLUGIN OBSIDIAN"
+)
+```
+
+# 9. Metodos Mistos
+
+```{python}
+mixed_msgs, mixed_titles = search_topic(
+    ["metodos mistos", "métodos mistos", "mixed methods", "mixed-methods",
+     "quali-quanti", "qualitativo e quantitativo", "quantitativo e qualitativo"],
+    "METODOS MISTOS"
+)
+```
+
+# 10. Interacao com AI como objeto de estudo
+
+```{python}
+meta_msgs, meta_titles = search_topic(
+    ["estudar a interacao", "estudar minha interacao", "estudar minha interação",
+     "analisar minhas conversas", "analisar meus chats", "meus dados de ai",
+     "exportar meus dados", "meu historico de conversas",
+     "portabilidade de dados", "data portability"],
+    "META: ESTUDAR A PROPRIA INTERACAO COM AI"
+)
+```
+
+# Timeline consolidada — primeira mencao de cada tema
+
+```{python}
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
+topics = {
+    "Analise Tematica": themat_msgs,
+    "Analise Qualitativa": qual_msgs,
+    "Grounded Theory": gt_msgs,
+    "Metodos Mistos": mixed_msgs,
+    "QDA / Plugin": qda_msgs,
+    "Autoetnografia": auto_msgs,
+    "Conversation Analysis": ca_msgs,
+    "Human-AI Interaction": hai_msgs,
+    "ENA": ena_msgs,
+    "Meta: estudar AI": meta_msgs,
+}
+
+timeline = []
+for topic, msgs in topics.items():
+    if len(msgs) > 0:
+        first = msgs.iloc[0]
+        timeline.append({
+            "topic": topic,
+            "first_date": first["created_at"],
+            "source": first["source"],
+            "n_mentions": len(msgs),
+        })
+
+timeline_df = pd.DataFrame(timeline).sort_values("first_date")
+
+print("=== Primeira mencao de cada tema ===\n")
+for _, row in timeline_df.iterrows():
+    dt = row['first_date'].date() if pd.notna(row['first_date']) else '?'
+    print(f"  {dt} | {LABELS.get(row['source'], row['source']):12s} | {row['topic']} ({row['n_mentions']} mencoes)")
+```
+
+```{python}
+#| column: screen-inset
+if len(timeline_df) > 0:
+    timeline_df = timeline_df.sort_values("first_date")
+
+    fig, ax = plt.subplots(figsize=(16, 5))
+
+    colors_topic = plt.cm.Set2(range(len(timeline_df)))
+
+    for i, (_, row) in enumerate(timeline_df.iterrows()):
+        ax.barh(row["topic"], 1, left=row["first_date"],
+                color=colors_topic[i], alpha=0.8, height=0.5)
+        ax.scatter(row["first_date"], row["topic"], s=100,
+                   color=colors_topic[i], zorder=5, edgecolors="black", linewidth=0.5)
+        ax.text(row["first_date"] + pd.Timedelta(days=15), row["topic"],
+                f'{row["first_date"].date()} ({row["n_mentions"]}x)',
+                va="center", fontsize=9)
+
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
+    ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+    ax.set_title("Arqueologia tematica — quando cada conceito apareceu pela primeira vez",
+                 fontsize=14, fontweight="bold")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.invert_yaxis()
+    plt.tight_layout()
+    plt.show()
+```
+
+```{python}
+db.close()
+```
