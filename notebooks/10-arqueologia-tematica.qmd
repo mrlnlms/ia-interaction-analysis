@@ -166,7 +166,47 @@ mixed_msgs, mixed_titles = search_topic(
 )
 ```
 
-# 10. Interacao com AI como objeto de estudo
+# 10. Quantitização / Quantitizing
+
+```{python}
+quant_msgs, quant_titles = search_topic(
+    ["quantitiz", "quantitização", "quantitizing", "qualitizing",
+     "qualitização"],
+    "QUANTITIZACAO / QUANTITIZING"
+)
+```
+
+# 11. Mixed Methods / Mixed Analysis
+
+```{python}
+mm_msgs, mm_titles = search_topic(
+    ["mixed methods", "mixed analysis", "metodos mistos", "métodos mistos",
+     "mixed-methods", "integracao analitica", "integração analítica"],
+    "MIXED METHODS / MIXED ANALYSIS"
+)
+```
+
+# 12. Saldaña e autores-chave
+
+```{python}
+authors_msgs, authors_titles = search_topic(
+    ["saldaña", "saldana", "sandelowski", "onwuegbuzie", "tashakkori",
+     "teddlie", "creswell", "driscoll"],
+    "AUTORES-CHAVE (Saldana, Sandelowski, Onwuegbuzie, Creswell)"
+)
+```
+
+# 13. Journals e editoras
+
+```{python}
+journals_msgs, journals_titles = search_topic(
+    ["routledge", "journal of mixed methods", "JMMR", "sage handbook",
+     "handbook of mixed", "oxford handbook"],
+    "JOURNALS E EDITORAS (Routledge, JMMR, Sage, Oxford)"
+)
+```
+
+# 14. Interacao com AI como objeto de estudo
 
 ```{python}
 meta_msgs, meta_titles = search_topic(
@@ -188,7 +228,10 @@ topics = {
     "Analise Tematica": themat_msgs,
     "Analise Qualitativa": qual_msgs,
     "Grounded Theory": gt_msgs,
-    "Metodos Mistos": mixed_msgs,
+    "Metodos Mistos": mm_msgs,
+    "Quantitizacao": quant_msgs,
+    "Autores-chave": authors_msgs,
+    "Journals/Editoras": journals_msgs,
     "QDA / Plugin": qda_msgs,
     "Autoetnografia": auto_msgs,
     "Conversation Analysis": ca_msgs,
