@@ -289,5 +289,155 @@ if len(timeline_df) > 0:
 ```
 
 ```{python}
+# Reabrir conexão para seção narrativa
+db = DuckDBManager(Path("../data/unified"))
+
+COLORS = {
+    "claude_ai": "#7C3AED",
+    "chatgpt": "#10a37f",
+    "qwen": "#EAB308",
+    "deepseek": "#2563EB",
+    "perplexity": "#DC2626",
+    "gemini": "#0EA5E9",
+}
+```
+
+# Narrativa: do plugin ao Routledge Guide (24/mai — 3/jun 2025)
+
+Reconstituicao da cadeia conceitual que conectou a necessidade pratica de um plugin
+de codificacao qualitativa ate a fundamentacao teorica em Mixed Methods Analysis.
+138 conversas, 2.471 mensagens, 6 plataformas, 11 dias.
+
+```{python}
+# Conversas do periodo 24/mai - 3/jun ordenadas cronologicamente
+chain = db.query("""
+    SELECT c.source, c.title, c.created_at, c.message_count, c.conversation_id
+    FROM conversations c
+    WHERE c.created_at >= '2025-05-24' AND c.created_at <= '2025-06-03 23:59:59'
+      AND c.source != 'notebooklm'
+    ORDER BY c.created_at
+""")
+chain["fonte"] = chain["source"].map(LABELS)
+print(f"Periodo: 24/mai a 3/jun 2025")
+print(f"Conversas: {len(chain)}")
+print(f"Mensagens: {chain['message_count'].sum()}")
+print(f"\nPor plataforma:")
+print(chain.groupby("fonte")["message_count"].agg(["count", "sum"]).rename(columns={"count": "conversas", "sum": "msgs"}).sort_values("msgs", ascending=False).to_string())
+```
+
+## Marcos conceituais
+
+```{python}
+marcos = [
+    ("24/05 03:52", "chatgpt", "Análises Quantitativas em Codificação",
+     "PERGUNTA GERADORA: 'que análises quanti cabem em dados quali codificados?' — nasce da necessidade do plugin"),
+    ("24/05 04:46", "deepseek", "Integração quali-quanti (Saldaña)",
+     "COMPARATIVE PROMPTING: mesmo prompt pra DeepSeek + Qwen. Saldaña entra como referência central"),
+    ("24/05 07:34", "chatgpt", "Métodos Quantitativos em Análise Qualitativa",
+     "DEEP RESEARCH: 175k chars de resposta. ChatGPT sugere ENA, Markov, LDA, SNA. Primeiro contato com ENA"),
+    ("25/05 16:02", "chatgpt", "Conversão quali-quanti",
+     "FOCO MUDA: do plugin pro conceito. 'Como e por que quantificar dados qualitativos?'"),
+    ("26/05 04:15", "chatgpt", "Qualitização e Quantitativização",
+     "VIRADA EPISTEMOLÓGICA (90 msgs): descobre que são conceitos formais. Distingue Mixed Methods de Mixed Analysis. Onwuegbuzie & Leech (2006)"),
+    ("26/05 22:53", "claude_ai", "Exploring Mixed Analysis Methodology",
+     "ONWUEGBUZIE NO CLAUDE: leva o conceito de Mixed Analysis pro Claude pra aprofundar"),
+    ("27/05 14:57", "chatgpt", "Desenho de Estudo Misto",
+     "FRAMEWORK TOMA FORMA (163 msgs): desenho de estudo, janela ENA, fluxo multi-método"),
+    ("28/05 23:18", "perplexity", "Pesquisa qualitativa + métodos quanti",
+     "COMPARATIVE PROMPTING MASSIVO: mesmo prompt em 5 plataformas em 23 minutos (DeepSeek, Perplexity, Gemini, Claude, ChatGPT)"),
+    ("29/05 22:47", "chatgpt", "Memo Teórico / Genealogia do qualitizar",
+     "AUTOBIOGRAFIA: 'desde vários anos venho me interessado em quantificar a experiência'. Grounded Theory como prática"),
+    ("31/05 00:37", "chatgpt", "Quantitização e Transformação de Dados",
+     "CONSOLIDAÇÃO: 'aquele framework é meio besteira, caímos em uma temática já existente — transformação de dados'"),
+    ("31/05 02:17", "claude_ai", "Mixed Methods Research Analysis Strategy",
+     "ARTIGO NASCE: 'Territórios de Experiência'. Aplica o framework a dados reais de UX Research"),
+    ("01/06 19:49", "claude_ai", "Dupla Hermenêutica e Territórios de Experiência",
+     "APROFUNDAMENTO: descobre problema da dupla hermenêutica em dados pré-categorizados. ACM em documentos"),
+    ("02/06 08:22", "claude_ai", "Insight Process: Quantitizing and Qualitizing",
+     "INTUIÇÃO TEÓRICA: 'parte do processo de insight consiste de quantitizar e qualitizar'. Conecta com experiência sensorial"),
+    ("03/06 05:37", "claude_ai", "On quantitizing revisited",
+     "VALIDAÇÃO: pesquisa teórica consolidada. Análise crítica do artigo"),
+    ("03/06 ~15h", "claude_ai", "Mixed Methods Research Analysis",
+     "ROUTLEDGE GUIDE: 'Onwuegbuzie & Johnson - The Routledge Reviewer\\'s Guide to Mixed Methods Analysis (2021)'. Livro confirma o framework construído"),
+]
+
+print("="*90)
+print("  CADEIA CONCEITUAL: DO PLUGIN AO ROUTLEDGE GUIDE")
+print("="*90)
+for dt, src, title, descr in marcos:
+    print(f"\n  {dt} | {LABELS.get(src, src)}")
+    print(f"  {title}")
+    print(f"  → {descr}")
+```
+
+## Fluxo de plataformas no periodo
+
+```{python}
+#| column: screen-inset
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
+chain["day"] = chain["created_at"].dt.date
+daily = chain.groupby(["day", "source"]).size().unstack(fill_value=0)
+
+fig, ax = plt.subplots(figsize=(16, 5))
+sources_order = ["chatgpt", "claude_ai", "deepseek", "qwen", "perplexity", "gemini"]
+bottom = None
+for src in sources_order:
+    if src not in daily.columns:
+        continue
+    vals = daily[src].values
+    if bottom is None:
+        ax.bar(daily.index, vals, label=LABELS.get(src, src),
+               color=COLORS.get(src, "#6B7280"), alpha=0.85)
+        bottom = vals.copy()
+    else:
+        ax.bar(daily.index, vals, bottom=bottom, label=LABELS.get(src, src),
+               color=COLORS.get(src, "#6B7280"), alpha=0.85)
+        bottom += vals
+
+ax.set_ylabel("Conversas por dia")
+ax.set_title("11 dias de imersão: 24/mai — 3/jun 2025", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+```
+
+## O racional reconstituido
+
+A cadeia conceitual segue uma logica de **necessidade pratica → exploração teorica → validação**:
+
+1. **Necessidade pratica (24/mai):** Construindo o plugin de codificação qualitativa no Obsidian,
+   surge a pergunta: "o que posso fazer quantitativamente com esses codigos?" — a busca é por
+   metodos, não por teoria.
+
+2. **Descoberta de metodos (24/mai):** ChatGPT sugere ENA, Markov, LDA, SNA em deep research.
+   Comparative prompting valida em DeepSeek e Qwen. Saldaña entra como referência de codificação.
+
+3. **Salto epistemologico (26/mai):** Descobre que "quantitização" e "qualitização" são conceitos
+   formais com literatura propria. Distingue Mixed Methods (integração de dados) de Mixed Analysis
+   (multiplos metodos sobre o mesmo corpus). Onwuegbuzie & Leech (2006) entram como autores centrais.
+
+4. **Construção do framework (27-28/mai):** ENA, janela analitica, desenho de estudo misto.
+   Comparative prompting massivo — 5 plataformas em 23 minutos testando o mesmo prompt.
+
+5. **Autobiografia teorica (29/mai):** Memo de Grounded Theory revela motivação pessoal antiga:
+   "desde varios anos venho me interessado em quantificar a experiência". O tema não é novo — o
+   vocabulario para falar dele é que é.
+
+6. **Artigo e validação (31/mai - 3/jun):** "Territorios de Experiencia" — aplicação pratica do
+   framework. Dupla hermeneutica, ACM em documentos. O Routledge Guide (Onwuegbuzie & Johnson, 2021)
+   aparece como **confirmação** do framework ja construido, não como ponto de partida.
+
+**Insight central:** O Routledge Guide não gerou o racional — ele validou. O racional nasceu da
+necessidade pratica de um plugin, passou por 138 conversas com 6 IAs diferentes, e chegou na
+fundamentação teorica por um caminho autodidata mediado por AI. A trajetoria é um caso de
+**construção de conhecimento emergente** onde a AI funciona como parceira de exploração epistemologica.
+
+```{python}
 db.close()
 ```
