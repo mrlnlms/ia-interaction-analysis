@@ -1,0 +1,487 @@
+---
+title: "EDA — Padroes de uso e conteudo"
+format: html
+---
+
+```{python}
+import sys
+sys.path.insert(0, "..")
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+import numpy as np
+from pathlib import Path
+from src.db import DuckDBManager
+
+db = DuckDBManager(Path("../data/unified"))
+
+COLORS = {
+    "claude_ai": "#7C3AED",
+    "chatgpt": "#10a37f",
+    "qwen": "#EAB308",
+    "deepseek": "#2563EB",
+    "perplexity": "#DC2626",
+    "gemini": "#0EA5E9",
+    "notebooklm": "#F59E0B",
+}
+
+LABELS = {
+    "claude_ai": "Claude.ai",
+    "chatgpt": "ChatGPT",
+    "qwen": "Qwen",
+    "deepseek": "DeepSeek",
+    "perplexity": "Perplexity",
+    "gemini": "Gemini",
+    "notebooklm": "NotebookLM",
+}
+
+plt.rcParams["figure.dpi"] = 120
+plt.rcParams["figure.facecolor"] = "white"
+```
+
+# 1. Comprimento de prompt ao longo do tempo
+
+Seus prompts ficaram mais longos ou curtos conforme ganhou experiencia?
+
+```{python}
+#| column: screen-inset
+prompt_len = db.query("""
+    SELECT source, created_at, LENGTH(content) as char_count
+    FROM messages
+    WHERE role = 'user' AND created_at IS NOT NULL AND content IS NOT NULL
+""")
+prompt_len = prompt_len.dropna(subset=["created_at"])
+prompt_len["month"] = prompt_len["created_at"].dt.to_period("M").apply(lambda p: p.start_time)
+
+monthly_avg = prompt_len.groupby(["month", "source"])["char_count"].median().unstack()
+
+fig, ax = plt.subplots(figsize=(16, 6))
+for col in monthly_avg.columns:
+    series = monthly_avg[col].dropna()
+    if len(series) < 2:
+        continue
+    ax.plot(series.index, series.values,
+            label=LABELS.get(col, col), color=COLORS.get(col, "#6B7280"),
+            linewidth=1.5, alpha=0.85)
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+ax.set_ylabel("Mediana de caracteres por prompt")
+ax.set_title("Comprimento dos prompts ao longo do tempo", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+# Estatisticas por fonte
+stats = prompt_len.groupby("source")["char_count"].describe()[["mean", "50%", "min", "max"]]
+stats.columns = ["media", "mediana", "min", "max"]
+stats.index = stats.index.map(LABELS)
+stats.sort_values("mediana", ascending=False).round(0)
+```
+
+# 2. Conversas de 1 turno vs multi-turno
+
+Como voce usa cada plataforma — pergunta rapida ou dialogo longo?
+
+```{python}
+#| column: screen-inset
+conv_turns = db.query("""
+    SELECT c.source, c.conversation_id, COUNT(m.message_id) as msg_count
+    FROM conversations c
+    JOIN messages m ON c.conversation_id = m.conversation_id
+    GROUP BY c.source, c.conversation_id
+""")
+
+conv_turns["tipo"] = pd.cut(
+    conv_turns["msg_count"],
+    bins=[0, 2, 6, 20, float("inf")],
+    labels=["1 turno (1-2 msgs)", "Curta (3-6)", "Media (7-20)", "Longa (20+)"]
+)
+
+turn_dist = conv_turns.groupby(["source", "tipo"]).size().unstack(fill_value=0)
+turn_pct = turn_dist.div(turn_dist.sum(axis=1), axis=0) * 100
+
+fig, ax = plt.subplots(figsize=(12, 5))
+turn_pct.index = turn_pct.index.map(LABELS)
+turn_pct.plot(kind="barh", stacked=True, ax=ax, alpha=0.85,
+              color=["#93C5FD", "#3B82F6", "#1E40AF", "#1E3A5F"])
+ax.set_xlabel("% das conversas")
+ax.set_title("Distribuicao de tamanho de conversa por plataforma", fontsize=14, fontweight="bold")
+ax.legend(title="Tipo", bbox_to_anchor=(1.02, 1), loc="upper left")
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+# Numeros absolutos
+turn_dist.index = turn_dist.index.map(LABELS)
+turn_dist["total"] = turn_dist.sum(axis=1)
+turn_dist
+```
+
+# 3. Horarios por plataforma
+
+Voce usa plataformas diferentes em horarios diferentes?
+
+```{python}
+#| column: screen-inset
+hourly = db.query("""
+    SELECT source, EXTRACT(HOUR FROM created_at) as hour, COUNT(*) as n
+    FROM messages
+    WHERE created_at IS NOT NULL
+    GROUP BY source, hour
+""")
+
+sources_to_plot = ["chatgpt", "claude_ai", "deepseek", "qwen", "perplexity", "gemini"]
+hourly_pivot = hourly[hourly["source"].isin(sources_to_plot)].pivot(
+    index="hour", columns="source", values="n"
+).fillna(0)
+
+# Normalizar por fonte (% do total daquela fonte)
+hourly_pct = hourly_pivot.div(hourly_pivot.sum(axis=0), axis=1) * 100
+
+fig, ax = plt.subplots(figsize=(16, 5))
+for col in hourly_pct.columns:
+    ax.plot(hourly_pct.index, hourly_pct[col],
+            label=LABELS.get(col, col), color=COLORS.get(col, "#6B7280"),
+            linewidth=2, alpha=0.85)
+
+ax.set_xlabel("Hora (UTC)")
+ax.set_ylabel("% das mensagens daquela plataforma")
+ax.set_title("Perfil horario por plataforma", fontsize=14, fontweight="bold")
+ax.set_xticks(range(0, 24, 2))
+ax.set_xticklabels([f"{h:02d}h" for h in range(0, 24, 2)])
+ax.legend(loc="upper left", framealpha=0.9)
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 4. Titulos como proxy de tema
+
+Termos mais frequentes nos titulos, por plataforma.
+
+```{python}
+import re
+from collections import Counter
+
+titles = db.query("""
+    SELECT source, title
+    FROM conversations
+    WHERE title IS NOT NULL AND LENGTH(title) > 3
+""")
+
+# Stopwords basicas pt+en
+stopwords = {"de", "do", "da", "dos", "das", "em", "no", "na", "nos", "nas", "um", "uma",
+             "com", "por", "para", "que", "se", "ao", "e", "o", "a", "os", "as", "is",
+             "the", "and", "of", "to", "in", "for", "on", "with", "it", "at", "from",
+             "an", "be", "this", "that", "are", "was", "or", "as", "my", "how", "what",
+             "can", "me", "i", "you", "your", "we", "our", "its", "not", "but", "so"}
+
+def tokenize(text):
+    words = re.findall(r'\b[a-záàâãéèêíïóôõúüç]{3,}\b', text.lower())
+    return [w for w in words if w not in stopwords]
+
+# Top termos por fonte
+for source in ["chatgpt", "claude_ai", "deepseek", "qwen", "perplexity"]:
+    source_titles = titles[titles["source"] == source]["title"]
+    all_words = []
+    for t in source_titles:
+        all_words.extend(tokenize(t))
+    top = Counter(all_words).most_common(15)
+    print(f"\n=== {LABELS[source]} ({len(source_titles)} titulos) ===")
+    for word, count in top:
+        print(f"  {word:20s} {count}")
+```
+
+```{python}
+#| column: screen-inset
+# Word frequency heatmap: top 20 termos globais por fonte
+all_words_global = []
+for t in titles["title"]:
+    all_words_global.extend(tokenize(t))
+
+top_global = [w for w, _ in Counter(all_words_global).most_common(25)]
+
+# Contar frequencia de cada termo por fonte
+heatmap_data = {}
+for source in ["chatgpt", "claude_ai", "deepseek", "qwen", "perplexity", "gemini"]:
+    source_titles = titles[titles["source"] == source]["title"]
+    words = []
+    for t in source_titles:
+        words.extend(tokenize(t))
+    counts = Counter(words)
+    total = max(len(source_titles), 1)
+    heatmap_data[LABELS[source]] = [counts.get(w, 0) / total * 100 for w in top_global]
+
+hm_df = pd.DataFrame(heatmap_data, index=top_global)
+
+fig, ax = plt.subplots(figsize=(14, 8))
+im = ax.imshow(hm_df.values, aspect="auto", cmap="YlOrRd", interpolation="nearest")
+ax.set_yticks(range(len(top_global)))
+ax.set_yticklabels(top_global)
+ax.set_xticks(range(len(hm_df.columns)))
+ax.set_xticklabels(hm_df.columns)
+ax.set_title("Frequencia de termos nos titulos por plataforma (%)", fontsize=14, fontweight="bold")
+plt.colorbar(im, ax=ax, label="% dos titulos", shrink=0.8)
+plt.tight_layout()
+plt.show()
+```
+
+# 5. Idioma dos prompts
+
+Portugues vs ingles por plataforma — proxy: presenca de palavras comuns.
+
+```{python}
+#| column: screen-inset
+lang_sample = db.query("""
+    SELECT source, content, created_at
+    FROM messages
+    WHERE role = 'user' AND content IS NOT NULL AND LENGTH(content) > 30
+""")
+
+pt_markers = {"que", "como", "para", "voce", "isso", "esse", "essa", "pode", "fazer",
+              "qual", "quero", "preciso", "tenho", "meu", "minha", "aqui", "tambem", "entao"}
+en_markers = {"the", "what", "how", "can", "this", "that", "with", "from", "have",
+              "would", "should", "could", "please", "want", "need", "make", "help"}
+
+def detect_lang(text):
+    words = set(re.findall(r'\b\w{3,}\b', text.lower()))
+    pt_score = len(words & pt_markers)
+    en_score = len(words & en_markers)
+    if pt_score > en_score:
+        return "pt"
+    elif en_score > pt_score:
+        return "en"
+    return "ambiguo"
+
+lang_sample["lang"] = lang_sample["content"].apply(detect_lang)
+
+lang_dist = lang_sample.groupby(["source", "lang"]).size().unstack(fill_value=0)
+lang_pct = lang_dist.div(lang_dist.sum(axis=1), axis=0) * 100
+
+fig, ax = plt.subplots(figsize=(12, 5))
+lang_pct.index = lang_pct.index.map(LABELS)
+cols_order = [c for c in ["pt", "en", "ambiguo"] if c in lang_pct.columns]
+lang_pct[cols_order].plot(kind="barh", stacked=True, ax=ax, alpha=0.85,
+                          color=["#2563EB", "#DC2626", "#9CA3AF"])
+ax.set_xlabel("% das mensagens")
+ax.set_title("Idioma dos prompts por plataforma", fontsize=14, fontweight="bold")
+ax.legend(title="Idioma")
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+# Evolucao do idioma ao longo do tempo
+lang_sample = lang_sample.dropna(subset=["created_at"])
+lang_sample["month"] = lang_sample["created_at"].dt.to_period("M").apply(lambda p: p.start_time)
+
+lang_monthly = lang_sample.groupby(["month", "lang"]).size().unstack(fill_value=0)
+lang_monthly_pct = lang_monthly.div(lang_monthly.sum(axis=1), axis=0) * 100
+
+print("Evolucao pt vs en ao longo do tempo (% por mes):")
+lang_monthly_pct[cols_order].tail(12).round(1)
+```
+
+# 6. Primeiro prompt de cada conversa
+
+O "tipo de abertura" revela a intencao — pergunta, comando, dump de contexto.
+
+```{python}
+first_msgs = db.query("""
+    SELECT m.source, m.content, LENGTH(m.content) as chars
+    FROM messages m
+    WHERE m.sequence = 1 AND m.role = 'user' AND m.content IS NOT NULL
+""")
+
+first_msgs["tipo"] = pd.cut(
+    first_msgs["chars"],
+    bins=[0, 50, 200, 1000, float("inf")],
+    labels=["Curto (<50)", "Medio (50-200)", "Longo (200-1k)", "Dump (1k+)"]
+)
+
+print("=== Tipo de abertura por plataforma ===\n")
+opener_dist = first_msgs.groupby(["source", "tipo"]).size().unstack(fill_value=0)
+opener_dist.index = opener_dist.index.map(LABELS)
+opener_pct = opener_dist.div(opener_dist.sum(axis=1), axis=0) * 100
+opener_pct.round(1)
+```
+
+```{python}
+#| column: screen-inset
+fig, ax = plt.subplots(figsize=(12, 5))
+opener_pct.plot(kind="barh", stacked=True, ax=ax, alpha=0.85,
+                color=["#93C5FD", "#3B82F6", "#1E40AF", "#1E3A5F"])
+ax.set_xlabel("% das conversas")
+ax.set_title("Tipo de abertura (comprimento do primeiro prompt)", fontsize=14, fontweight="bold")
+ax.legend(title="Tipo", bbox_to_anchor=(1.02, 1), loc="upper left")
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 7. Conversas com anexos
+
+Pra qual plataforma voce manda documentos/imagens?
+
+```{python}
+attach_convs = db.query("""
+    SELECT m.source, m.conversation_id, m.content_types, m.attachment_names
+    FROM messages m
+    WHERE m.attachment_names IS NOT NULL
+""")
+
+print(f"Mensagens com anexos: {len(attach_convs)}")
+print(f"\nPor plataforma:")
+attach_by_source = attach_convs.groupby("source").size().reset_index(name="n")
+attach_by_source["fonte"] = attach_by_source["source"].map(LABELS)
+print(attach_by_source[["fonte", "n"]].sort_values("n", ascending=False).to_string(index=False))
+```
+
+```{python}
+# Tipos de conteudo mais comuns nas mensagens com anexo
+print("\nContent types em mensagens com anexo:")
+ct_attach = attach_convs["content_types"].value_counts().head(10)
+print(ct_attach.to_string())
+```
+
+# 8. Chain-of-thought (thinking)
+
+Tamanho do raciocinio interno do DeepSeek — correlaciona com complexidade?
+
+```{python}
+thinking_msgs = db.query("""
+    SELECT source, LENGTH(thinking) as thinking_len, LENGTH(content) as response_len
+    FROM messages
+    WHERE thinking IS NOT NULL
+""")
+
+if len(thinking_msgs) > 0:
+    print(f"Mensagens com thinking: {len(thinking_msgs)}")
+    print(f"\nPor fonte:")
+    print(thinking_msgs["source"].map(LABELS).value_counts().to_string())
+    print(f"\nComprimento do thinking:")
+    print(thinking_msgs["thinking_len"].describe().round(0))
+    print(f"\nCorrelacao thinking_len x response_len: {thinking_msgs['thinking_len'].corr(thinking_msgs['response_len']):.2f}")
+```
+
+```{python}
+#| column: screen-inset
+if len(thinking_msgs) > 0:
+    fig, axes = plt.subplots(1, 2, figsize=(16, 5))
+
+    axes[0].hist(thinking_msgs["thinking_len"], bins=30, color="#2563EB", alpha=0.8)
+    axes[0].set_xlabel("Caracteres no thinking")
+    axes[0].set_ylabel("Mensagens")
+    axes[0].set_title("Distribuicao do tamanho do chain-of-thought", fontsize=13, fontweight="bold")
+    axes[0].spines["top"].set_visible(False)
+    axes[0].spines["right"].set_visible(False)
+
+    axes[1].scatter(thinking_msgs["thinking_len"], thinking_msgs["response_len"],
+                    alpha=0.3, s=10, color="#2563EB")
+    axes[1].set_xlabel("Chars no thinking")
+    axes[1].set_ylabel("Chars na resposta")
+    axes[1].set_title("Thinking vs tamanho da resposta", fontsize=13, fontweight="bold")
+    axes[1].spines["top"].set_visible(False)
+    axes[1].spines["right"].set_visible(False)
+
+    plt.tight_layout()
+    plt.show()
+```
+
+# 9. Adocao e abandono de plataformas
+
+Primeira e ultima conversa por plataforma — mapa de migracao.
+
+```{python}
+#| column: screen-inset
+adoption = db.query("""
+    SELECT source,
+           MIN(created_at) as primeira,
+           MAX(created_at) as ultima,
+           COUNT(*) as conversas
+    FROM conversations
+    WHERE created_at IS NOT NULL AND source != 'notebooklm'
+    GROUP BY source
+    ORDER BY primeira
+""")
+
+fig, ax = plt.subplots(figsize=(16, 4))
+for i, row in adoption.iterrows():
+    src = row["source"]
+    ax.barh(
+        LABELS.get(src, src),
+        (row["ultima"] - row["primeira"]).days,
+        left=row["primeira"],
+        color=COLORS.get(src, "#6B7280"),
+        alpha=0.8,
+        height=0.6,
+    )
+    ax.text(row["ultima"] + pd.Timedelta(days=5),
+            LABELS.get(src, src),
+            f'{row["conversas"]} convs',
+            va="center", fontsize=9)
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+ax.set_title("Periodo de uso por plataforma", fontsize=14, fontweight="bold")
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 10. Semanas mono vs multi-plataforma
+
+Tendencia de diversificacao ao longo do tempo.
+
+```{python}
+#| column: screen-inset
+weekly_sources = db.query("""
+    SELECT DATE_TRUNC('week', created_at) as week,
+           COUNT(DISTINCT source) as n_sources,
+           COUNT(*) as n_convs
+    FROM conversations
+    WHERE created_at IS NOT NULL AND source != 'notebooklm'
+    GROUP BY week
+    ORDER BY week
+""")
+weekly_sources = weekly_sources.dropna(subset=["week"])
+
+fig, ax = plt.subplots(figsize=(16, 5))
+ax.bar(weekly_sources["week"], weekly_sources["n_sources"],
+       width=5, color="#7C3AED", alpha=0.7)
+ax.axhline(y=1, color="#DC2626", linestyle="--", alpha=0.5, label="Mono-plataforma")
+ax.set_ylabel("Plataformas usadas na semana")
+ax.set_title("Diversificacao: quantas plataformas por semana", fontsize=14, fontweight="bold")
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+ax.legend()
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+# Resumo
+print(f"Semanas mono-plataforma: {(weekly_sources['n_sources'] == 1).sum()}")
+print(f"Semanas multi-plataforma: {(weekly_sources['n_sources'] > 1).sum()}")
+print(f"Maximo de plataformas numa semana: {weekly_sources['n_sources'].max()}")
+```
+
+```{python}
+db.close()
+```

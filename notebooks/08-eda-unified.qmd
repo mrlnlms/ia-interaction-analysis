@@ -577,6 +577,50 @@ if len(matches_df) > 0:
         print(f"  \"{ep['content_preview']}...\"")
 ```
 
+# 6. Pesquisa profunda (deep research)
+
+Conversas em modo research/copilot — quando voce usou as AIs pra pesquisa aprofundada.
+
+```{python}
+deep = db.query("""
+    SELECT c.source, c.title, c.created_at, c.message_count, c.mode,
+           c.conversation_id
+    FROM conversations c
+    WHERE c.mode IN ('research', 'copilot')
+    ORDER BY c.created_at
+""")
+deep["fonte"] = deep["source"].map(LABELS)
+print(f"Total de conversas com pesquisa profunda: {len(deep)}")
+print(f"\nPor modo:")
+print(deep["mode"].value_counts().to_string())
+print(f"\nPor plataforma:")
+print(deep["fonte"].value_counts().to_string())
+```
+
+```{python}
+# Listagem completa
+deep[["fonte", "mode", "title", "created_at", "message_count"]].sort_values("created_at")
+```
+
+```{python}
+#| column: screen-inset
+# Timeline de pesquisa profunda
+deep["month"] = deep["created_at"].dt.to_period("M")
+deep_monthly = deep.groupby(["month", "fonte"]).size().unstack(fill_value=0)
+
+fig, ax = plt.subplots(figsize=(16, 4))
+deep_monthly.plot(kind="bar", stacked=True, ax=ax, alpha=0.85,
+                  color=[COLORS.get(k, "#6B7280") for k in
+                         [s for s in deep["source"].unique()]])
+ax.set_ylabel("Conversas")
+ax.set_title("Pesquisa profunda ao longo do tempo", fontsize=14, fontweight="bold")
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+```
+
 ```{python}
 db.close()
 ```
