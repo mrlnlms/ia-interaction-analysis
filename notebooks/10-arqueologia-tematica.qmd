@@ -140,9 +140,8 @@ hai_msgs, hai_titles = search_topic(
 
 ```{python}
 ena_msgs, ena_titles = search_topic(
-    ["epistemic network", "ENA ", "ena analysis", "network analysis epistemic",
-     "analise epistemica", "análise epistêmica", "rede epistemica",
-     "rede epistêmica"],
+    ["epistemic network", "janela ENA", "ENA,", "ENA.", "(ENA)",
+     " ENA ", "ENA:", "epistemic"],
     "ENA — EPISTEMIC NETWORK ANALYSIS"
 )
 ```
