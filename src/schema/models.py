@@ -7,8 +7,9 @@ from typing import Optional
 import pandas as pd
 
 
-VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini", "notebooklm")
+VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini", "notebooklm", "codex", "gemini_cli")
 VALID_ROLES = ("user", "assistant", "system")
+VALID_MODES = ("chat", "search", "research", "copilot")
 
 
 @dataclass
@@ -21,10 +22,13 @@ class Conversation:
     message_count: int
     model: Optional[str]
     account: Optional[str] = None
+    mode: Optional[str] = None
 
     def __post_init__(self):
         if self.source not in VALID_SOURCES:
             raise ValueError(f"source '{self.source}' invalido. Validos: {VALID_SOURCES}")
+        if self.mode is not None and self.mode not in VALID_MODES:
+            raise ValueError(f"mode '{self.mode}' invalido. Validos: {VALID_MODES}")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -45,6 +49,9 @@ class Message:
     word_count: Optional[int] = None
     language: Optional[str] = None
     attachment_names: Optional[str] = None
+    content_types: Optional[str] = None
+    thinking: Optional[str] = None
+    tool_results: Optional[str] = None
 
     def __post_init__(self):
         if self.source not in VALID_SOURCES:

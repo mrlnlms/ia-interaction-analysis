@@ -10,6 +10,7 @@ from src.schema.models import (
     messages_to_df,
     claude_code_events_to_df,
     conversation_projects_to_df,
+    VALID_MODES,
 )
 
 
@@ -99,7 +100,7 @@ def test_conversations_to_df():
     assert len(df) == 2
     assert list(df.columns) == [
         "conversation_id", "source", "title",
-        "created_at", "updated_at", "message_count", "model", "account",
+        "created_at", "updated_at", "message_count", "model", "account", "mode",
     ]
 
 
@@ -235,3 +236,94 @@ def test_invalid_role_raises():
             model=None,
             created_at=pd.Timestamp("2026-01-01"),
         )
+
+
+def test_conversation_with_mode():
+    conv = Conversation(
+        conversation_id="ds_1",
+        source="deepseek",
+        title="Test",
+        created_at=pd.Timestamp("2025-01-29"),
+        updated_at=pd.Timestamp("2025-01-29"),
+        message_count=2,
+        model="deepseek-chat",
+        mode="search",
+    )
+    assert conv.mode == "search"
+
+
+def test_conversation_invalid_mode_raises():
+    with pytest.raises(ValueError, match="mode"):
+        Conversation(
+            conversation_id="ds_1",
+            source="deepseek",
+            title="Test",
+            created_at=pd.Timestamp("2025-01-29"),
+            updated_at=pd.Timestamp("2025-01-29"),
+            message_count=2,
+            model="deepseek-chat",
+            mode="invalid_mode",
+        )
+
+
+def test_conversation_mode_none_is_valid():
+    conv = Conversation(
+        conversation_id="ds_1",
+        source="deepseek",
+        title="Test",
+        created_at=pd.Timestamp("2025-01-29"),
+        updated_at=pd.Timestamp("2025-01-29"),
+        message_count=2,
+        model="deepseek-chat",
+    )
+    assert conv.mode is None
+
+
+def test_message_with_thinking():
+    msg = Message(
+        message_id="msg_1",
+        conversation_id="ds_1",
+        source="deepseek",
+        sequence=1,
+        role="assistant",
+        content="Voce pode usar...",
+        model="deepseek-chat",
+        created_at=pd.Timestamp("2025-03-15"),
+        thinking="O usuario quer saber sobre X...",
+    )
+    assert msg.thinking == "O usuario quer saber sobre X..."
+    assert msg.tool_results is None
+    assert msg.content_types is None
+
+
+def test_message_with_tool_results():
+    import json
+    tool_json = json.dumps({"type": "SEARCH", "results": [{"url": "https://example.com"}]})
+    msg = Message(
+        message_id="msg_1",
+        conversation_id="ds_1",
+        source="deepseek",
+        sequence=1,
+        role="assistant",
+        content="Encontrei estudos...",
+        model="deepseek-chat",
+        created_at=pd.Timestamp("2025-03-15"),
+        tool_results=tool_json,
+    )
+    parsed = json.loads(msg.tool_results)
+    assert parsed["type"] == "SEARCH"
+
+
+def test_message_with_content_types():
+    msg = Message(
+        message_id="msg_1",
+        conversation_id="claude_1",
+        source="claude_ai",
+        sequence=1,
+        role="user",
+        content="Analisa esse CSV",
+        model=None,
+        created_at=pd.Timestamp("2025-06-20"),
+        content_types="text,document",
+    )
+    assert msg.content_types == "text,document"
