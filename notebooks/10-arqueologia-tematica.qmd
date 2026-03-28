@@ -506,6 +506,142 @@ O review de Kaltenhauser, Stefanidi & Schöning (CHI 2024) cobre 31 papers de 20
 nenhum deles opera nessa sobreposição de 4 camadas com dados de interação cross-plataforma
 recuperados programaticamente. Este projeto é, até onde sabemos, inédito nesse aspecto.
 
+# Pré-história: do Sicredi ao Foundations.md (jan-jun 2025)
+
+Antes do plugin retomar e da pesquisa teórica explodir, houve um caminho profissional que
+plantou as sementes. A ACM no repositório de insights do Sicredi é o ponto de partida prático
+que gerou o questionamento epistemológico.
+
+## Timeline completa: trabalho profissional → buraco de coelho → teoria
+
+```{python}
+print("""
+A cadeia completa reconstruída a partir dos dados:
+
+  Jan/2025 — SICREDI COMEÇA (trabalho profissional, Meiuca)
+  ├─ Desk research, web scraping ReclameAqui, análise NPS
+  ├─ Claude.ai como ferramenta principal de trabalho
+  └─ 30/jan: NPS explode — 136 msgs ChatGPT + 92 DeepSeek no mesmo dia
+
+  Fev/2025 — CANAIS DIGITAIS
+  ├─ Comparative prompting: ChatGPT + Qwen + DeepSeek
+  └─ Análise de dados, fórmulas NPS, gráficos
+
+  Abr/2025 — ACM NO REPOSITÓRIO DE INSIGHTS
+  ├─ 04/abr: "quero dar um passo pra trás e olhar a metodologia"
+  │         → Primeiro questionamento de validade
+  ├─ 08-13/abr: ACM aparece — "ACM vs AC Simples" (comparative prompting em 5 plataformas)
+  │         → "Bases epistemológicas e história da ACM" (DeepSeek)
+  ├─ 22/abr: "Análise NPS e Territórios" (101 msgs!) — TERRITÓRIOS NASCEM
+  ├─ 23/abr: "Limitações da Pesquisa ACM" — questionamento intensifica
+  └─ 29/abr: "Consolidação de Insights PJ" (312 msgs!!) — maior chat do período
+
+  Mai/2025 — ENTREGA + BURACO DE COELHO
+  ├─ 11/mai: "Territórios de Experiência Finalizados" — entrega profissional
+  ├─ 12/mai: "Critical Analysis of Research Plan" (50 msgs, Claude)
+  │         → Começa a questionar a validade do que fez
+  ├─ 13/mai: "Epistemologia do Design" — ChatGPT + Claude
+  │         → "que tipo de conhecimento é possível?"
+  ├─ 14/mai: "Exploração fatorial... faz sentido usá-los para trabalhar
+  │          os códigos gerados?" — PONTE plugin ↔ teoria
+  ├─ 16/mai: Plugin retoma (CodeMarker CM6) — CÓDIGO E DÚVIDA COEXISTEM
+  ├─ 22/mai: TAG v1.0 → 23/mai: "o que faço com esses códigos?"
+  ├─ 24/mai: ENA, comparative prompting, deep research
+  ├─ 26/mai: VIRADA — quantitização/qualitização como conceitos formais
+  ├─ 28/mai: "Socio-Semantic Framework" (117 msgs, Claude) — RABBIT HOLE
+  └─ 28/mai: Comparative prompting massivo — 5 plataformas em 23 minutos
+
+  Jun/2025 — DA DÚVIDA À FUNDAMENTAÇÃO
+  ├─ 01/jun: "Dados de Segunda Ordem" — descobre que analisou como
+  │          pesquisadores categorizaram, não os usuários diretamente
+  ├─ 01/jun: "Dupla Hermenêutica" — descobre o conceito que nomeia o problema
+  ├─ 02/jun: "Epistemological Research Methods Analysis" (Claude)
+  ├─ 02/jun: "Analises Criticas IA_Artigo" (74 msgs, Claude) — revisa tudo
+  ├─ 03/jun: Routledge Guide (validação)
+  ├─ 04/jun: LATOUR — "cadeias de transformação"
+  │         → "nem sabia que existia essas ideias auheuahe"
+  │         → Epistemic Objects (Knorr-Cetina), Cibernética de Segunda Ordem
+  │         → Comparative prompting em 4 plataformas sobre transformações
+  ├─ 05/jun: Foundations.md criado
+  └─ 06/jun: "Correspondence Analysis in Qualitative Research" — consolidação
+
+  DEPOIS (jul-set 2025) — REVERBERAÇÕES
+  ├─ 28/jun: "Sicredi Project through Actor-Network Theory" — releitura do caso
+  ├─ 09/jul: "OOO destruiria UCD" + Latour + antropologia dos objetos
+  │         → "não sei se vai virar um circo desordenado"
+  └─ Set/2025: Escrita de introdução narrativa do Foundations.md
+""")
+```
+
+## O buraco de coelho epistemológico
+
+O período entre a entrega dos territórios (11/mai) e o Foundations.md (5/jun) é marcado
+por um questionamento progressivo de validade que vai do prático ao filosófico:
+
+```{python}
+rabbit_hole = db.query("""
+    SELECT source, title, created_at, message_count
+    FROM conversations
+    WHERE created_at >= '2025-04-04' AND created_at < '2025-06-06'
+      AND (title ILIKE '%epistemolog%'
+           OR title ILIKE '%critical%' OR title ILIKE '%critica%' OR title ILIKE '%crítica%'
+           OR title ILIKE '%validad%' OR title ILIKE '%legitim%'
+           OR title ILIKE '%second%order%' OR title ILIKE '%segunda%ordem%'
+           OR title ILIKE '%hermeneu%' OR title ILIKE '%socio%'
+           OR title ILIKE '%bias%' OR title ILIKE '%rigor%'
+           OR title ILIKE '%latour%' OR title ILIKE '%proxy%'
+           OR title ILIKE '%reflexi%' OR title ILIKE '%framework%method%'
+           OR title ILIKE '%ontolog%' OR title ILIKE '%limitaç%'
+           OR title ILIKE '%limitac%')
+      AND source != 'notebooklm'
+    ORDER BY created_at
+""")
+
+print(f"Conversas no buraco de coelho epistemológico: {len(rabbit_hole)}")
+print(f"Total de mensagens: {rabbit_hole['message_count'].sum()}")
+print(f"\nPor plataforma:")
+rabbit_hole["fonte"] = rabbit_hole["source"].map(LABELS)
+print(rabbit_hole.groupby("fonte")["message_count"].agg(["count", "sum"]).rename(
+    columns={"count": "convs", "sum": "msgs"}).sort_values("msgs", ascending=False).to_string())
+
+print(f"\n{'='*70}")
+for _, row in rabbit_hole.iterrows():
+    dt = row['created_at'].strftime('%d/%m %H:%M')
+    print(f"  {dt} | {LABELS.get(row['source'], row['source']):12s} | {row['message_count']:3d} msgs | {row['title']}")
+```
+
+```{python}
+print("""
+O padrão do buraco de coelho:
+
+  1. DÚVIDA PRÁTICA → "é legítimo o que eu fiz?" (abr/2025)
+     Aplica ACM num repositório de achados de pesquisa.
+     Funciona. Gera territórios. Mas: é isso mesmo?
+
+  2. QUESTIONAMENTO METODOLÓGICO → "que tipo de conhecimento é esse?" (mai/2025)
+     Epistemologia do design. Validade com amostras pequenas.
+     Descobre que analisou dados de segunda ordem.
+
+  3. EXPLORAÇÃO FILOSÓFICA → "como isso se conecta com tudo?" (jun/2025)
+     Latour, cadeias de transformação, Knorr-Cetina, von Foerster.
+     Dupla hermenêutica. Socio-semantic framework (117 msgs).
+     "nem sabia que existia essas ideias auheuahe"
+
+  4. FUNDAMENTAÇÃO → "agora sei nomear o que fiz" (jun/2025)
+     Quantitização/qualitização. Sandelowski. Onwuegbuzie.
+     Routledge Guide. Foundations.md.
+
+  5. REVERBERAÇÃO → "e se eu relesse tudo com essas lentes?" (jul-set/2025)
+     Sicredi via Actor-Network Theory.
+     OOO vs UCD. Antropologia dos objetos.
+     "não sei se vai virar um circo desordenado"
+
+O que começou como "será que a ACM tá certa?" virou uma jornada epistemológica
+que conectou Latour, Knorr-Cetina, cibernética de segunda ordem, e culminou
+num corpo teórico de 3.200 linhas. O buraco de coelho não foi desvio — foi o caminho.
+""")
+```
+
 # Cruzamento: commits do Qualia Coding × conversas com AI
 
 O repositorio do plugin Qualia Coding tem 612 commits com datas backdated (jun/2024 — mar/2026).
