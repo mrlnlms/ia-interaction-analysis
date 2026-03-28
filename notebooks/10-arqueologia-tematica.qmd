@@ -718,9 +718,47 @@ POST-MORTEM (reflexão atual, mar/2026):
 
 ```{python}
 print("""
-A CADEIA RECONSTITUÍDA (jan-jun 2025):
+A CADEIA RECONSTITUÍDA (jun/2024 — jun/2025):
 
-  Jan/2025 — NPS no Sicredi (trabalho profissional)
+  ╔══════════════════════════════════════════════════════╗
+  ║  FIO 1: PLUGIN (jun/2024 → mai/2025)                ║
+  ╚══════════════════════════════════════════════════════╝
+
+  19/jun/2024 — Primeiro QDA no ChatGPT (94 msgs: "JavaScript para Plugin Obsidian")
+       ↓        Protótipos com <span class="coded-text"> — HTML inline no texto
+  jun-jul/2024 — 7 protótipos, tudo no ChatGPT (única plataforma)
+       ↓
+  11/jul/2024 — A INQUIETAÇÃO: "não quero adicionar tag span pra não
+                poluir o texto do editor" (ChatGPT)
+       ↓
+  16/out/2024 — commit "HTML span experiment" (teste isolado, não resolveu)
+       ↓
+       ⏸ 7 MESES DE INCUBAÇÃO
+       ↓
+  19/mai/2025 — PESQUISA CM6 (ChatGPT, 19 msgs, "Plugin Obsidian CodeMirror")
+              → deep research sobre CodeMirror 6: Decorations, StateField, Extensions
+              → "entender premissas e limitações do codemirror 6"
+              → resultado alimentou o Cursor IDE como contexto
+       ↓
+  mai/2025 — CURSOR IDE desenvolve POC do CM6 (FONTE FANTASMA)
+           → sessões de desenvolvimento PERDIDAS
+           → path preservado: ~/.cursor/projects/.../obsidian-codemarker
+           → 1 transcript sobreviveu (backup manual, 08/mar/2026, 19KB)
+           → créditos acabaram → código migra pro Claude/ChatGPT
+       ↓
+  15/mai/2025 — Claude.ai assume (149 msgs: "CodeMarker Plugin Development")
+       ↓
+  16/mai/2025 — commit "CodeMarker CM6 inicial" — CM6 ENTRA NO CÓDIGO
+       ↓
+  19-22/mai — Evolução rápida: handles, hover, multi-arquivo
+       ↓
+  22/mai — commit TAG v1.0 — "visual pronto, falta interações"
+
+  ╔══════════════════════════════════════════════════════╗
+  ║  FIO 2: PROFISSIONAL (jan-mai/2025)                  ║
+  ╚══════════════════════════════════════════════════════╝
+
+  Jan/2025 — NPS no Sicredi (trabalho profissional, Meiuca)
        ↓
   Abr/2025 — ACM no repositório de insights (215 achados → 4 Territórios)
        ↓
@@ -730,13 +768,18 @@ A CADEIA RECONSTITUÍDA (jan-jun 2025):
        ↓
   11/mai — Entrega profissional + dúvida: "é legítimo?"
        ↓
-  13/mai — "Epistemologia do Design" (ChatGPT + Claude)
-       ↓
-  16/mai — Plugin CodeMarker retoma (código e dúvida coexistem)
-       ↓
-  22/mai — TAG v1.0 → 23/mai: "o que faço com esses códigos?" (150 msgs)
+  14/mai — Codifica entrevistas reais (5 participantes, Claude+ChatGPT+Qwen)
+         → frustração com MaxQDA → DISPARA A RETOMADA DO PLUGIN
+
+  ╔══════════════════════════════════════════════════════╗
+  ║  CONVERGÊNCIA: FIO 1 + FIO 2 → FIO 3 (mai-jun/2025) ║
+  ╚══════════════════════════════════════════════════════╝
+
+  22/mai — TAG v1.0 (Fio 1) → plugin pronto visualmente
+  23/mai — "o que faço com esses códigos?" (150 msgs) → NASCE O FIO 3
        ↓
   24/mai — ENA sugerido pelo ChatGPT (deep research, 175k chars)
+         → Comparative prompting: DeepSeek + Qwen + ChatGPT
        ↓
   26/mai — Quantitização/Qualitização como conceitos formais (90 msgs)
          → Mixed Methods vs Mixed Analysis (Onwuegbuzie)
@@ -752,25 +795,47 @@ A CADEIA RECONSTITUÍDA (jan-jun 2025):
   01/jun — Dupla hermenêutica, dados de segunda ordem
        ↓
   04/jun — O BURACO DE COELHO (62 msgs, 5h da manhã, Claude.ai):
-         → Mise en abyme
+         → Mise en abyme (pesquisa dentro de pesquisa dentro de pesquisa)
          → Transformações de 1ª, 2ª, 3ª ordem
-         → Knorr-Cetina (Epistemic Objects)
-         → Von Foerster (Cibernética de Segunda Ordem)
-         → Latour ("operacionalização do quantitizar!")
-         → Inversão da unidade de análise (R-analysis)
+         → Knorr-Cetina (Epistemic Objects — objetos incompletos)
+         → Von Foerster (Cibernética de Segunda Ordem — "eu vejo você me vendo")
+         → Latour (cadeias de transformação — "operacionalização do quantitizar!")
+         → Inversão da unidade de análise (R-analysis, não Q-analysis)
          → "nem sabia que existia essas ideias auheuahe"
+         → Link: claude.ai/chat/5878c4e5-e199-4cd9-ae31-49fbe04abb85
        ↓
   03/jun — Routledge Guide (Onwuegbuzie & Johnson 2021) = validação
        ↓
   05/jun — Foundations.md criado (3.200 linhas, ~60 fontes)
 
-INSIGHT METACOGNITIVO:
-  A cadeia vai da necessidade prática (NPS no Sicredi) à filosofia
-  (von Foerster, Latour) e volta pra prática (plugin + Foundations).
-  O "Fragment-Based Correspondence Analysis" que o Claude batizou
-  é só R-analysis com nome bonito — mas o CAMINHO até essa
-  decisão técnica é o que constitui a contribuição original.
-  A teoria não precedeu a prática — emergiu dela.
+  ╔══════════════════════════════════════════════════════╗
+  ║  FONTES FANTASMA — dados perdidos na cadeia          ║
+  ╚══════════════════════════════════════════════════════╝
+
+  Cursor IDE (mai/2025) — desenvolveu POC do CM6, sessões perdidas
+  Copilot/Bing Chat — dados destruídos (retenção 90 dias)
+  NotebookLM áudio Saldaña (24/mai) — conteúdo não exportável
+  SciSpace (26/mai) — plataforma não no dataset
+
+INSIGHTS METACOGNITIVOS:
+
+  1. A inquietação de jul/2024 ("não quero HTML no texto") incubou
+     7 meses até virar solução (CM6 decorators em mai/2025).
+
+  2. O Cursor é um elo fantasma: ChatGPT pesquisou → Cursor implementou
+     → Claude evoluiu. Três IAs em cadeia, uma sem dados preservados.
+
+  3. A codificação de entrevistas reais (14/mai) disparou a retomada
+     do plugin — frustração com MaxQDA, não inspiração abstrata.
+
+  4. Os 3 fios não são sequenciais: o plugin (Fio 1) estava no commit
+     v1.0 quando o Fio 3 (teoria) começou. Código e teoria avançaram
+     EM PARALELO, no mesmo dia (25/mai: commits v20-v22 + "Conversão
+     quali-quanti" no ChatGPT).
+
+  5. A cadeia envolve 7+ plataformas: ChatGPT, Claude.ai, DeepSeek,
+     Qwen, Perplexity, Gemini, Cursor, NotebookLM. Cada uma com um
+     papel distinto na co-produção do conhecimento.
 """)
 ```
 ```
