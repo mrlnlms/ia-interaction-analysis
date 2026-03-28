@@ -1,0 +1,233 @@
+---
+title: "Grafo Genealógico — do Sicredi ao Foundations.md"
+format: html
+---
+
+Visualização da cadeia de conversas, commits e conceitos que levaram
+do trabalho profissional no Sicredi até o Foundations.md.
+
+```{python}
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+import numpy as np
+
+COLORS = {
+    "chatgpt": "#10a37f",
+    "claude": "#7C3AED",
+    "deepseek": "#2563EB",
+    "qwen": "#EAB308",
+    "perplexity": "#DC2626",
+    "gemini": "#0EA5E9",
+    "notebooklm": "#F59E0B",
+    "cursor": "#666666",
+    "commit": "#1F2937",
+    "output": "#059669",
+    "fantasma": "#D1D5DB",
+}
+```
+
+## Grafo: a cadeia completa
+
+```{python}
+#| column: screen-inset
+
+# Definir nós: (id, label, plataforma, data, tipo)
+nodes = [
+    # Fio 1 — Plugin
+    ("proto_1", "Primeiro QDA\n(94 msgs)", "chatgpt", "19/jun/24", "chat"),
+    ("html_inq", '"não quero HTML\nno texto"', "chatgpt", "11/jul/24", "chat"),
+    ("html_exp", "HTML span\nexperiment", "commit", "16/out/24", "commit"),
+    ("cm6_research", "Pesquisa CM6\n(19 msgs)", "chatgpt", "19/mai/25", "chat"),
+    ("cursor_poc", "Cursor IDE\nPOC CM6", "cursor", "mai/25", "fantasma"),
+    ("cm6_claude", "CodeMarker Dev\n(149 msgs)", "claude", "15/mai/25", "chat"),
+    ("cm6_commit", "commit: CM6 inicial", "commit", "16/mai/25", "commit"),
+    ("tag_v1", "TAG v1.0\nvisual pronto", "commit", "22/mai/25", "commit"),
+
+    # Fio 2 — Profissional
+    ("sicredi_nps", "NPS Sicredi\n(trabalho)", "claude", "jan/25", "chat"),
+    ("sicredi_acm", "ACM repositório\n215 achados", "chatgpt", "abr/25", "chat"),
+    ("territorios", "Territórios de\nExperiência (101 msgs)", "chatgpt", "22/abr/25", "chat"),
+    ("entrega", "Entrega +\n'é legítimo?'", "chatgpt", "04/abr/25", "chat"),
+    ("codif_real", "Codificação\nentrevistas reais", "claude", "14/mai/25", "chat"),
+    ("maxqda", "MaxQDA\nfrustração", "chatgpt", "16/mai/25", "chat"),
+
+    # Convergência → Fio 3
+    ("oque_fazer", '"o que faço com\nesses códigos?"\n(150 msgs)', "chatgpt", "23/mai/25", "chat"),
+    ("ena_research", "Deep Research\nENA (175k chars)", "chatgpt", "24/mai/25", "chat"),
+    ("comp_prompt_1", "Comparative\nprompting\n(DS+Qwen+GPT)", "deepseek", "24/mai/25", "chat"),
+    ("notebooklm_saldana", "Áudio Saldaña\n(NotebookLM)", "notebooklm", "24-25/mai", "fantasma"),
+    ("quantitizacao", "Quantitização\nnomeada (90 msgs)", "chatgpt", "26/mai/25", "chat"),
+    ("mixed_analysis", "Mixed Analysis\nOnwuegbuzie", "claude", "26/mai/25", "chat"),
+    ("socio_semantic", '"Socio-semantic\nframework"\n(GPT nomeou)', "chatgpt", "27/mai/25", "chat"),
+    ("socio_claude", "Socio-semantic\noperacionalizado\n(117 msgs)", "claude", "28/mai/25", "chat"),
+    ("comp_prompt_5", "Comparative\nmassivo\n5 plataformas", "perplexity", "28/mai/25", "chat"),
+    ("memo", "Memo teórico\nautobiografia", "chatgpt", "29/mai/25", "chat"),
+    ("hermeneutica", "Dupla\nhermenêutica", "claude", "01/jun/25", "chat"),
+    ("rabbit_hole", "BURACO DE COELHO\nKnorr-Cetina\nvon Foerster\nLatour\n(62 msgs)", "claude", "04/jun/25", "chat"),
+    ("routledge", "Routledge Guide\nvalidação", "claude", "03/jun/25", "chat"),
+    ("foundations", "Foundations.md\n3.200 linhas", "output", "05/jun/25", "output"),
+]
+
+# Definir arestas: (de, para)
+edges = [
+    # Fio 1
+    ("proto_1", "html_inq"),
+    ("html_inq", "html_exp"),
+    ("html_exp", "cm6_research"),
+    ("cm6_research", "cursor_poc"),
+    ("cursor_poc", "cm6_claude"),
+    ("cm6_claude", "cm6_commit"),
+    ("cm6_commit", "tag_v1"),
+
+    # Fio 2
+    ("sicredi_nps", "sicredi_acm"),
+    ("sicredi_acm", "territorios"),
+    ("sicredi_acm", "entrega"),
+    ("entrega", "codif_real"),
+    ("codif_real", "maxqda"),
+    ("maxqda", "cm6_claude"),  # frustração dispara retomada do plugin
+
+    # Convergência
+    ("tag_v1", "oque_fazer"),
+    ("territorios", "oque_fazer"),
+    ("oque_fazer", "ena_research"),
+    ("ena_research", "comp_prompt_1"),
+    ("notebooklm_saldana", "quantitizacao"),
+    ("comp_prompt_1", "quantitizacao"),
+    ("quantitizacao", "mixed_analysis"),
+    ("quantitizacao", "socio_semantic"),
+    ("socio_semantic", "socio_claude"),
+    ("mixed_analysis", "socio_claude"),
+    ("socio_claude", "comp_prompt_5"),
+    ("comp_prompt_5", "memo"),
+    ("memo", "hermeneutica"),
+    ("hermeneutica", "rabbit_hole"),
+    ("rabbit_hole", "routledge"),
+    ("routledge", "foundations"),
+    ("entrega", "hermeneutica"),  # "é legítimo?" → dupla hermenêutica
+]
+
+# Layout manual por camadas (x=tempo, y=plataforma/fio)
+positions = {
+    # Fio 1 (topo)
+    "proto_1":           (0, 8),
+    "html_inq":          (1, 8),
+    "html_exp":          (3, 8),
+    "cm6_research":      (8, 9),
+    "cursor_poc":        (9, 9),
+    "cm6_claude":        (8, 7),
+    "cm6_commit":        (9, 8),
+    "tag_v1":            (10, 8),
+
+    # Fio 2 (meio-baixo)
+    "sicredi_nps":       (4, 4),
+    "sicredi_acm":       (6, 4),
+    "territorios":       (7, 3),
+    "entrega":           (6, 2),
+    "codif_real":        (8, 4),
+    "maxqda":            (8, 5),
+
+    # Convergência (centro-direita)
+    "oque_fazer":        (11, 6),
+    "ena_research":      (12, 7),
+    "comp_prompt_1":     (12, 5),
+    "notebooklm_saldana":(11, 4),
+    "quantitizacao":     (13, 6),
+    "mixed_analysis":    (13, 4),
+    "socio_semantic":    (14, 7),
+    "socio_claude":      (14, 5),
+    "comp_prompt_5":     (15, 4),
+    "memo":              (15, 6),
+    "hermeneutica":      (16, 3),
+    "rabbit_hole":       (17, 5),
+    "routledge":         (18, 4),
+    "foundations":       (19, 5),
+}
+
+# Plot
+fig, ax = plt.subplots(figsize=(24, 12))
+
+# Desenhar arestas
+for src, dst in edges:
+    x0, y0 = positions[src]
+    x1, y1 = positions[dst]
+    ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                arrowprops=dict(arrowstyle="->", color="#9CA3AF", lw=1.2,
+                               connectionstyle="arc3,rad=0.1"))
+
+# Desenhar nós
+for node_id, label, platform, date, tipo in nodes:
+    x, y = positions[node_id]
+    color = COLORS.get(platform, "#6B7280")
+
+    if tipo == "fantasma":
+        ax.scatter(x, y, s=800, c="white", edgecolors=color, linewidths=2,
+                   zorder=5, linestyle="dashed")
+    elif tipo == "output":
+        ax.scatter(x, y, s=1200, c=color, marker="s", zorder=5,
+                   edgecolors="black", linewidths=1.5)
+    elif tipo == "commit":
+        ax.scatter(x, y, s=600, c=color, marker="D", zorder=5,
+                   edgecolors="white", linewidths=1)
+    else:
+        ax.scatter(x, y, s=800, c=color, zorder=5,
+                   edgecolors="white", linewidths=1.5)
+
+    # Label
+    ax.text(x, y - 0.7, label, ha="center", va="top", fontsize=6.5,
+            fontweight="bold", color="#374151",
+            bbox=dict(boxstyle="round,pad=0.2", facecolor="white", alpha=0.8, edgecolor="none"))
+    # Data
+    ax.text(x, y + 0.5, date, ha="center", va="bottom", fontsize=5.5,
+            color="#6B7280", style="italic")
+
+# Legendas dos fios
+ax.text(0.5, 9.5, "FIO 1: PLUGIN", fontsize=10, fontweight="bold", color="#2563EB")
+ax.text(4, 1, "FIO 2: PROFISSIONAL", fontsize=10, fontweight="bold", color="#DC2626")
+ax.text(11, 9, "FIO 3: TEÓRICO (convergência)", fontsize=10, fontweight="bold", color="#7C3AED")
+
+# Legenda de plataformas
+legend_items = [
+    mpatches.Patch(color=COLORS["chatgpt"], label="ChatGPT"),
+    mpatches.Patch(color=COLORS["claude"], label="Claude.ai"),
+    mpatches.Patch(color=COLORS["deepseek"], label="DeepSeek"),
+    mpatches.Patch(color=COLORS["perplexity"], label="Perplexity"),
+    mpatches.Patch(color=COLORS["notebooklm"], label="NotebookLM"),
+    mpatches.Patch(color=COLORS["cursor"], label="Cursor (fantasma)"),
+    mpatches.Patch(color=COLORS["commit"], label="Commit (git)"),
+    mpatches.Patch(color=COLORS["output"], label="Output final"),
+]
+ax.legend(handles=legend_items, loc="lower left", fontsize=8, framealpha=0.9, ncol=2)
+
+ax.set_xlim(-1, 20.5)
+ax.set_ylim(0, 10.5)
+ax.set_title("Genealogia intelectual: do Sicredi ao Foundations.md\n(jun/2024 — jun/2025, 7+ plataformas)",
+             fontsize=16, fontweight="bold", pad=20)
+ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+print("""
+LEITURA DO GRAFO:
+
+  ● Círculos coloridos = conversas com AI (cor = plataforma)
+  ◇ Losangos escuros = commits no git
+  ■ Quadrado verde = output final (Foundations.md)
+  ○ Círculos tracejados = fontes fantasma (dados perdidos)
+
+  Setas = "gerou" ou "inspirou"
+
+  FIOS:
+  Azul (topo): Plugin — de "primeiro QDA" até TAG v1.0
+  Vermelho (baixo): Profissional — Sicredi, ACM, Territórios
+  Roxo (direita): Teórico — convergência dos dois fios
+
+  MOMENTOS-CHAVE:
+  • maxqda → cm6_claude: frustração com ferramenta dispara retomada do plugin
+  • tag_v1 + territorios → "o que faço com esses códigos?": convergência dos fios
+  • rabbit_hole: 62 msgs às 5h da manhã, Knorr-Cetina + von Foerster + Latour
+  • cursor_poc: elo fantasma — ChatGPT pesquisou, Cursor implementou, Claude evoluiu
+""")
+```
