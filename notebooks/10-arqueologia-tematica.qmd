@@ -663,60 +663,128 @@ Os commits provam que o código continuou evoluindo enquanto a fundamentação t
 """)
 ```
 
-## Timeline visual: commits × conversas
+## Timeline visual: 3 sinais — Mirror Notes + Qualia Coding + Conversas AI
+
+902 commits (2 plugins) + 2.489 conversas em 639 dias de atividade.
 
 ```{python}
 #| column: screen-inset
+import subprocess
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
-# Commits por dia
-commit_daily = commits_df.groupby("day").size().reset_index(name="commits")
-commit_daily["day"] = pd.to_datetime(commit_daily["day"])
+# Mirror Notes commits
+result_mn = subprocess.run(
+    ["git", "log", "--format=%ai|||%s", "--reverse"],
+    cwd="/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes",
+    capture_output=True, text=True
+)
+mn_commits = []
+for line in result_mn.stdout.strip().split("\n"):
+    if "|||" in line:
+        date_str, msg = line.split("|||", 1)
+        mn_commits.append({"date": pd.Timestamp(date_str.strip())})
+mn_df = pd.DataFrame(mn_commits)
+mn_df["day"] = mn_df["date"].dt.date
 
-# Conversas por dia (só dias com commits)
-conv_daily = convs.groupby("day").size().reset_index(name="conversas")
-conv_daily["day"] = pd.to_datetime(conv_daily["day"])
+# Agregar por semana pra suavizar
+def weekly_counts(df, date_col="day"):
+    df = df.copy()
+    df["week"] = pd.to_datetime(df[date_col]).dt.to_period("W").apply(lambda p: p.start_time)
+    return df.groupby("week").size().reset_index(name="n")
 
-# Merge
-merged = pd.merge(commit_daily, conv_daily, on="day", how="outer").fillna(0)
-merged = merged.sort_values("day")
-# Filtrar só o período relevante (jun/2024 - jun/2025)
-merged = merged[(merged["day"] >= "2024-06-01") & (merged["day"] <= "2025-06-15")]
+mn_weekly = weekly_counts(mn_df)
+qc_weekly = weekly_counts(commits_df)
+conv_weekly = weekly_counts(convs)
 
-fig, ax1 = plt.subplots(figsize=(16, 5))
+# Range completo
+all_weeks = pd.date_range("2024-06-01", "2026-03-28", freq="W-MON")
 
-ax1.bar(merged["day"], merged["commits"], width=1.5, color="#2563EB", alpha=0.7, label="Commits (Qualia)")
-ax1.set_ylabel("Commits", color="#2563EB")
-ax1.tick_params(axis="y", labelcolor="#2563EB")
+mn_weekly = mn_weekly.set_index("week").reindex(all_weeks, fill_value=0)
+qc_weekly = qc_weekly.set_index("week").reindex(all_weeks, fill_value=0)
+conv_weekly = conv_weekly.set_index("week").reindex(all_weeks, fill_value=0)
 
-ax2 = ax1.twinx()
-ax2.bar(merged["day"], merged["conversas"], width=1.5, color="#7C3AED", alpha=0.5, label="Conversas (AI)")
-ax2.set_ylabel("Conversas com AI", color="#7C3AED")
-ax2.tick_params(axis="y", labelcolor="#7C3AED")
+# 3 subplots empilhados
+fig, axes = plt.subplots(3, 1, figsize=(16, 10), sharex=True,
+                          gridspec_kw={"hspace": 0.08, "height_ratios": [1, 1, 1.2]})
 
-# Marcar momentos-chave
-for date, label, y in [
-    ("2024-06-19", "1o QDA", 8),
-    ("2024-10-16", "gap", 3),
-    ("2025-05-16", "CM6 retoma", 12),
-    ("2025-05-22", "TAG v1.0", 15),
-    ("2025-05-24", "ENA", 18),
+# Mirror Notes
+axes[0].fill_between(mn_weekly.index, mn_weekly["n"], color="#F59E0B", alpha=0.6)
+axes[0].plot(mn_weekly.index, mn_weekly["n"], color="#D97706", linewidth=1)
+axes[0].set_ylabel("Mirror Notes\ncommits/semana", fontsize=9)
+axes[0].set_ylim(bottom=0)
+axes[0].spines["top"].set_visible(False)
+axes[0].spines["right"].set_visible(False)
+axes[0].spines["bottom"].set_visible(False)
+axes[0].tick_params(bottom=False)
+
+# Qualia Coding
+axes[1].fill_between(qc_weekly.index, qc_weekly["n"], color="#2563EB", alpha=0.6)
+axes[1].plot(qc_weekly.index, qc_weekly["n"], color="#1D4ED8", linewidth=1)
+axes[1].set_ylabel("Qualia Coding\ncommits/semana", fontsize=9)
+axes[1].set_ylim(bottom=0)
+axes[1].spines["top"].set_visible(False)
+axes[1].spines["right"].set_visible(False)
+axes[1].spines["bottom"].set_visible(False)
+axes[1].tick_params(bottom=False)
+
+# Conversas com AI (colorido por plataforma)
+conv_by_source = convs.copy()
+conv_by_source["week"] = conv_by_source["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
+conv_pivot = conv_by_source.groupby(["week", "source"]).size().unstack(fill_value=0)
+conv_pivot = conv_pivot.reindex(all_weeks, fill_value=0)
+
+source_order = conv_pivot.sum().sort_values(ascending=False).index.tolist()
+conv_pivot = conv_pivot[source_order]
+color_list = [COLORS.get(s, "#6B7280") for s in source_order]
+label_list = [LABELS.get(s, s) for s in source_order]
+
+axes[2].stackplot(conv_pivot.index, conv_pivot.T.values,
+                   labels=label_list, colors=color_list, alpha=0.75)
+axes[2].set_ylabel("Conversas AI\npor semana", fontsize=9)
+axes[2].set_ylim(bottom=0)
+axes[2].legend(loc="upper left", fontsize=7, ncol=3, framealpha=0.9)
+axes[2].spines["top"].set_visible(False)
+axes[2].spines["right"].set_visible(False)
+
+axes[2].xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+axes[2].xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+
+# Anotações nos marcos
+for ax in axes:
+    for date, color in [
+        ("2024-06-06", "#F59E0B"),   # Mirror Notes nasce
+        ("2024-06-19", "#2563EB"),   # Qualia nasce
+        ("2025-05-22", "#DC2626"),   # TAG v1.0
+        ("2025-05-24", "#DC2626"),   # ENA
+        ("2025-06-05", "#DC2626"),   # Foundations.md
+    ]:
+        ax.axvline(pd.Timestamp(date), color=color, alpha=0.3, linewidth=1, linestyle="--")
+
+# Labels dos marcos no topo
+axes[0].set_title("Co-evolução: plugins × conversas com AI (jun/2024 — mar/2026)", fontsize=14, fontweight="bold")
+for date, label, ha in [
+    ("2024-06-06", "Mirror\nnasce", "center"),
+    ("2024-06-19", "Qualia\nnasce", "center"),
+    ("2025-05-22", "TAG\nv1.0", "center"),
+    ("2025-05-24", "ENA", "left"),
+    ("2025-06-05", "Foundations\n.md", "center"),
 ]:
-    ax1.annotate(label, xy=(pd.Timestamp(date), y),
-                fontsize=8, ha="center", color="#DC2626", fontweight="bold")
+    axes[0].annotate(label, xy=(pd.Timestamp(date), axes[0].get_ylim()[1] * 0.85),
+                     fontsize=7, ha=ha, color="#DC2626", fontweight="bold")
 
-ax1.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
-ax1.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
-ax1.set_title("Commits do plugin × conversas com AI — a co-evolução", fontsize=14, fontweight="bold")
-
-lines1, labels1 = ax1.get_legend_handles_labels()
-lines2, labels2 = ax2.get_legend_handles_labels()
-ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper left")
-
-ax1.spines["top"].set_visible(False)
 plt.tight_layout()
 plt.show()
+```
+
+```{python}
+# Resumo numerico
+print(f"Mirror Notes:  {len(mn_df)} commits ({mn_df['day'].min()} → {mn_df['day'].max()})")
+print(f"Qualia Coding: {len(commits_df)} commits ({commits_df['day'].min()} → {commits_df['day'].max()})")
+print(f"Conversas AI:  {len(convs)} conversas ({convs['day'].min()} → {convs['day'].max()})")
+print(f"\nTotal: {len(mn_df) + len(commits_df)} commits + {len(convs)} conversas")
+print(f"Dias com atividade: {len(set(mn_df['day']) | set(commits_df['day']) | set(convs['day']))}")
+```
 ```
 
 ```{python}
