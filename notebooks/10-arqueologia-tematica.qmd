@@ -438,6 +438,74 @@ necessidade pratica de um plugin, passou por 138 conversas com 6 IAs diferentes,
 fundamentação teorica por um caminho autodidata mediado por AI. A trajetoria é um caso de
 **construção de conhecimento emergente** onde a AI funciona como parceira de exploração epistemologica.
 
+# Cruzamento com o briefing do Archaeologist
+
+O arquivo `genealogia-intelectual-briefing.md` (pipeline Archaeologist, 392 projetos Obsidian)
+mapeou a convergência de 3 fios independentes num corpo teórico. Os dados granulares deste
+projeto confirmam e expandem esse mapeamento.
+
+## Confirmações
+
+| Briefing (Archaeologist) | Dados brutos (este projeto) |
+|---|---|
+| "2025-05-24: Início do núcleo intenso" | Confirmado: 03:52 ChatGPT, pergunta geradora sobre análises quanti pra codificação |
+| "2025-05-26: MOMENTO FUNDADOR" | Confirmado: 90 msgs, distinção Mixed Methods vs Mixed Analysis, Onwuegbuzie |
+| "pesquisa explode (65 arquivos em ~14 dias)" | 138 conversas, 2.471 mensagens, 6 plataformas, 11 dias |
+| "Foundations.md (05/06)" | Routledge Guide aparece 03/jun como validação, não como origem |
+| "Ciclo Qual→Quan→Qual como prática vivida" | Visível no comparative prompting: testava o mesmo prompt em múltiplas IAs |
+| "Infraestrutura cognitiva → ferramentas como epistemologia" | O plugin gerou a pergunta teórica, não o contrário |
+
+## Contribuições novas dos dados granulares
+
+1. **Comparative prompting como método emergente**: o briefing não nomeava isso. O padrão é central —
+   863 pares detectados, episódios com até 6 plataformas. Funciona como painel de especialistas.
+
+2. **Cascata de plataformas**: Claude gera → ChatGPT testa em outros contextos → Claude avalia.
+   Ciclo de geração-teste-validação cross-plataforma.
+
+3. **Artefatos portáveis**: a mensagem "escreva um texto pra usar em outros chats como input"
+   revela design consciente de workflow epistêmico — criar documentos que viajam entre plataformas.
+
+4. **Gap de ago/2025 confirmado**: comparative prompting pausa quando busca de emprego começa.
+   O briefing identifica "busca de emprego como catalisador intelectual".
+
+## Os 3 fios são 3 camadas do mesmo fenômeno
+
+O briefing do Archaeologist identifica 3 fios:
+
+```
+Fio 1: PLUGIN      — designer quer marcador → 7 protótipos → Qualia Coding
+Fio 2: PROFISSIONAL — ACM no Sicredi → territórios → contrato acaba
+Fio 3: TEÓRICO      — pesquisa ACM → quantitização → Foundations.md
+```
+
+Mas este projeto revela que não são fios separados — são **camadas de um mesmo processo**,
+e a AI mediou as transições entre elas:
+
+- O plugin (Fio 1) gerou a pergunta "o que faço com esses códigos?" → que disparou o Fio 3
+- O Sicredi (Fio 2) provou empiricamente o que o Fio 3 teorizou depois
+- O Foundations.md é a síntese dos 3 fios, construída em conversa com 6 IAs
+
+## Enquadramento metodológico: 4 métodos sobrepostos
+
+Este projeto opera simultaneamente em 4 tradições autoetnográficas do campo de HCI:
+
+| Método | Como se aplica aqui |
+|---|---|
+| **Autoethnography** | A trajetória pessoal (designer autodidata → pesquisador de mixed methods) é o dado primário. Experiência vivida como evidência. |
+| **Autobiographical Design** (Neustaedter & Sengers, 2012) | O pesquisador é designer-usuário do Qualia Coding. O plugin não é objeto externo — é artefato nascido da própria necessidade, usado no próprio contexto. |
+| **Autotechnography** (Gaver & Gaver, 2023) | As IAs (Claude, ChatGPT, DeepSeek, etc.) não são ferramentas neutras. Elas moldaram o caminho intelectual — o ChatGPT sugeriu ENA, o Claude estruturou o framework, o Perplexity validou. A tecnologia co-produziu o conhecimento. |
+| **Meta-autoetnografia** | Usar AI pra reconstruir como se usou AI pra construir conhecimento sobre como analisar dados qualitativos. A regressão infinita: ferramenta = objeto = método = dado. |
+
+A sobreposição desses 4 métodos não é acidental — é constitutiva. Separar o plugin do
+Foundations.md da autoetnografia seria artificialmente fragmentar um fenômeno que é
+**intrinsecamente entrelaçado**. O Qualia Coding é a exploração prática do mesmo impulso
+que o Foundations.md é a exploração teórica, e ambos são dados da autoetnografia.
+
+O review de Kaltenhauser, Stefanidi & Schöning (CHI 2024) cobre 31 papers de 2005 a 2023 —
+nenhum deles opera nessa sobreposição de 4 camadas com dados de interação cross-plataforma
+recuperados programaticamente. Este projeto é, até onde sabemos, inédito nesse aspecto.
+
 ```{python}
 db.close()
 ```
