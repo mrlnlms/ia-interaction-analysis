@@ -99,7 +99,7 @@ def test_conversations_to_df():
     assert len(df) == 2
     assert list(df.columns) == [
         "conversation_id", "source", "title",
-        "created_at", "updated_at", "message_count", "model",
+        "created_at", "updated_at", "message_count", "model", "account",
     ]
 
 

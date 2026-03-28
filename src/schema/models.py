@@ -7,7 +7,7 @@ from typing import Optional
 import pandas as pd
 
 
-VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini")
+VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini", "notebooklm")
 VALID_ROLES = ("user", "assistant", "system")
 
 
@@ -20,6 +20,7 @@ class Conversation:
     updated_at: pd.Timestamp
     message_count: int
     model: Optional[str]
+    account: Optional[str] = None
 
     def __post_init__(self):
         if self.source not in VALID_SOURCES:
@@ -39,6 +40,7 @@ class Message:
     content: str
     model: Optional[str]
     created_at: pd.Timestamp
+    account: Optional[str] = None
     token_count: Optional[int] = None
     word_count: Optional[int] = None
     language: Optional[str] = None
