@@ -66,7 +66,7 @@ class QwenParser(BaseParser):
             if content:
                 seq += 1
                 role = mdata.get("role", "user")
-                files = mdata.get("files", [])
+                files = mdata.get("files") or []
                 file_names = [f["name"] for f in files if f.get("name")]
                 has_files = len(file_names) > 0
 
