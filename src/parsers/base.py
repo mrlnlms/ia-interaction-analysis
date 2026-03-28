@@ -25,7 +25,8 @@ class BaseParser(ABC):
 
     source_name: str = ""
 
-    def __init__(self):
+    def __init__(self, account: str | None = None):
+        self.account = account
         self.reset()
 
     def reset(self):

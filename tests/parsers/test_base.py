@@ -68,3 +68,33 @@ def test_parser_reset():
     parser.reset()
     assert len(parser.conversations) == 0
     assert len(parser.messages) == 0
+
+
+class FakeParserWithAccount(BaseParser):
+    source_name = "gemini"
+
+    def parse(self, input_path: Path) -> None:
+        self.conversations.append(
+            Conversation(
+                conversation_id="gemini_1",
+                source=self.source_name,
+                title="Test",
+                created_at=self._ts("2025-04-10"),
+                updated_at=self._ts("2025-04-10"),
+                message_count=1,
+                model="gemini-pro",
+                account=self.account,
+            )
+        )
+
+
+def test_parser_account_parameter():
+    parser = FakeParserWithAccount(account="pessoal")
+    parser.parse(Path("/fake"))
+    assert parser.account == "pessoal"
+    assert parser.conversations[0].account == "pessoal"
+
+
+def test_parser_account_default_none():
+    parser = FakeParserWithAccount()
+    assert parser.account is None
