@@ -23,6 +23,7 @@ class Conversation:
     model: Optional[str]
     account: Optional[str] = None
     mode: Optional[str] = None
+    project: Optional[str] = None
 
     def __post_init__(self):
         if self.source not in VALID_SOURCES:

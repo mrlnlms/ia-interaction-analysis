@@ -36,6 +36,7 @@ class ChatGPTParser(BaseParser):
                 model=conv_data.get("model"),
                 account=self.account,
                 mode=mode,
+                project=conv_data.get("project") or None,
             ))
             self.messages.extend(messages)
 
