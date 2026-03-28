@@ -244,6 +244,153 @@ plt.tight_layout()
 plt.show()
 ```
 
+## Zoom: como o Foundations.md foi construído
+
+127 conversas em 7 dias (31/mai — 06/jun), 1.587 mensagens.
+Claude.ai como co-autor principal, com ciclos de crítica cross-plataforma.
+
+```{python}
+#| column: screen-inset
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+
+# Micro-genealogia do Foundations.md
+# Nós = etapas de construção
+fnodes = [
+    ("org_topicos", "Organizar tópicos\nda pesquisa", "#7C3AED", 500),
+    ("escreve_mm", "Escreve seções\nMixed Methods\n(44 msgs)", "#7C3AED", 600),
+    ("data_artifacts", "Research Data\nas Artifacts\n(14 msgs)", "#7C3AED", 400),
+    ("hermeneutica", "Dupla Hermenêutica\n+ Territórios\n(58 msgs)", "#7C3AED", 600),
+    ("storytelling", "Estrutura e\nStorytelling\n(12 msgs)", "#7C3AED", 400),
+    ("article_review", "Revisão acadêmica\n(28 msgs)", "#7C3AED", 500),
+    ("criticas_v1", "3 críticas\nsintetizadas\n(74 msgs)", "#7C3AED", 700),
+    ("programa", "Programa de\nPesquisa\n(38 msgs)", "#7C3AED", 500),
+    ("rever_mm", "Revisão com\nfontes\n(42 msgs)", "#7C3AED", 500),
+    ("routledge_caps", "Routledge\ncapítulos\n(Saldaña, etc)", "#7C3AED", 400),
+    ("rabbit_hole", "Buraco de coelho\nLatour+vonFoerster\n(62 msgs)", "#7C3AED", 600),
+    ("cross_review", "Crítica em\n4 plataformas\n(GPT+Qwen+DS+Pplx)", "#F59E0B", 700),
+    ("foundations_v1", "Foundations.md\nv1 criado", "#059669", 600),
+    ("analise_final", "Análise final\n4 IAs revisam\n(40+13+8+4 msgs)", "#F59E0B", 700),
+    ("foundations_final", "Foundations.md\nFINAL\n3.200 linhas", "#059669", 900),
+]
+
+fedges = [
+    ("org_topicos", "escreve_mm"),
+    ("escreve_mm", "data_artifacts"),
+    ("data_artifacts", "hermeneutica"),
+    ("hermeneutica", "storytelling"),
+    ("storytelling", "article_review"),
+    ("article_review", "criticas_v1"),
+    ("criticas_v1", "programa"),
+    ("programa", "rever_mm"),
+    ("rever_mm", "cross_review"),
+    ("routledge_caps", "rever_mm"),
+    ("rabbit_hole", "criticas_v1"),
+    ("cross_review", "foundations_v1"),
+    ("foundations_v1", "analise_final"),
+    ("analise_final", "foundations_final"),
+]
+
+fpos = {
+    "org_topicos":     (0, 5),
+    "escreve_mm":      (1.5, 6),
+    "data_artifacts":  (3, 5),
+    "hermeneutica":    (4.5, 6),
+    "storytelling":    (6, 5),
+    "article_review":  (7.5, 6),
+    "criticas_v1":     (9, 5),
+    "programa":        (10.5, 6),
+    "rever_mm":        (12, 5),
+    "routledge_caps":  (11, 3),
+    "rabbit_hole":     (8, 3),
+    "cross_review":    (13.5, 4),
+    "foundations_v1":  (15, 5),
+    "analise_final":   (16.5, 4),
+    "foundations_final":(18, 5),
+}
+
+fig, ax = plt.subplots(figsize=(22, 8))
+
+for src, dst in fedges:
+    x0, y0 = fpos[src]
+    x1, y1 = fpos[dst]
+    is_cross = src in ["cross_review", "analise_final"] or dst in ["cross_review", "analise_final"]
+    ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                arrowprops=dict(arrowstyle="-|>",
+                               color="#F59E0B" if is_cross else "#94A3B8",
+                               lw=1.8 if is_cross else 1.2,
+                               connectionstyle="arc3,rad=0.1", alpha=0.7))
+
+for node_id, label, color, size in fnodes:
+    x, y = fpos[node_id]
+    ax.scatter(x, y, s=size, c=color, zorder=5, edgecolors="white", linewidths=2, alpha=0.9)
+    ax.text(x, y - 0.55, label, ha="center", va="top", fontsize=7,
+            fontweight="bold", color="#1F2937",
+            bbox=dict(boxstyle="round,pad=0.2", facecolor="white", alpha=0.85,
+                      edgecolor=color, linewidth=1))
+
+# Datas
+dates = {
+    "org_topicos": "31/mai", "escreve_mm": "31/mai", "data_artifacts": "31/mai",
+    "hermeneutica": "01/jun", "storytelling": "01/jun", "article_review": "01/jun",
+    "criticas_v1": "02/jun", "programa": "03/jun", "rever_mm": "03/jun",
+    "routledge_caps": "03/jun", "rabbit_hole": "04/jun",
+    "cross_review": "03/jun", "foundations_v1": "05/jun",
+    "analise_final": "06/jun", "foundations_final": "06/jun",
+}
+for nid, dt in dates.items():
+    x, y = fpos[nid]
+    ax.text(x, y + 0.45, dt, ha="center", va="bottom", fontsize=6, color="#6B7280", style="italic")
+
+legend_items = [
+    mpatches.Patch(color="#7C3AED", label="Claude.ai (co-autor)"),
+    mpatches.Patch(color="#F59E0B", label="Crítica cross-plataforma (4 IAs)"),
+    mpatches.Patch(color="#059669", label="Output (Foundations.md)"),
+]
+ax.legend(handles=legend_items, loc="lower left", fontsize=8, framealpha=0.9)
+
+ax.set_xlim(-1, 19.5)
+ax.set_ylim(2, 7.5)
+ax.set_title("Zoom: como o Foundations.md foi construído (31/mai — 06/jun)\n"
+             "127 conversas, 1.587 mensagens, Claude.ai como co-autor",
+             fontsize=14, fontweight="bold", pad=15)
+ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+print("""
+O PROCESSO DE CONSTRUÇÃO:
+
+  31/mai — Claude.ai organiza tópicos, escreve seções de Mixed Methods,
+           discute dados como artefatos. ChatGPT em paralelo com
+           "Territórios de Experiência" (artigo)
+
+  01/jun — Dupla hermenêutica (58 msgs), storytelling, estrutura acadêmica.
+           MCA em documentos validada com Perplexity
+
+  02/jun — 74 msgs de CRÍTICA: 3 rodadas de análise crítica no Claude,
+           sintetizadas num documento. Buraco de coelho alimenta
+
+  03/jun — Programa de pesquisa, revisão com fontes Routledge.
+           COMPARATIVE PROMPTING: mesmo artigo mandado pra
+           ChatGPT + Qwen + DeepSeek + Perplexity (08:37-08:38!)
+
+  04/jun — Buraco de coelho (Latour, von Foerster, Knorr-Cetina)
+           retroalimenta o documento
+
+  05/jun — Foundations.md v1 criado
+
+  06/jun — Análise FINAL: documento mandado pra 4 IAs
+           (Claude 40 msgs + ChatGPT 13 + Qwen 8 + DeepSeek 4)
+           Foundations.md finalizado
+
+  PADRÃO: Claude CONSTRÓI → ChatGPT CRITICA em paralelo →
+          4 IAs REVISAM no final. Co-autoria distribuída.
+""")
+```
+
 ```{python}
 print("""
 LEITURA DO GRAFO:
