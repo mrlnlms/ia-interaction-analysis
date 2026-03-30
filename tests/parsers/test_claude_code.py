@@ -1,0 +1,136 @@
+# tests/parsers/test_claude_code.py
+import json
+import pytest
+import pandas as pd
+from pathlib import Path
+from src.parsers.claude_code import ClaudeCodeParser
+
+FIXTURE_LINES = [
+    {"type": "user", "uuid": "u1", "timestamp": "2026-03-02T16:04:29.025Z",
+     "sessionId": "session-001", "cwd": "/Users/test/project",
+     "version": "2.1.87", "gitBranch": "main", "slug": "eventual-forging-sunrise",
+     "isSidechain": False, "parentUuid": None, "userType": "external",
+     "message": {"role": "user", "content": [{"type": "text", "text": "Mostra os testes."}]}},
+
+    {"type": "assistant", "uuid": "a1", "timestamp": "2026-03-02T16:04:40.684Z",
+     "sessionId": "session-001", "cwd": "/Users/test/project",
+     "version": "2.1.87", "gitBranch": "main", "slug": "eventual-forging-sunrise",
+     "isSidechain": False, "parentUuid": "u1", "userType": "external",
+     "requestId": "req_001",
+     "message": {
+         "model": "claude-opus-4-6", "id": "msg_001", "type": "message",
+         "role": "assistant",
+         "content": [
+             {"type": "thinking", "thinking": "I should read the test files.", "signature": "abc123"},
+             {"type": "text", "text": "Vou ler os arquivos de teste."},
+             {"type": "tool_use", "id": "toolu_001", "name": "Read",
+              "input": {"file_path": "tests/test_main.py"}},
+         ],
+         "stop_reason": "tool_use",
+         "usage": {"input_tokens": 100, "output_tokens": 50,
+                   "cache_creation_input_tokens": 0, "cache_read_input_tokens": 80},
+     }},
+
+    # User msg com tool_result (continuacao, nao gera Message)
+    {"type": "user", "uuid": "u2", "timestamp": "2026-03-02T16:04:45Z",
+     "sessionId": "session-001", "cwd": "/Users/test/project",
+     "version": "2.1.87", "gitBranch": "main", "slug": "eventual-forging-sunrise",
+     "isSidechain": False, "parentUuid": "a1", "userType": "external",
+     "sourceToolAssistantUUID": "a1",
+     "message": {"role": "user", "content": [
+         {"tool_use_id": "toolu_001", "type": "tool_result", "content": "def test_main(): pass"}
+     ]}},
+
+    # System event
+    {"type": "system", "uuid": "s1", "timestamp": "2026-03-02T16:05:00Z",
+     "sessionId": "session-001", "cwd": "/Users/test/project",
+     "subtype": "turn_duration", "durationMs": 31000,
+     "isSidechain": False, "version": "2.1.87", "gitBranch": "main",
+     "slug": "eventual-forging-sunrise", "parentUuid": "a1", "userType": "external"},
+]
+
+
+def _write_session(tmp_path, lines=None, project_name="test-project"):
+    """Cria estrutura de diretorios do Claude Code."""
+    project_dir = tmp_path / f"-Users-test-Desktop-{project_name}"
+    project_dir.mkdir()
+    session_file = project_dir / "session-001.jsonl"
+    content = "\n".join(json.dumps(line) for line in (lines or FIXTURE_LINES))
+    session_file.write_text(content)
+    return tmp_path
+
+
+def test_claude_code_basic(tmp_path):
+    path = _write_session(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    assert len(parser.conversations) == 1
+    assert len(parser.messages) == 2  # user text + assistant (tool_result nao gera msg)
+    assert len(parser.events) == 1   # 1 tool_use
+    conv = parser.conversations[0]
+    assert conv.source == "claude_code"
+    assert conv.mode == "cli"
+    assert conv.project == "/Users/test/project"
+
+
+def test_claude_code_messages(tmp_path):
+    path = _write_session(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    user_msg = parser.messages[0]
+    assert user_msg.role == "user"
+    assert user_msg.content == "Mostra os testes."
+    asst_msg = parser.messages[1]
+    assert asst_msg.role == "assistant"
+    assert asst_msg.model == "claude-opus-4-6"
+    assert asst_msg.content == "Vou ler os arquivos de teste."
+    assert "I should read the test files" in asst_msg.thinking
+    assert asst_msg.token_count == 150  # input + output
+
+
+def test_claude_code_tool_events(tmp_path):
+    path = _write_session(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    evt = parser.events[0]
+    assert evt.tool_name == "Read"
+    assert evt.file_path == "tests/test_main.py"
+    assert evt.event_type == "tool_call"
+
+
+def test_claude_code_tool_result_links(tmp_path):
+    path = _write_session(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    evt = parser.events[0]
+    # tool_result do user seguinte deve ser capturado
+    assert evt.success is True  # tool_result sem is_error = success
+
+
+def test_claude_code_sidechain_ignored(tmp_path):
+    """Eventos com isSidechain=true sao ignorados."""
+    lines = list(FIXTURE_LINES)
+    lines[0] = {**lines[0], "isSidechain": True}
+    path = _write_session(tmp_path, lines)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    # Primeiro user msg ignorado, so assistant (que tem isSidechain=False) e processado
+    assert len(parser.messages) == 1  # so o assistant
+
+
+def test_claude_code_slug_as_title(tmp_path):
+    path = _write_session(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    assert parser.conversations[0].title == "eventual-forging-sunrise"
+
+
+def test_claude_code_empty_session(tmp_path):
+    lines = [{"type": "system", "uuid": "s1", "timestamp": "2026-01-01T00:00:00Z",
+              "sessionId": "empty-1", "cwd": "/test", "subtype": "turn_duration",
+              "durationMs": 0, "isSidechain": False, "version": "2.1.87",
+              "gitBranch": "main", "parentUuid": None, "userType": "external"}]
+    path = _write_session(tmp_path, lines)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    assert len(parser.conversations) == 0

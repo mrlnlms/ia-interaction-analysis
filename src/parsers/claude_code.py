@@ -1,0 +1,164 @@
+# src/parsers/claude_code.py
+"""Parser para sessoes do Claude Code."""
+
+import json
+import logging
+from pathlib import Path
+
+from src.parsers.base import BaseParser
+from src.schema.models import Conversation, Message, ToolEvent
+
+logger = logging.getLogger(__name__)
+
+
+class ClaudeCodeParser(BaseParser):
+    source_name = "claude_code"
+
+    def parse(self, input_path: Path) -> None:
+        """Le sessoes JSONL de todos os projetos em input_path.
+
+        input_path deve conter subdiretorios por projeto (formato: -Users-xxx-Desktop-project/).
+        Cada diretorio pode conter *.jsonl (sessoes principais).
+        Subdiretorios subagents/ sao ignorados nesta fase.
+        """
+        for project_dir in sorted(input_path.iterdir()):
+            if not project_dir.is_dir():
+                continue
+            for session_file in sorted(project_dir.glob("*.jsonl")):
+                self._parse_session(session_file)
+
+    def _parse_session(self, session_file: Path) -> None:
+        lines = session_file.read_text(encoding="utf-8").strip().split("\n")
+        events = [json.loads(line) for line in lines if line.strip()]
+
+        # Filtrar sidechain
+        main_events = [e for e in events if not e.get("isSidechain", False)]
+
+        session_id = None
+        cwd = None
+        slug = None
+        messages = []
+        tool_events = []
+        tool_results = {}  # tool_use_id → result info
+        seq = 0
+
+        # Primeiro passo: coletar tool_results dos user messages
+        for evt in main_events:
+            if evt.get("type") == "user":
+                content = evt.get("message", {}).get("content", [])
+                if isinstance(content, list):
+                    for item in content:
+                        if isinstance(item, dict) and item.get("type") == "tool_result":
+                            tool_use_id = item.get("tool_use_id")
+                            if tool_use_id:
+                                tool_results[tool_use_id] = {
+                                    "is_error": item.get("is_error", False),
+                                    "content": item.get("content", ""),
+                                }
+
+        # Segundo passo: processar eventos
+        for evt in main_events:
+            etype = evt.get("type")
+            if not session_id:
+                session_id = evt.get("sessionId")
+            if not cwd:
+                cwd = evt.get("cwd")
+            if not slug:
+                slug = evt.get("slug")
+
+            if etype == "user":
+                # Verificar se e user real (text) ou tool_result (continuacao)
+                content = evt.get("message", {}).get("content", [])
+                if not isinstance(content, list):
+                    continue
+                text_parts = [item.get("text", "") for item in content
+                              if isinstance(item, dict) and item.get("type") == "text"]
+                if not text_parts:
+                    continue  # So tem tool_result, nao gera Message
+
+                seq += 1
+                messages.append(Message(
+                    message_id=evt.get("uuid", f"{session_id}_{seq}"),
+                    conversation_id=session_id,
+                    source=self.source_name,
+                    sequence=seq,
+                    role="user",
+                    content="\n\n".join(text_parts),
+                    model=None,
+                    created_at=self._ts(evt.get("timestamp")),
+                    account=self.account,
+                    content_types="text",
+                ))
+
+            elif etype == "assistant":
+                msg_data = evt.get("message", {})
+                content_blocks = msg_data.get("content", [])
+
+                text_parts = []
+                thinking_parts = []
+                ct_types = set()
+
+                for block in content_blocks:
+                    btype = block.get("type", "")
+                    if btype == "text":
+                        text_parts.append(block.get("text", ""))
+                        ct_types.add("text")
+                    elif btype == "thinking":
+                        thinking_parts.append(block.get("thinking", ""))
+                        ct_types.add("thinking")
+                    elif btype == "tool_use":
+                        ct_types.add("tool_use")
+                        tool_id = block.get("id")
+                        tool_input = block.get("input", {})
+                        result_info = tool_results.get(tool_id, {})
+
+                        tool_events.append(ToolEvent(
+                            event_id=tool_id or f"{session_id}_tool_{seq}",
+                            conversation_id=session_id,
+                            message_id=evt.get("uuid", ""),
+                            source=self.source_name,
+                            event_type="tool_call",
+                            tool_name=block.get("name", ""),
+                            file_path=tool_input.get("file_path"),
+                            command=tool_input.get("command"),
+                            success=not result_info.get("is_error", False) if result_info else None,
+                        ))
+
+                seq += 1
+                usage = msg_data.get("usage", {})
+                token_count = (usage.get("input_tokens", 0) + usage.get("output_tokens", 0)) or None
+
+                messages.append(Message(
+                    message_id=evt.get("uuid", f"{session_id}_{seq}"),
+                    conversation_id=session_id,
+                    source=self.source_name,
+                    sequence=seq,
+                    role="assistant",
+                    content="\n\n".join(text_parts) if text_parts else "",
+                    model=msg_data.get("model"),
+                    created_at=self._ts(evt.get("timestamp")),
+                    account=self.account,
+                    token_count=token_count,
+                    thinking="\n\n".join(thinking_parts) if thinking_parts else None,
+                    content_types=",".join(sorted(ct_types)) if ct_types else "text",
+                ))
+
+        if not session_id or not messages:
+            return
+
+        timestamps = [m.created_at for m in messages if m.created_at is not None]
+
+        self.conversations.append(Conversation(
+            conversation_id=session_id,
+            source=self.source_name,
+            title=slug,
+            created_at=min(timestamps) if timestamps else None,
+            updated_at=max(timestamps) if timestamps else None,
+            message_count=len(messages),
+            model=None,  # varia por msg
+            account=self.account,
+            mode="cli",
+            project=cwd,
+        ))
+        self.messages.extend(messages)
+        self.events.extend(tool_events)
