@@ -201,11 +201,12 @@ def test_subagent_messages(tmp_path):
     path = _write_session_with_subagent(tmp_path)
     parser = ClaudeCodeParser()
     parser.parse(path)
-    # Subagent msgs: user + assistant
-    sub_msgs = [m for m in parser.messages if m.conversation_id == "session-001"
-                and m.model == "claude-haiku-4-5-20251001"]
-    assert len(sub_msgs) == 1
-    assert sub_msgs[0].content == "Done. Parser implemented."
+    # Subagent msgs tem conversation_id = filename stem (agent-abc123)
+    sub_msgs = [m for m in parser.messages if m.conversation_id == "agent-abc123"]
+    assert len(sub_msgs) == 2  # user + assistant
+    asst = [m for m in sub_msgs if m.role == "assistant"][0]
+    assert asst.content == "Done. Parser implemented."
+    assert asst.model == "claude-haiku-4-5-20251001"
 
 
 def test_subagent_model_differs(tmp_path):

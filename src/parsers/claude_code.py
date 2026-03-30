@@ -54,7 +54,11 @@ class ClaudeCodeParser(BaseParser):
         else:
             main_events = events
 
-        session_id = None
+        # Subagents usam filename como conversation_id (sessionId nos eventos e o do pai)
+        if interaction_type == "ai_ai":
+            session_id = session_file.stem  # ex: agent-abc123
+        else:
+            session_id = None
         cwd = None
         slug = None
         messages = []
@@ -80,7 +84,7 @@ class ClaudeCodeParser(BaseParser):
         for evt in main_events:
             etype = evt.get("type")
             if not session_id:
-                session_id = evt.get("sessionId")
+                session_id = evt.get("sessionId") if interaction_type == "human_ai" else session_file.stem
             if not cwd:
                 cwd = evt.get("cwd")
             if not slug:
