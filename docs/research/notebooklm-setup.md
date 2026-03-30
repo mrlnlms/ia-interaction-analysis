@@ -19,10 +19,14 @@ O NotebookLM nao oferece export nativo. Os dados sao extraidos via Playwright (b
 - Link direto (`https://notebooklm.google.com/notebook/{uuid}`)
 
 ### O que NÃO conseguimos extrair (ainda)
-- Conteudo das fontes adicionadas
-- Historico de perguntas/respostas dentro do notebook
-- Audio Overview (podcasts gerados)
-- Notas criadas
+- Conteudo das fontes adicionadas (os uploads originais do usuario)
+
+### O que conseguimos extrair (POC 30/mar/2026)
+Via intercepacao de requests `batchexecute` com Playwright. Detalhes em `notebooklm-download-poc.md`.
+- Historico de perguntas/respostas (chat) com timestamps e citations
+- Audio Overviews (M4A via googlevideo.com, requer auth)
+- Notebook Guide (resumo automatico + perguntas sugeridas)
+- Notes e Mind maps (JSON hierarquico)
 
 ### Limitacoes
 - Sem API oficial — depende de scraping, pode quebrar
