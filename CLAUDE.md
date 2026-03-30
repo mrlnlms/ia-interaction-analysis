@@ -54,19 +54,15 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 | Gemini | `data/raw/Gemini Data/` (141MB, 2 contas) | 80 | 674 | out/2024-mar/2026 | Parser completo |
 | NotebookLM | Extraido via Playwright (3 contas, 4.7GB) | 149 | 114 (17 chats + 8 briefs como system) | jun/2024-mar/2026 | Parser completo + 144 guides + 1.306 sources |
 
-### Fase 2A — Parsed e unificado (523 sessoes, 55.365 msgs, 37.193 tool events)
+### Fase 2 — CLI parsed e unificado (2.290 sessoes, 125.929 msgs, 86.771 tool events)
 
 | Fonte | Localizacao | Sessoes | Msgs | Tool Events | Periodo | Status |
 |---|---|---|---|---|---|---|
-| Claude Code | `data/raw/Claude Code Data/` (live, copia incremental) | 408 | 52.776 | 31.218 | fev/2026-mar/2026 | Parser completo (sessoes principais, sem subagents) |
+| Claude Code | `data/raw/Claude Code Data/` (live, copia incremental) | 2.175 (404 human_ai + 1.767 ai_ai) | 122.153 | 80.796 | fev/2026-mar/2026 | Parser completo com subagents |
 | Codex | `data/raw/Codex Data/` (live, copia incremental) | 104 | 2.407 | 5.889 | fev/2026-mar/2026 | Parser completo |
 | Gemini CLI | `data/raw/Gemini CLI Data/` (live, copia incremental) | 11 | 182 | 86 | mar/2026 | Parser completo |
 
-### Fase 2B — Pendente
-
-| Fonte | Status |
-|---|---|
-| Claude Code subagents | 3.485 sessoes, decisao de modelagem pendente |
+Subagents do Claude Code tem `interaction_type=ai_ai` e `parent_session_id` apontando pro parent. Filtrar com `WHERE interaction_type = 'human_ai'` pra analises sem distorcao.
 
 ### ChatGPT — Duas fontes complementares
 
