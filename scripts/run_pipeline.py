@@ -9,6 +9,9 @@ from src.parsers.chatgpt import ChatGPTParser
 from src.parsers.claude_ai import ClaudeAIParser
 from src.parsers.gemini import GeminiParser
 from src.parsers.notebooklm import NotebookLMParser
+from src.parsers.gemini_cli import GeminiCLIParser
+from src.parsers.codex import CodexParser
+from src.parsers.claude_code import ClaudeCodeParser
 from src.merge import merge_processed
 from src.schema.models import ConversationProject, conversation_projects_to_df
 
@@ -164,6 +167,41 @@ def run():
         logger.error(f"  ERRO: {e}")
         errors.append(("NotebookLM", e))
 
+    # --- Fase 2A: CLIs ---
+
+    # Gemini CLI
+    try:
+        logger.info("Parsing Gemini CLI...")
+        p = GeminiCLIParser()
+        p.parse(RAW / "Gemini CLI Data")
+        p.save(PROCESSED)
+        logger.info(f"  {len(p.conversations)} sessoes, {len(p.messages)} mensagens, {len(p.events)} tool events")
+    except Exception as e:
+        logger.error(f"  ERRO: {e}")
+        errors.append(("Gemini CLI", e))
+
+    # Codex
+    try:
+        logger.info("Parsing Codex...")
+        p = CodexParser()
+        p.parse(RAW / "Codex Data")
+        p.save(PROCESSED)
+        logger.info(f"  {len(p.conversations)} sessoes, {len(p.messages)} mensagens, {len(p.events)} tool events")
+    except Exception as e:
+        logger.error(f"  ERRO: {e}")
+        errors.append(("Codex", e))
+
+    # Claude Code (sessoes principais, sem subagents)
+    try:
+        logger.info("Parsing Claude Code...")
+        p = ClaudeCodeParser()
+        p.parse(RAW / "Claude Code Data")
+        p.save(PROCESSED)
+        logger.info(f"  {len(p.conversations)} sessoes, {len(p.messages)} mensagens, {len(p.events)} tool events")
+    except Exception as e:
+        logger.error(f"  ERRO: {e}")
+        errors.append(("Claude Code", e))
+
     # Merge
     logger.info("\nMerging...")
     merge_processed(PROCESSED, UNIFIED)
@@ -173,8 +211,6 @@ def run():
         logger.warning(f"\n{len(errors)} parser(s) falharam:")
         for name, err in errors:
             logger.warning(f"  - {name}: {err}")
-
-    # Fase 2 (spec separado): Claude Code, Codex, Gemini CLI
 
 
 if __name__ == "__main__":

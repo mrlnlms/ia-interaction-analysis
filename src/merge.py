@@ -12,6 +12,7 @@ TABLE_SUFFIXES = ("conversations", "messages", "events", "project_metadata", "co
 DEDUP_KEYS = {
     "conversations": "conversation_id",
     "messages": "message_id",
+    "events": "event_id",
 }
 
 
