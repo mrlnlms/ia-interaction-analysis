@@ -71,7 +71,7 @@ class ClaudeAIParser(BaseParser):
 
         proj_df = self.projects_df()
         if not proj_df.empty:
-            proj_df.to_parquet(output_dir / f"{self.source_name}_projects.parquet")
+            proj_df.to_parquet(output_dir / f"{self.source_name}_project_metadata.parquet")
 
     def parse(self, input_path: Path) -> None:
         with open(input_path, encoding="utf-8") as f:

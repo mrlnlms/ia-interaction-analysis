@@ -70,7 +70,7 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 
 ### Projetos e linkagem cross-plataforma
 
-- **Claude.ai:** 82 projetos em `claude_ai_projects.parquet` (nome, descricao, system prompt, docs). 385 conversas linkadas a 72 projetos em `claude_ai_conversation_projects.parquet` (tagged_by=claude_ai_native). CSVs auxiliares: `projects_inventory.csv` (85 proj), `project_candidates.csv` (311 candidatos), `project_suggestions.csv` (991 sugestoes NLP)
+- **Claude.ai:** 82 projetos em `claude_ai_project_metadata.parquet` (nome, descricao, system prompt, docs). 385 conversas linkadas a 72 projetos em `claude_ai_conversation_projects.parquet` (tagged_by=claude_ai_native). CSVs auxiliares: `projects_inventory.csv` (85 proj), `project_candidates.csv` (311 candidatos), `project_suggestions.csv` (991 sugestoes NLP)
 - **ChatGPT:** 48 projetos nativos, 1.042 conversas linkadas em `chatgpt_conversation_projects.parquet` (tagged_by=chatgpt_native)
 - **NotebookLM:** 1.306 sources (nomes de docs uploadados) em 144 notebooks — sinal pra clusterizacao tematica cross-plataforma
 

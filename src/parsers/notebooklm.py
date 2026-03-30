@@ -148,6 +148,8 @@ class NotebookLMParser(BaseParser):
 
         for chat_file in downloads_dir.glob("*/chat.json"):
             uuid = chat_file.parent.name
+            if uuid not in existing_convs:
+                continue  # Skip orphan: chat sem conversa no inventario
             chat = json.loads(chat_file.read_text(encoding="utf-8"))
             if not chat:
                 continue

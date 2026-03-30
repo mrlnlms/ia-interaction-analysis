@@ -67,16 +67,28 @@ def run():
     p.parse(RAW / "Claude Data Mar 26 2026" / "conversations.json")
     delta = RAW / "Claude Data Mar 30 2026" / "conversations.json"
     if delta.exists():
-        existing_ids = {c.conversation_id for c in p.conversations}
+        existing_convs = {c.conversation_id: c for c in p.conversations}
         existing_msg_ids = {m.message_id for m in p.messages}
         p2 = ClaudeAIParser()
         p2.parse(delta)
         for c in p2.conversations:
-            if c.conversation_id not in existing_ids:
+            if c.conversation_id not in existing_convs:
                 p.conversations.append(c)
+            elif c.updated_at > existing_convs[c.conversation_id].updated_at:
+                # Conversa atualizada entre exports — substituir metadados
+                old = existing_convs[c.conversation_id]
+                old.updated_at = c.updated_at
+                old.title = c.title or old.title
         for m in p2.messages:
             if m.message_id not in existing_msg_ids:
                 p.messages.append(m)
+        # Recontar message_count baseado nas mensagens reais
+        msg_counts = {}
+        for m in p.messages:
+            msg_counts[m.conversation_id] = msg_counts.get(m.conversation_id, 0) + 1
+        for c in p.conversations:
+            if c.conversation_id in msg_counts:
+                c.message_count = msg_counts[c.conversation_id]
     # Projects (usa export mais recente)
     projects_file = RAW / "Claude Data Mar 30 2026" / "projects.json"
     if projects_file.exists():

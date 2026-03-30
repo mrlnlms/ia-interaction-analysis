@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 
-TABLE_SUFFIXES = ("conversations", "messages", "events", "projects", "guides", "sources")
+TABLE_SUFFIXES = ("conversations", "messages", "events", "project_metadata", "conversation_projects", "guides", "sources")
 
 
 def merge_processed(processed_dir: Path, unified_dir: Path) -> None:

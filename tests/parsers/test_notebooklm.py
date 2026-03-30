@@ -184,6 +184,21 @@ def test_guides_df_columns(tmp_path):
     assert len(df) == 1
 
 
+def _add_conversation(parser, uuid, title="Test"):
+    """Helper: registra uma conversa no parser pra simular inventario."""
+    from src.schema.models import Conversation
+    parser.conversations.append(Conversation(
+        conversation_id=uuid,
+        source="notebooklm",
+        title=title,
+        created_at=pd.Timestamp("2026-01-01"),
+        updated_at=pd.Timestamp("2026-01-01"),
+        message_count=0,
+        model=None,
+        account=parser.account,
+    ))
+
+
 def test_brief_prepended_to_chat(tmp_path):
     uuid = "eeee1111-2222-3333-4444-555566667777"
     nb_data = {"uuid": uuid, "title": "Brief Test", "sources": [], "guide": {}}
@@ -195,6 +210,7 @@ def test_brief_prepended_to_chat(tmp_path):
                          briefs=["# Resumo do Notebook\n\nConteudo do brief."])
 
     parser = NotebookLMParser(account="test")
+    _add_conversation(parser, uuid)
     parser.parse_downloads(tmp_path)
 
     assert len(parser.messages) == 3
@@ -220,6 +236,7 @@ def test_multiple_briefs_concatenated(tmp_path):
                          briefs=["Brief 1 conteudo.", "Brief 2 conteudo."])
 
     parser = NotebookLMParser(account="test")
+    _add_conversation(parser, uuid)
     parser.parse_downloads(tmp_path)
 
     assert len(parser.messages) == 2  # 1 brief + 1 chat
@@ -238,7 +255,24 @@ def test_no_brief_no_system_message(tmp_path):
     _create_notebook_dir(tmp_path, uuid, nb_data, chat_data=chat_data)
 
     parser = NotebookLMParser(account="test")
+    _add_conversation(parser, uuid)
     parser.parse_downloads(tmp_path)
 
     assert len(parser.messages) == 1
     assert parser.messages[0].role == "user"
+
+
+def test_orphan_chat_skipped(tmp_path):
+    """Chat sem conversa no inventario e ignorado."""
+    uuid = "bbcc1111-2222-3333-4444-555566667777"
+    nb_data = {"uuid": uuid, "title": "Orphan", "sources": [], "guide": {}}
+    chat_data = [
+        {"id": "m1", "role": "user", "content": "Oi", "timestamp": "2026-03-25T10:00:00Z"},
+    ]
+    _create_notebook_dir(tmp_path, uuid, nb_data, chat_data=chat_data)
+
+    parser = NotebookLMParser(account="test")
+    # Nao adiciona conversa — simula UUID nao inventariado
+    parser.parse_downloads(tmp_path)
+
+    assert len(parser.messages) == 0

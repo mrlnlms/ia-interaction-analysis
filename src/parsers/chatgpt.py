@@ -60,6 +60,10 @@ class ChatGPTParser(BaseParser):
             if role not in ("user", "assistant"):
                 continue
 
+            # Reset pending_tool se user msg vem antes de assistant consumir
+            if role == "user" and pending_tool:
+                pending_tool = None
+
             seq += 1
             tool_results = None
             if role == "assistant" and pending_tool:

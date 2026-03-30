@@ -52,10 +52,29 @@ Registro centralizado de dados ausentes, orfaos, sinteticos ou nao-extraidos no 
 
 | Campo | Status | Nota |
 |---|---|---|
-| `word_count` | Populado no merge | Calculado em `src/merge.py` via split().len() |
+| `word_count` | Populado no merge | Calculado em `src/merge.py` via split().len() — so no unified, processed tem None |
 | `token_count` | Nunca populado | Qwen e Claude Code tem nativamente, demais precisam de tokenizer |
 
-Nota: campo `language` foi removido do schema — dataset quase todo em portugues, deteccao por mensagem nao agrega.
+Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em portugues, deteccao por mensagem nao agrega.
+
+### Inconsistencias cross-plataforma (documentadas, nao bugs)
+
+| Campo | Comportamento | Fontes afetadas | Nota |
+|---|---|---|---|
+| `account` | Sempre None | DeepSeek, Qwen, Perplexity | So uma conta por fonte, nunca setado. Se houver segunda conta, precisa ajustar parser |
+| `mode` | Sempre None | NotebookLM | Nao se aplica (notebooks nao sao chat/search/research) |
+| `model` (msg) | Sempre None | Claude.ai, Gemini, NotebookLM | Export nao inclui modelo por mensagem |
+| `model` (conv) | Sempre None | Claude.ai, Gemini, NotebookLM | Export nao inclui modelo |
+| `content_types` | Varia por parser | Todos | Claude.ai: block types reais. ChatGPT/DeepSeek/Qwen/Gemini: sempre "text". NotebookLM: "text" ou "brief". Perplexity: sempre "text" |
+| Timestamps msg | Thread-level, nao msg-level | Perplexity | Todas as msgs de um thread recebem `last_query_datetime`. Nao confiar pra analise temporal por mensagem |
+
+### Edge cases conhecidos nos parsers
+
+| Parser | Edge case | Risco | Nota |
+|---|---|---|---|
+| DeepSeek | Fragments duplicados (2+ RESPONSE no mesmo node) | Baixo | Ultimo fragment sobrescreve anteriores. Pode perder conteudo em edits/regeneracoes raros |
+| Gemini | conv_id pode colidir entre contas | Baixo | IDs opacos sem namespace de conta. 2 contas atuais nao colidem, mas nao ha validacao |
+| Perplexity | URL vazia se slug e string vazia | Baixo | `slug=""` gera URL sem identificador. Nunca observado nos dados atuais |
 
 ---
 
@@ -173,7 +192,7 @@ Nota: campo `language` foi removido do schema — dataset quase todo em portugue
 | `files[].file_name` + `attachments[].file_name` | `attachment_names` (JSON array) |
 
 ### Projetos nativos (extraido)
-- **projects.json:** 82 projetos extraidos pra `claude_ai_projects.parquet` (nome, descricao, system prompt, doc_count, doc_names)
+- **projects.json:** 82 projetos extraidos pra `claude_ai_project_metadata.parquet` (nome, descricao, system prompt, doc_count, doc_names)
 - **Linkagem conv→projeto:** 385 conversas linkadas a 72 projetos em `claude_ai_conversation_projects.parquet` (tagged_by=claude_ai_native)
 - **CSVs auxiliares:** `projects_inventory.csv` (85 proj do export Mar 26), `project_candidates.csv` (311 candidatos de alta confianca), `project_suggestions.csv` (991 sugestoes via NLP, 670 com match, confianca ~39-40%)
 - **Pipeline:** `parse_projects()` no ClaudeAIParser le projects.json e gera parquet. Integrado no `run_pipeline.py`
