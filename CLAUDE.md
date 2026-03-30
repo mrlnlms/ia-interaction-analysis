@@ -34,15 +34,15 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
                                               → QMD notebooks (notebooks/)
 ```
 
-- **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ClaudeCodeEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity, gemini, notebooklm, codex, gemini_cli
-- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 completa (7 parsers), Fase 2 pendente (claude_code)
+- **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ToolEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity, gemini, notebooklm, codex, gemini_cli
+- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 (7 parsers web) + Fase 2A (3 parsers CLI) = 10 parsers
 - **DuckDB:** `src/db.py` (DuckDBManager) registra parquets como views, queries retornam DataFrames
 - **Merge:** `src/merge.py` concatena parquets de `data/processed/` em `data/unified/`
 - **Pipeline:** `scripts/run_pipeline.py` orquestra parsers + merge em sequencia
 
 ## Data Sources
 
-### Fase 1 — Parsed e unificado (2.656 conversas, 45.015 msgs)
+### Fase 1 — Parsed e unificado (2.656 conversas, 45.023 msgs)
 
 | Fonte | Localizacao | Conversas | Msgs | Periodo | Status |
 |---|---|---|---|---|---|
@@ -54,13 +54,19 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 | Gemini | `data/raw/Gemini Data/` (141MB, 2 contas) | 80 | 674 | out/2024-mar/2026 | Parser completo |
 | NotebookLM | Extraido via Playwright (3 contas, 4.7GB) | 149 | 114 (17 chats + 8 briefs como system) | jun/2024-mar/2026 | Parser completo + 144 guides + 1.306 sources |
 
-### Fase 2 — Pendente (~142k msgs estimadas)
+### Fase 2A — Parsed e unificado (523 sessoes, 55.365 msgs, 37.193 tool events)
 
-| Fonte | Localizacao | Status |
-|---|---|---|
-| Claude Code | `~/.claude/projects/` (live, 838 sessoes) | Inventario feito, parser pendente |
-| Codex | A definir | Nao inventariado |
-| Gemini CLI | A definir | Nao inventariado |
+| Fonte | Localizacao | Sessoes | Msgs | Tool Events | Periodo | Status |
+|---|---|---|---|---|---|---|
+| Claude Code | `data/raw/Claude Code Data/` (live, copia incremental) | 408 | 52.776 | 31.218 | fev/2026-mar/2026 | Parser completo (sessoes principais, sem subagents) |
+| Codex | `data/raw/Codex Data/` (live, copia incremental) | 104 | 2.407 | 5.889 | fev/2026-mar/2026 | Parser completo |
+| Gemini CLI | `data/raw/Gemini CLI Data/` (live, copia incremental) | 11 | 182 | 86 | mar/2026 | Parser completo |
+
+### Fase 2B — Pendente
+
+| Fonte | Status |
+|---|---|
+| Claude Code subagents | 3.485 sessoes, decisao de modelagem pendente |
 
 ### ChatGPT — Duas fontes complementares
 
