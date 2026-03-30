@@ -68,12 +68,22 @@ Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em
 | `content_types` | Varia por parser | Todos | Claude.ai: block types reais. ChatGPT/DeepSeek/Qwen/Gemini: sempre "text". NotebookLM: "text" ou "brief". Perplexity: sempre "text" |
 | Timestamps msg | Thread-level, nao msg-level | Perplexity | Todas as msgs de um thread recebem `last_query_datetime`. Nao confiar pra analise temporal por mensagem |
 
-### Edge cases conhecidos nos parsers
+### Edge cases corrigidos (30/mar)
+
+| Parser | Edge case | Fix |
+|---|---|---|
+| DeepSeek | Fragments duplicados sobrescreviam anteriores | Concatena com `\n\n` em vez de sobrescrever |
+| Gemini | conv_id podia colidir entre contas | Prefixo `{account}_` no conv_id |
+| word_count | So existia no unified, processed tinha None | Calculado no `BaseParser.save()` |
+| ChatGPT | `pending_tool` vazava pra msg errada | Reset ao encontrar user msg |
+| NotebookLM | Chat sem conversa no inventario criava orfaos | Skip de UUIDs nao inventariados |
+| Pipeline | `conversation_projects` nunca era mergeado | Suffix separado no merge |
+| Pipeline | Delta merge mantinha `message_count` stale | Recontar apos merge + atualizar `updated_at` |
+
+### Edge cases remanescentes (baixo risco)
 
 | Parser | Edge case | Risco | Nota |
 |---|---|---|---|
-| DeepSeek | Fragments duplicados (2+ RESPONSE no mesmo node) | Baixo | Ultimo fragment sobrescreve anteriores. Pode perder conteudo em edits/regeneracoes raros |
-| Gemini | conv_id pode colidir entre contas | Baixo | IDs opacos sem namespace de conta. 2 contas atuais nao colidem, mas nao ha validacao |
 | Perplexity | URL vazia se slug e string vazia | Baixo | `slug=""` gera URL sem identificador. Nunca observado nos dados atuais |
 
 ---

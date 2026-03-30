@@ -262,3 +262,45 @@ def test_deepseek_timestamps_utc(tmp_path):
     conv = parser.conversations[0]
     # +08:00 → UTC means subtract 8 hours
     assert conv.created_at.hour == 2  # 10:00+08:00 = 02:00 UTC
+
+
+def test_deepseek_duplicate_fragments_concatenated(tmp_path):
+    """Multiplos RESPONSE fragments sao concatenados, nao sobrescritos."""
+    fixture = [
+        {
+            "id": "conv-dup",
+            "title": "Duplicate fragments",
+            "inserted_at": "2025-03-15T10:00:00.000+08:00",
+            "updated_at": "2025-03-15T10:01:00.000+08:00",
+            "mapping": {
+                "root": {
+                    "id": "root",
+                    "parent": None,
+                    "children": ["1"],
+                    "message": None,
+                },
+                "1": {
+                    "id": "1",
+                    "parent": "root",
+                    "children": [],
+                    "message": {
+                        "files": [],
+                        "model": "deepseek-chat",
+                        "inserted_at": "2025-03-15T10:00:00.000+08:00",
+                        "fragments": [
+                            {"type": "RESPONSE", "content": "Parte 1 da resposta."},
+                            {"type": "RESPONSE", "content": "Parte 2 da resposta."},
+                        ],
+                    },
+                },
+            },
+        }
+    ]
+    path = _write_fixture(tmp_path, fixture)
+    parser = DeepSeekParser()
+    parser.parse(path)
+
+    assert len(parser.messages) == 1
+    msg = parser.messages[0]
+    assert "Parte 1" in msg.content
+    assert "Parte 2" in msg.content

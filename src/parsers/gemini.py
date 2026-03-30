@@ -21,9 +21,11 @@ class GeminiParser(BaseParser):
             if not turns:
                 continue
 
-            conv_id = conv_data.get("href", "").split("/")[-1]
-            if not conv_id:
-                conv_id = f"gemini_{conv_data.get('index', 0)}"
+            href_id = conv_data.get("href", "").split("/")[-1]
+            if not href_id:
+                href_id = f"unknown_{conv_data.get('index', 0)}"
+            # Namespace por account pra evitar colisao entre contas
+            conv_id = f"{self.account}_{href_id}" if self.account else href_id
 
             first_ts = conv_data.get("first_timestamp")
             last_ts = conv_data.get("last_timestamp")

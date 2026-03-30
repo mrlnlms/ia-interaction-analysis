@@ -106,19 +106,30 @@ class DeepSeekParser(BaseParser):
         return ts
 
     def _parse_fragments(self, fragments: list[dict]) -> dict:
-        """Agrupa fragments por tipo."""
-        result = {}
+        """Agrupa fragments por tipo, concatenando duplicados."""
+        parts = {"user": [], "assistant": [], "thinking": [], "search": []}
         for frag in fragments:
             ftype = frag.get("type", "")
             content = frag.get("content", "")
+            if not content:
+                continue
             if ftype == "REQUEST":
-                result["user_content"] = content
+                parts["user"].append(content)
             elif ftype == "RESPONSE":
-                result["assistant_content"] = content
+                parts["assistant"].append(content)
             elif ftype == "THINK":
-                result["thinking"] = content
+                parts["thinking"].append(content)
             elif ftype in ("SEARCH", "READ_LINK"):
-                result["search_content"] = content
+                parts["search"].append(content)
+        result = {}
+        if parts["user"]:
+            result["user_content"] = "\n\n".join(parts["user"])
+        if parts["assistant"]:
+            result["assistant_content"] = "\n\n".join(parts["assistant"])
+        if parts["thinking"]:
+            result["thinking"] = "\n\n".join(parts["thinking"])
+        if parts["search"]:
+            result["search_content"] = "\n\n".join(parts["search"])
         return result
 
     def _extract_model(self, conv_data: dict) -> str | None:

@@ -61,6 +61,16 @@ def test_parser_save_parquet(tmp_path):
     assert (tmp_path / "claude_ai_messages.parquet").exists()
 
 
+def test_parser_save_computes_word_count(tmp_path):
+    import pandas as pd
+    parser = FakeParser()
+    parser.parse(Path("/fake"))
+    parser.save(tmp_path)
+    df = pd.read_parquet(tmp_path / "claude_ai_messages.parquet")
+    assert "word_count" in df.columns
+    assert df.iloc[0]["word_count"] == 1  # "Hello" = 1 word
+
+
 def test_parser_reset():
     parser = FakeParser()
     parser.parse(Path("/fake"))

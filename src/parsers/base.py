@@ -58,6 +58,7 @@ class BaseParser(ABC):
 
         msg_df = self.messages_df()
         if not msg_df.empty:
+            msg_df["word_count"] = msg_df["content"].fillna("").str.split().str.len()
             msg_df.to_parquet(output_dir / f"{self.source_name}_messages.parquet")
 
         evt_df = self.events_df()
