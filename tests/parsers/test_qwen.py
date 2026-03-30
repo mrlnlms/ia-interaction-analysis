@@ -158,3 +158,21 @@ def test_qwen_files_to_attachments(tmp_path):
     assert user_msg.attachment_names is not None
     assert "data.csv" in user_msg.attachment_names
     assert "document" in user_msg.content_types
+
+
+def test_qwen_multiple_roots_warns(tmp_path, caplog):
+    """Conversa com 2 msgs parentId=None deve logar warning."""
+    data = {"data": [{"id": "c1", "title": "Multi root",
+        "created_at": 1700000000, "updated_at": 1700000000,
+        "chat": {"history": {"messages": {
+            "m1": {"id": "m1", "parentId": None, "role": "user",
+                   "content": "First root", "childrenIds": []},
+            "m2": {"id": "m2", "parentId": None, "role": "user",
+                   "content": "Second root", "childrenIds": []},
+        }}}}]}
+    path = _write_fixture(tmp_path, data)
+    import logging
+    with caplog.at_level(logging.WARNING):
+        parser = QwenParser()
+        parser.parse(path)
+    assert "2 roots" in caplog.text

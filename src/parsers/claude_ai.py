@@ -131,6 +131,8 @@ class ClaudeAIParser(BaseParser):
 
             content_types = ",".join(sorted(block_types)) if block_types else "text"
 
+            model = msg_data.get("model") if role == "assistant" else None
+
             messages.append(Message(
                 message_id=msg_data["uuid"],
                 conversation_id=conv_id,
@@ -138,7 +140,7 @@ class ClaudeAIParser(BaseParser):
                 sequence=seq,
                 role=role,
                 content=content,
-                model=None,
+                model=model,
                 created_at=self._ts(msg_data["created_at"]),
                 account=self.account,
                 content_types=content_types,

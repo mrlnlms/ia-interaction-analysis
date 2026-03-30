@@ -115,6 +115,7 @@ def test_parse_downloads_extracts_guides(tmp_path):
     _create_notebook_dir(tmp_path, uuid, nb_data)
 
     parser = NotebookLMParser(account="test")
+    _add_conversation(parser, uuid, "Test Notebook")
     parser.parse_downloads(tmp_path)
 
     assert len(parser.guides) == 1
@@ -141,6 +142,7 @@ def test_parse_downloads_extracts_sources(tmp_path):
     _create_notebook_dir(tmp_path, uuid, nb_data)
 
     parser = NotebookLMParser(account="test")
+    _add_conversation(parser, uuid, "Test")
     parser.parse_downloads(tmp_path)
 
     assert len(parser.sources) == 3
@@ -177,6 +179,7 @@ def test_guides_df_columns(tmp_path):
     _create_notebook_dir(tmp_path, uuid, nb_data)
 
     parser = NotebookLMParser(account="test")
+    _add_conversation(parser, uuid, "DF Test")
     parser.parse_downloads(tmp_path)
 
     df = parser.guides_df()
@@ -276,3 +279,22 @@ def test_orphan_chat_skipped(tmp_path):
     parser.parse_downloads(tmp_path)
 
     assert len(parser.messages) == 0
+
+
+def test_orphan_guides_skipped(tmp_path):
+    """Guides/sources de notebook sem conversa no inventario sao ignorados."""
+    uuid = "ddee1111-2222-3333-4444-555566667777"
+    nb_data = {
+        "uuid": uuid,
+        "title": "Orphan Notebook",
+        "sources": [{"uuid": "s1", "name": "doc.pdf"}],
+        "guide": {"summary": "Resumo orphan."},
+    }
+    _create_notebook_dir(tmp_path, uuid, nb_data)
+
+    parser = NotebookLMParser(account="test")
+    # Nao adiciona conversa — UUID nao inventariado
+    parser.parse_downloads(tmp_path)
+
+    assert len(parser.guides) == 0
+    assert len(parser.sources) == 0

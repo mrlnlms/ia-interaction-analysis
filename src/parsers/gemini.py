@@ -1,12 +1,15 @@
 """Parser para dados exportados do Gemini (enriched format)."""
 
 import json
+import logging
 from pathlib import Path
 
 import pandas as pd
 
 from src.parsers.base import BaseParser
 from src.schema.models import Conversation, Message
+
+logger = logging.getLogger(__name__)
 
 
 class GeminiParser(BaseParser):
@@ -31,6 +34,9 @@ class GeminiParser(BaseParser):
             last_ts = conv_data.get("last_timestamp")
             created_at = self._ts(first_ts) if first_ts else pd.NaT
             updated_at = self._ts(last_ts) if last_ts else created_at
+
+            if pd.isna(created_at):
+                logger.warning(f"Conversa {conv_id}: sem timestamps, propagando NaT para todas as msgs")
 
             messages = []
             seq = 0

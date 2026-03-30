@@ -1,10 +1,13 @@
 # src/parsers/base.py
 """Interface base para parsers de cada fonte de AI."""
 
+import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 from src.schema.models import (
     Conversation,
@@ -66,6 +69,8 @@ class BaseParser(ABC):
             evt_df.to_parquet(output_dir / f"{self.source_name}_events.parquet")
 
     @staticmethod
-    def _ts(value: str) -> pd.Timestamp:
-        """Helper para criar Timestamp a partir de string."""
+    def _ts(value) -> pd.Timestamp:
+        """Helper para criar Timestamp a partir de string. Retorna NaT se None."""
+        if value is None:
+            return pd.NaT
         return pd.Timestamp(value)

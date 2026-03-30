@@ -7,6 +7,7 @@ Suporta duas fontes:
 """
 
 import json
+import logging
 import re
 from pathlib import Path
 from dataclasses import dataclass, asdict, fields
@@ -15,6 +16,8 @@ import pandas as pd
 
 from src.parsers.base import BaseParser
 from src.schema.models import Conversation, Message
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -199,6 +202,8 @@ class NotebookLMParser(BaseParser):
         # notebook.json → guides + sources
         for nb_file in downloads_dir.glob("*/notebook.json"):
             uuid = nb_file.parent.name
+            if uuid not in existing_convs:
+                continue  # Skip orphan: notebook sem conversa no inventario
             nb = json.loads(nb_file.read_text(encoding="utf-8"))
 
             # Guide summary

@@ -49,3 +49,69 @@ def test_merge_creates_output_dir(processed_dir):
     assert not unified.exists()
     merge_processed(processed_dir / "processed", unified)
     assert unified.exists()
+
+
+@pytest.fixture
+def processed_with_dupes(tmp_path):
+    """Parquets com duplicatas em conversations e messages."""
+    processed = tmp_path / "processed"
+    processed.mkdir()
+
+    # Duas fontes com mesma conversation_id
+    for prefix in ("source_a", "source_b"):
+        convs = pd.DataFrame({
+            "conversation_id": ["conv_1"],
+            "source": ["claude_ai"],
+            "title": ["Chat A"],
+            "created_at": pd.to_datetime(["2026-01-01"]),
+            "updated_at": pd.to_datetime(["2026-01-01"]),
+            "message_count": [1],
+            "model": [None],
+        })
+        convs.to_parquet(processed / f"{prefix}_conversations.parquet")
+
+    # Messages com word_count ja computado + duplicata
+    msgs = pd.DataFrame({
+        "message_id": ["msg_1"],
+        "conversation_id": ["conv_1"],
+        "source": ["claude_ai"],
+        "sequence": [1],
+        "role": ["user"],
+        "content": ["Hello world"],
+        "model": [None],
+        "created_at": pd.to_datetime(["2026-01-01"]),
+        "word_count": [2],
+    })
+    msgs.to_parquet(processed / "source_a_messages.parquet")
+    msgs.to_parquet(processed / "source_b_messages.parquet")
+
+    return tmp_path
+
+
+def test_merge_dedup_conversations(processed_with_dupes):
+    unified = processed_with_dupes / "unified"
+    merge_processed(processed_with_dupes / "processed", unified)
+    df = pd.read_parquet(unified / "conversations.parquet")
+    assert len(df) == 1
+
+
+def test_merge_dedup_messages(processed_with_dupes):
+    unified = processed_with_dupes / "unified"
+    merge_processed(processed_with_dupes / "processed", unified)
+    df = pd.read_parquet(unified / "messages.parquet")
+    assert len(df) == 1
+
+
+def test_merge_preserves_word_count(processed_with_dupes):
+    unified = processed_with_dupes / "unified"
+    merge_processed(processed_with_dupes / "processed", unified)
+    df = pd.read_parquet(unified / "messages.parquet")
+    assert df.iloc[0]["word_count"] == 2
+
+
+def test_merge_no_files(tmp_path):
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    unified = tmp_path / "unified"
+    merge_processed(processed, unified)
+    assert not list(unified.glob("*.parquet"))

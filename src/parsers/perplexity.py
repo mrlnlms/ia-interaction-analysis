@@ -1,12 +1,20 @@
-"""Parser para dados exportados do Perplexity."""
+"""Parser para dados exportados do Perplexity.
+
+Limitacao: o export nao inclui timestamps por mensagem — todas as msgs
+de um thread herdam last_query_datetime (timestamp da ultima query).
+Analise temporal intra-thread nao e possivel.
+"""
 
 import json
+import logging
 from pathlib import Path
 
 import pandas as pd
 
 from src.parsers.base import BaseParser
 from src.schema.models import Conversation, Message, VALID_MODES
+
+logger = logging.getLogger(__name__)
 
 
 class PerplexityParser(BaseParser):

@@ -1,12 +1,15 @@
 """Parser para dados exportados do Qwen."""
 
 import json
+import logging
 from pathlib import Path
 
 import pandas as pd
 
 from src.parsers.base import BaseParser
 from src.schema.models import Conversation, Message
+
+logger = logging.getLogger(__name__)
 
 
 class QwenParser(BaseParser):
@@ -48,14 +51,12 @@ class QwenParser(BaseParser):
         messages = []
         seq = 0
 
-        root_id = None
-        for mid, mdata in msg_dict.items():
-            if mdata.get("parentId") is None:
-                root_id = mid
-                break
-
-        if root_id is None:
+        roots = [mid for mid, mdata in msg_dict.items() if mdata.get("parentId") is None]
+        if not roots:
             return []
+        if len(roots) > 1:
+            logger.warning(f"Conversa {conv_id}: {len(roots)} roots encontradas, usando primeira")
+        root_id = roots[0]
 
         current_id = root_id
         while current_id:

@@ -52,7 +52,7 @@ Registro centralizado de dados ausentes, orfaos, sinteticos ou nao-extraidos no 
 
 | Campo | Status | Nota |
 |---|---|---|
-| `word_count` | Populado no merge | Calculado em `src/merge.py` via split().len() — so no unified, processed tem None |
+| `word_count` | Populado no save | Calculado em `src/parsers/base.py` via split().len() — presente nos processed e unified |
 | `token_count` | Nunca populado | Qwen e Claude Code tem nativamente, demais precisam de tokenizer |
 
 Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em portugues, deteccao por mensagem nao agrega.
@@ -63,7 +63,7 @@ Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em
 |---|---|---|---|
 | `account` | Sempre None | DeepSeek, Qwen, Perplexity | So uma conta por fonte, nunca setado. Se houver segunda conta, precisa ajustar parser |
 | `mode` | Sempre None | NotebookLM | Nao se aplica (notebooks nao sao chat/search/research) |
-| `model` (msg) | Sempre None | Claude.ai, Gemini, NotebookLM | Export nao inclui modelo por mensagem |
+| `model` (msg) | Extraido se disponivel | Claude.ai, Gemini, NotebookLM | Claude.ai extrai `msg.model` (pode ser None no export). Gemini e NotebookLM nao tem campo modelo no export |
 | `model` (conv) | Sempre None | Claude.ai, Gemini, NotebookLM | Export nao inclui modelo |
 | `content_types` | Varia por parser | Todos | Claude.ai: block types reais. ChatGPT/DeepSeek/Qwen/Gemini: sempre "text". NotebookLM: "text" ou "brief". Perplexity: sempre "text" |
 | Timestamps msg | Thread-level, nao msg-level | Perplexity | Todas as msgs de um thread recebem `last_query_datetime`. Nao confiar pra analise temporal por mensagem |

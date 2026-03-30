@@ -68,3 +68,16 @@ def test_db_tables_lists_available(sample_parquets):
     tables = db.tables()
     assert "conversations" in tables
     assert "messages" in tables
+
+
+def test_db_context_manager(sample_parquets):
+    with DuckDBManager(sample_parquets / "unified") as db:
+        result = db.query("SELECT count(*) as n FROM conversations")
+        assert result["n"].iloc[0] == 2
+
+
+def test_db_close(sample_parquets):
+    db = DuckDBManager(sample_parquets / "unified")
+    db.close()
+    with pytest.raises(Exception):
+        db.query("SELECT 1")

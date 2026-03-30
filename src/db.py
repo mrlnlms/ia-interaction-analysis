@@ -24,8 +24,17 @@ class DuckDBManager:
                 f"CREATE OR REPLACE VIEW \"{table_name}\" AS SELECT * FROM read_parquet('{safe_path}')"
             )
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
     def query(self, sql: str) -> pd.DataFrame:
-        """Executa SQL e retorna DataFrame."""
+        """Executa SQL e retorna DataFrame.
+
+        NOTA: aceita SQL cru — usar apenas com input confiavel (notebooks, scripts).
+        """
         return self.conn.execute(sql).fetchdf()
 
     def tables(self) -> list[str]:

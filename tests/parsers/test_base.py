@@ -108,3 +108,15 @@ def test_parser_account_parameter():
 def test_parser_account_default_none():
     parser = FakeParserWithAccount()
     assert parser.account is None
+
+
+def test_ts_none_returns_nat():
+    import pandas as pd
+    result = FakeParser._ts(None)
+    assert pd.isna(result)
+
+
+def test_ts_valid_string():
+    import pandas as pd
+    result = FakeParser._ts("2026-01-01")
+    assert result == pd.Timestamp("2026-01-01")
