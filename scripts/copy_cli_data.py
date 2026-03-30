@@ -53,7 +53,7 @@ def copy_cli_data():
     else:
         logger.warning(f"  Codex: fonte nao encontrada em {src}")
 
-    # Claude Code: so *.jsonl na raiz dos projetos (sem subagents/, tool-results/)
+    # Claude Code: *.jsonl na raiz + {session}/subagents/*.jsonl (sem tool-results/)
     src = Path.home() / ".claude" / "projects"
     if src.exists():
         dst = RAW / "Claude Code Data"
@@ -64,6 +64,7 @@ def copy_cli_data():
                 continue
             dst_project = dst / project_dir.name
             dst_project.mkdir(parents=True, exist_ok=True)
+            # Sessoes principais
             for jsonl_file in project_dir.glob("*.jsonl"):
                 dst_file = dst_project / jsonl_file.name
                 if not dst_file.exists():
@@ -71,6 +72,17 @@ def copy_cli_data():
                     new += 1
                 elif jsonl_file.stat().st_mtime > dst_file.stat().st_mtime:
                     shutil.copy2(jsonl_file, dst_file)
+                    updated += 1
+            # Subagents
+            for sub_file in project_dir.glob("*/subagents/*.jsonl"):
+                rel = sub_file.relative_to(project_dir)
+                dst_file = dst_project / rel
+                dst_file.parent.mkdir(parents=True, exist_ok=True)
+                if not dst_file.exists():
+                    shutil.copy2(sub_file, dst_file)
+                    new += 1
+                elif sub_file.stat().st_mtime > dst_file.stat().st_mtime:
+                    shutil.copy2(sub_file, dst_file)
                     updated += 1
         logger.info(f"  Claude Code: {new} novos, {updated} atualizados")
     else:

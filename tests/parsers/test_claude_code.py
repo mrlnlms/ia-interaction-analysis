@@ -134,3 +134,94 @@ def test_claude_code_empty_session(tmp_path):
     parser = ClaudeCodeParser()
     parser.parse(path)
     assert len(parser.conversations) == 0
+
+
+# --- Subagent tests ---
+
+SUBAGENT_LINES = [
+    {"type": "user", "uuid": "su1", "timestamp": "2026-03-02T16:05:00Z",
+     "sessionId": "session-001", "cwd": "/Users/test/project",
+     "version": "2.1.87", "gitBranch": "main",
+     "isSidechain": True, "parentUuid": None, "userType": "external",
+     "agentId": "abc123", "promptId": "prompt-001",
+     "message": {"role": "user", "content": [{"type": "text", "text": "Implement the parser."}]}},
+
+    {"type": "assistant", "uuid": "sa1", "timestamp": "2026-03-02T16:05:10Z",
+     "sessionId": "session-001", "cwd": "/Users/test/project",
+     "version": "2.1.87", "gitBranch": "main",
+     "isSidechain": True, "parentUuid": "su1", "userType": "external",
+     "requestId": "req_sub_001",
+     "message": {
+         "model": "claude-haiku-4-5-20251001", "id": "msg_sub_001", "type": "message",
+         "role": "assistant",
+         "content": [
+             {"type": "text", "text": "Done. Parser implemented."},
+         ],
+         "stop_reason": "end_turn",
+         "usage": {"input_tokens": 200, "output_tokens": 30,
+                   "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0},
+     }},
+]
+
+
+def _write_session_with_subagent(tmp_path):
+    """Cria sessao principal + subagent no diretorio correto."""
+    project_dir = tmp_path / "-Users-test-Desktop-test-project"
+    project_dir.mkdir()
+    # Sessao principal
+    session_file = project_dir / "session-001.jsonl"
+    session_file.write_text("\n".join(json.dumps(l) for l in FIXTURE_LINES))
+    # Subagent
+    sub_dir = project_dir / "session-001" / "subagents"
+    sub_dir.mkdir(parents=True)
+    sub_file = sub_dir / "agent-abc123.jsonl"
+    sub_file.write_text("\n".join(json.dumps(l) for l in SUBAGENT_LINES))
+    return tmp_path
+
+
+def test_subagent_parsed(tmp_path):
+    path = _write_session_with_subagent(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    assert len(parser.conversations) == 2  # 1 principal + 1 subagent
+
+
+def test_subagent_interaction_type(tmp_path):
+    path = _write_session_with_subagent(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    main = [c for c in parser.conversations if c.interaction_type == "human_ai"]
+    subs = [c for c in parser.conversations if c.interaction_type == "ai_ai"]
+    assert len(main) == 1
+    assert len(subs) == 1
+    assert subs[0].parent_session_id == "session-001"
+
+
+def test_subagent_messages(tmp_path):
+    path = _write_session_with_subagent(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    # Subagent msgs: user + assistant
+    sub_msgs = [m for m in parser.messages if m.conversation_id == "session-001"
+                and m.model == "claude-haiku-4-5-20251001"]
+    assert len(sub_msgs) == 1
+    assert sub_msgs[0].content == "Done. Parser implemented."
+
+
+def test_subagent_model_differs(tmp_path):
+    """Subagents tipicamente usam modelo diferente (haiku vs opus)."""
+    path = _write_session_with_subagent(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    models = {m.model for m in parser.messages if m.model}
+    assert "claude-opus-4-6" in models        # sessao principal
+    assert "claude-haiku-4-5-20251001" in models  # subagent
+
+
+def test_main_session_interaction_type_default(tmp_path):
+    """Sessoes principais tem interaction_type=human_ai por padrao."""
+    path = _write_session(tmp_path)
+    parser = ClaudeCodeParser()
+    parser.parse(path)
+    assert parser.conversations[0].interaction_type == "human_ai"
+    assert parser.conversations[0].parent_session_id is None

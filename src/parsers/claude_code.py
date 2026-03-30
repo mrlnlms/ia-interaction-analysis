@@ -18,21 +18,41 @@ class ClaudeCodeParser(BaseParser):
         """Le sessoes JSONL de todos os projetos em input_path.
 
         input_path deve conter subdiretorios por projeto (formato: -Users-xxx-Desktop-project/).
-        Cada diretorio pode conter *.jsonl (sessoes principais).
-        Subdiretorios subagents/ sao ignorados nesta fase.
+        Cada diretorio contem *.jsonl (sessoes principais) e opcionalmente
+        {session-uuid}/subagents/*.jsonl (subagents).
         """
         for project_dir in sorted(input_path.iterdir()):
             if not project_dir.is_dir():
                 continue
             for session_file in sorted(project_dir.glob("*.jsonl")):
-                self._parse_session(session_file)
+                parent_id = session_file.stem
+                self._parse_session(session_file, interaction_type="human_ai")
 
-    def _parse_session(self, session_file: Path) -> None:
+                # Subagents desta sessao
+                subagents_dir = project_dir / parent_id / "subagents"
+                if subagents_dir.is_dir():
+                    for sub_file in sorted(subagents_dir.glob("*.jsonl")):
+                        self._parse_session(
+                            sub_file,
+                            interaction_type="ai_ai",
+                            parent_session_id=parent_id,
+                        )
+
+    def _parse_session(
+        self,
+        session_file: Path,
+        interaction_type: str = "human_ai",
+        parent_session_id: str | None = None,
+    ) -> None:
         lines = session_file.read_text(encoding="utf-8").strip().split("\n")
         events = [json.loads(line) for line in lines if line.strip()]
 
-        # Filtrar sidechain
-        main_events = [e for e in events if not e.get("isSidechain", False)]
+        # Subagents (ai_ai): processar todos os eventos (isSidechain=true e o esperado)
+        # Sessoes principais (human_ai): filtrar sidechain
+        if interaction_type == "human_ai":
+            main_events = [e for e in events if not e.get("isSidechain", False)]
+        else:
+            main_events = events
 
         session_id = None
         cwd = None
@@ -159,6 +179,8 @@ class ClaudeCodeParser(BaseParser):
             account=self.account,
             mode="cli",
             project=cwd,
+            interaction_type=interaction_type,
+            parent_session_id=parent_session_id,
         ))
         self.messages.extend(messages)
         self.events.extend(tool_events)
