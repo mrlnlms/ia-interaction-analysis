@@ -25,12 +25,16 @@ class Conversation:
     mode: Optional[str] = None
     project: Optional[str] = None
     url: Optional[str] = None
+    interaction_type: str = "human_ai"
+    parent_session_id: Optional[str] = None
 
     def __post_init__(self):
         if self.source not in VALID_SOURCES:
             raise ValueError(f"source '{self.source}' invalido. Validos: {VALID_SOURCES}")
         if self.mode is not None and self.mode not in VALID_MODES:
             raise ValueError(f"mode '{self.mode}' invalido. Validos: {VALID_MODES}")
+        if self.interaction_type not in ("human_ai", "ai_ai"):
+            raise ValueError(f"interaction_type '{self.interaction_type}' invalido. Validos: human_ai, ai_ai")
 
     def to_dict(self) -> dict:
         return asdict(self)

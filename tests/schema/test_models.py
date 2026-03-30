@@ -102,6 +102,7 @@ def test_conversations_to_df():
     assert list(df.columns) == [
         "conversation_id", "source", "title",
         "created_at", "updated_at", "message_count", "model", "account", "mode", "project", "url",
+        "interaction_type", "parent_session_id",
     ]
 
 
@@ -343,3 +344,33 @@ def test_conversation_mode_cli():
         mode="cli",
     )
     assert conv.mode == "cli"
+
+
+def test_conversation_interaction_type_default():
+    conv = Conversation(
+        conversation_id="test_1", source="chatgpt", title="Test",
+        created_at=pd.Timestamp("2026-01-01"), updated_at=pd.Timestamp("2026-01-01"),
+        message_count=1, model=None,
+    )
+    assert conv.interaction_type == "human_ai"
+    assert conv.parent_session_id is None
+
+
+def test_conversation_interaction_type_ai_ai():
+    conv = Conversation(
+        conversation_id="agent-abc123", source="claude_code", title=None,
+        created_at=pd.Timestamp("2026-01-01"), updated_at=pd.Timestamp("2026-01-01"),
+        message_count=42, model="claude-opus-4-6", mode="cli",
+        interaction_type="ai_ai", parent_session_id="session-001",
+    )
+    assert conv.interaction_type == "ai_ai"
+    assert conv.parent_session_id == "session-001"
+
+
+def test_conversation_invalid_interaction_type_raises():
+    with pytest.raises(ValueError, match="interaction_type"):
+        Conversation(
+            conversation_id="test_1", source="chatgpt", title="Test",
+            created_at=pd.Timestamp("2026-01-01"), updated_at=pd.Timestamp("2026-01-01"),
+            message_count=1, model=None, interaction_type="invalid",
+        )
