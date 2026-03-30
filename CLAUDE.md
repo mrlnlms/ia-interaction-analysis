@@ -42,17 +42,17 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 
 ## Data Sources
 
-### Fase 1 — Parsed e unificado (2.643 conversas, 44.811 msgs)
+### Fase 1 — Parsed e unificado (2.656 conversas, 45.015 msgs)
 
 | Fonte | Localizacao | Conversas | Msgs | Periodo | Status |
 |---|---|---|---|---|---|
-| Claude.ai | `data/raw/Claude Data Mar 26 2026/` (304MB) | 991 | 24.947 | nov/2024-mar/2026 | Parser completo |
-| ChatGPT | `data/raw/ChatGPT Data Mar 27 2026/` (281MB) | 1.159 | 16.908 | dez/2022-mar/2026 | Parser completo |
+| Claude.ai | `data/raw/Claude Data Mar 26+30 2026/` (304MB) | 996 | 25.035 | nov/2024-mar/2026 | Parser completo + 82 projetos extraidos |
+| ChatGPT | `data/raw/ChatGPT Data Mar 27 2026/` (281MB) | 1.167 | 16.918 | dez/2022-mar/2026 | Parser completo + 48 projetos nativos |
 | Qwen | `data/raw/Qwen Data March 26/` (24MB) | 108 | 1.426 | fev/2025-mar/2026 | Parser completo |
 | DeepSeek | `data/raw/DeepSeek Data Mar 27 2026/` (3MB) | 78 | 516 | jan/2025-mar/2026 | Parser completo |
 | Perplexity | `data/raw/Perplexity Data/` (1.4MB) | 78 | 340 | ago/2024-mar/2026 | Parser completo |
 | Gemini | `data/raw/Gemini Data/` (141MB, 2 contas) | 80 | 674 | out/2024-mar/2026 | Parser completo |
-| NotebookLM | Extraido via Playwright (3 contas) | 149 | 0 (metadados) | jun/2024-mar/2026 | Parser completo |
+| NotebookLM | Extraido via Playwright (3 contas, 4.7GB) | 149 | 114 (17 chats + 8 briefs como system) | jun/2024-mar/2026 | Parser completo + 144 guides + 1.306 sources |
 
 ### Fase 2 — Pendente (~142k msgs estimadas)
 
@@ -68,12 +68,18 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 - `openai-export/`: export oficial via email — sem conversas, mas com Files (1.133 arquivos, 248MB), DALL-E (17 geracoes, 9 linkadas a conversas), financeiro
 - Tabelas auxiliares em `data/processed/chatgpt_auxiliary/`
 
+### Projetos e linkagem cross-plataforma
+
+- **Claude.ai:** 82 projetos em `claude_ai_projects.parquet` (nome, descricao, system prompt, docs). 385 conversas linkadas a 72 projetos em `claude_ai_conversation_projects.parquet` (tagged_by=claude_ai_native). CSVs auxiliares: `projects_inventory.csv` (85 proj), `project_candidates.csv` (311 candidatos), `project_suggestions.csv` (991 sugestoes NLP)
+- **ChatGPT:** 48 projetos nativos, campo `project` preenchido em 1.042/1.167 conversas
+- **NotebookLM:** 1.306 sources (nomes de docs uploadados) em 144 notebooks — sinal pra clusterizacao tematica cross-plataforma
+
 ### Gemini — Attachments preservados
 
 - `account-1/attachments/`: 105 imagens (96MB)
 - `account-2/attachments/`: 66 imagens (34MB)
 
-Detalhes de mapeamento por fonte em `docs/research/inventario-fontes.md`.
+Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/research/inventario-fontes.md`.
 
 ## Key Docs
 

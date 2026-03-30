@@ -4,6 +4,61 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 
 ---
 
+## Excecoes e lacunas conhecidas
+
+Registro centralizado de dados ausentes, orfaos, sinteticos ou nao-extraidos no pipeline. Util pra saber o que falta vs. o que e limitacao da fonte.
+
+### Dados ausentes (limitacao do export)
+
+| Fonte | Excecao | Qtd | Motivo |
+|---|---|---|---|
+| Claude.ai | Modelo nao identificavel | 25.035 msgs | Export da Anthropic nao inclui campo model |
+| Gemini | Modelo nao identificavel | 674 msgs | DOM scraping nao expoe modelo |
+| Gemini | Mensagens sem timestamp | 9/674 | MyActivity nao cobriu 100% dos prompts |
+| Perplexity | Sem timestamps por mensagem | 340 msgs | Extraido via DOM, so tem last_query_datetime por thread |
+| DeepSeek | Attachments no raw nao extraidos | 47 msgs | Parser nao extrai campo `files` — pendente |
+| Qwen | Token counts nativos nao extraidos | 1.426 msgs | `content_list[].usage` existe no raw, parser nao extrai |
+| Qwen | Thinking/reasoning nao extraido | ~msgs assistant | `reasoning_content` existe no raw, parser nao extrai |
+| Copilot/Bing | Dados permanentemente perdidos | desconhecido | Microsoft deleta apos 90 dias de inatividade |
+| Cursor IDE | Sessoes perdidas | ~todas | Fonte fantasma, 1 transcript sobreviveu |
+
+### Dados inacessiveis
+
+| Fonte | Excecao | Qtd | Motivo |
+|---|---|---|---|
+| NotebookLM | Notebooks sem notebook.json | 2/149 | Compartilhados com acesso revogado (historia-tatuagem, untitled) |
+| NotebookLM | Conteudo original dos sources | 1.306 sources | PDFs/URLs uploadados pelo usuario nao vieram no export |
+
+### Dados vazios (estado legitimo)
+
+| Fonte | Excecao | Qtd | Motivo |
+|---|---|---|---|
+| NotebookLM | Notebooks sem guide nem sources | 3/149 | Criados vazios, nunca tiveram conteudo |
+| NotebookLM | Notebooks sem chat | 132/149 | Maioria dos notebooks e usado pra audio/guide, nao chat |
+| NotebookLM | Notebooks sem audio gerado | 21/149 | Nunca geraram overviews/briefs |
+| Claude.ai | Projetos sem descricao | 64/82 | Usuario nao preencheu |
+| Claude.ai | Projetos sem system prompt | 50/82 | Usuario nao configurou |
+| Claude.ai | Projetos sem docs | 17/82 | Projeto usado so como agrupador |
+| Claude.ai | Conversas sem projeto | 611/996 | Conversas avulsas, fora de projetos |
+| ChatGPT | Conversas sem projeto | 125/1.167 | Conversas anteriores a feature de projetos |
+
+### Dados sinteticos (criados pelo parser)
+
+| Fonte | Excecao | Qtd | Motivo |
+|---|---|---|---|
+| ChatGPT | Conversas sinteticas DALL-E | 8 | 6 in-conversation (conv perdida no export Chrome) + 2 standalone do DALL-E Labs. Criadas pelo parser pra preservar referencia as imagens |
+
+### Campos definidos no schema mas nao populados
+
+| Campo | Status | Nota |
+|---|---|---|
+| `word_count` | Populado no merge | Calculado em `src/merge.py` via split().len() |
+| `token_count` | Nunca populado | Qwen e Claude Code tem nativamente, demais precisam de tokenizer |
+
+Nota: campo `language` foi removido do schema — dataset quase todo em portugues, deteccao por mensagem nao agrega.
+
+---
+
 ## DeepSeek
 
 - **Arquivo:** `data/raw/DeepSeek Data Mar 27 2026/conversations.json` (3.2MB)
@@ -117,8 +172,13 @@ Documento vivo. Atualizado conforme novas fontes sao exploradas.
 | Indice na lista | `sequence` |
 | `files[].file_name` + `attachments[].file_name` | `attachment_names` (JSON array) |
 
+### Projetos nativos (extraido)
+- **projects.json:** 82 projetos extraidos pra `claude_ai_projects.parquet` (nome, descricao, system prompt, doc_count, doc_names)
+- **Linkagem conv→projeto:** 385 conversas linkadas a 72 projetos em `claude_ai_conversation_projects.parquet` (tagged_by=claude_ai_native)
+- **CSVs auxiliares:** `projects_inventory.csv` (85 proj do export Mar 26), `project_candidates.csv` (311 candidatos de alta confianca), `project_suggestions.csv` (991 sugestoes via NLP, 670 com match, confianca ~39-40%)
+- **Pipeline:** `parse_projects()` no ClaudeAIParser le projects.json e gera parquet. Integrado no `run_pipeline.py`
+
 ### Dados extras nao no schema v1 (preservar pra futuro)
-- Projects nativos (85) — mapear pra conversation_projects
 - Memories — analise qualitativa do que a AI "aprendeu"
 - Citations nos content blocks
 - tool_use/tool_result — artifacts criados
@@ -350,3 +410,71 @@ Detalhes em `docs/research/gemini-export-setup.md`.
 - Deep Research tem layout diferente, conteudo pode vir resumido
 - Imagens geradas nao sao extraidas
 - Sem distincao de modelo Gemini usado
+
+---
+
+## NotebookLM
+
+- **Localizacao:** `data/raw/NotebookLM Data/` (4.7GB, 3 contas)
+- **Notebooks:** 149 (90 pessoal + 48 trabalho + 11 more-design)
+- **Mensagens de chat:** 114 (17 notebooks com chat history + 8 briefs como system message)
+- **Guides (resumos AI):** 144 notebooks com guide_summary
+- **Sources (docs uploadados):** 1.306 sources em 144 notebooks
+- **Periodo:** jun/2024 a mar/2026
+- **Modelo:** nao identificavel
+- **Metodo de export:** inventario manual (markdown) + download Playwright (`scripts/notebooklm-download.py`)
+
+### Como foi exportado
+NotebookLM nao tem export nativo. Duas etapas:
+1. **Inventario manual:** navegacao conta a conta, copiando titulo, datas, sources pra markdown (`docs/research/notebooklm-inventario*.md`)
+2. **Download Playwright:** script que intercepta RPCs batchexecute pra extrair chat (khqZz), audio (gArtLc), notes (cFji9), guide (VfAZjd)
+
+Detalhes em `docs/research/notebooklm-setup.md`.
+
+### Estrutura por notebook (downloads)
+Cada notebook e um diretorio UUID com:
+- `notebook.json`: uuid, title, emoji, sources (uuid+name), guide (summary+questions)
+- `chat.json` (17 notebooks): lista de mensagens {id, role, content, timestamp}
+- `audio/`: .m4a (overviews), .md (briefs), .mp4 (videos), .pdf (slides), .png (infographics)
+
+### Contas
+| Conta | Notebooks | Com notebook.json | Com chat | Sources |
+|---|---|---|---|---|
+| hello.marlonlemes (pessoal) | 90 | 88 | 12 | 935 |
+| marloonlemes (trabalho) | 48 | 48 | 2 | 265 |
+| more.design | 11 | 11 | 3 | 106 |
+| **Total** | **149** | **147** | **17** | **1.306** |
+
+### Notebooks sem dados
+- 2 sem `notebook.json`: notebooks compartilhados com acesso revogado (historia-tatuagem, untitled). Dirs criados mas vazios.
+- 3 com `notebook.json` mas sem guide nem sources: notebooks criados vazios, nunca tiveram conteudo.
+- 21 com pasta audio vazia: nunca tiveram conteudo gerado (overviews, briefs).
+
+### Tabelas geradas
+| Tabela | Rows | Conteudo |
+|---|---|---|
+| `notebooklm_conversations.parquet` | 149 | Metadados basicos (titulo, datas, account, url) |
+| `notebooklm_messages.parquet` | 114 | Chat messages (17 notebooks) + 8 briefs (role=system, content_types=brief) |
+| `notebooklm_guides.parquet` | 144 | guide_summary, source_count, source_names por notebook |
+| `notebooklm_sources.parquet` | 1.306 | Uma linha por source (conversation_id, source_uuid, source_name) |
+
+### Mapeamento pro schema unificado
+| NotebookLM | Schema |
+|---|---|
+| `notebook.uuid` | `conversation_id` |
+| `chat[].role` | `role` (user/assistant) |
+| Nao disponivel | `model` |
+| `chat[].content` | `content` |
+| `chat[].timestamp` | `created_at` |
+| Indice no array | `sequence` |
+| `notebook.sources[].name` | `notebooklm_sources` (tabela auxiliar) |
+| `notebook.guide.summary` | `notebooklm_guides` (tabela auxiliar) |
+
+### Briefs como contexto
+Notebooks com chat + brief (8/17): o brief (.md gerado pelo NotebookLM) e inserido como `sequence=0, role=system, content_types=brief` antes das mensagens de chat. Quando ha multiplos briefs, sao concatenados com separador `---`. Media de 2.417 palavras por brief.
+
+### Dados extras nao no schema v1
+- Audio files (130 .m4a, 17 .mp4, 23 .pdf, 21 .png)
+- Guide questions (429 total, auto-geradas)
+- Emoji por notebook (145/147)
+- Conteudo original dos sources (PDFs/URLs uploadados — nao vieram no export)

@@ -33,7 +33,6 @@ def sample_parquets(tmp_path):
         "created_at": pd.to_datetime(["2026-01-01 10:00", "2026-01-01 10:01", "2026-01-02 09:00"]),
         "token_count": [None, None, None],
         "word_count": [None, None, None],
-        "language": [None, None, None],
     })
     msgs.to_parquet(unified / "messages.parquet")
 

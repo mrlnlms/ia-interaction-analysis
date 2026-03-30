@@ -48,7 +48,7 @@ def run():
     p.save(PROCESSED)
     print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
 
-    # Claude.ai (export principal + delta)
+    # Claude.ai (export principal + delta + projects)
     print("Parsing Claude.ai...")
     p = ClaudeAIParser()
     p.parse(RAW / "Claude Data Mar 26 2026" / "conversations.json")
@@ -64,8 +64,12 @@ def run():
         for m in p2.messages:
             if m.message_id not in existing_msg_ids:
                 p.messages.append(m)
+    # Projects (usa export mais recente)
+    projects_file = RAW / "Claude Data Mar 30 2026" / "projects.json"
+    if projects_file.exists():
+        p.parse_projects(projects_file)
     p.save(PROCESSED)
-    print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
+    print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens, {len(p.projects)} projetos")
 
     # Gemini (2 contas — parse ambas antes de salvar)
     print("Parsing Gemini (2 contas)...")
@@ -92,10 +96,14 @@ def run():
     p3.parse_downloads(NBLM / "more.design")
     p.conversations.extend(p2.conversations)
     p.messages.extend(p2.messages)
+    p.guides.extend(p2.guides)
+    p.sources.extend(p2.sources)
     p.conversations.extend(p3.conversations)
     p.messages.extend(p3.messages)
+    p.guides.extend(p3.guides)
+    p.sources.extend(p3.sources)
     p.save(PROCESSED)
-    print(f"  {len(p.conversations)} notebooks, {len(p.messages)} mensagens")
+    print(f"  {len(p.conversations)} notebooks, {len(p.messages)} mensagens, {len(p.guides)} guides, {len(p.sources)} sources")
 
     # Merge
     print("\nMerging...")

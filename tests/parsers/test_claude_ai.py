@@ -149,3 +149,76 @@ def test_claude_ai_timestamps(tmp_path):
     parser.parse(path)
     conv = parser.conversations[0]
     assert conv.created_at == pd.Timestamp("2025-06-20T09:00:00Z")
+
+
+PROJECTS_FIXTURE = [
+    {
+        "uuid": "proj-1",
+        "name": "Survey Quality",
+        "description": "Analise qualitativa de surveys",
+        "is_private": True,
+        "is_starter_project": False,
+        "prompt_template": "Voce e um especialista em surveys.",
+        "created_at": "2025-08-01T10:00:00.000000Z",
+        "updated_at": "2025-09-15T14:00:00.000000Z",
+        "creator": {"uuid": "user-1", "full_name": "Marlon"},
+        "docs": [
+            {"uuid": "doc-1", "filename": "guia.md", "content": "conteudo..."},
+            {"uuid": "doc-2", "filename": "template.txt", "content": "template..."},
+        ],
+    },
+    {
+        "uuid": "proj-2",
+        "name": "QDA",
+        "description": "",
+        "is_private": False,
+        "is_starter_project": False,
+        "prompt_template": "",
+        "created_at": "2025-10-01T08:00:00.000000Z",
+        "updated_at": "2025-10-01T08:00:00.000000Z",
+        "creator": {"uuid": "user-1", "full_name": "Marlon"},
+        "docs": [],
+    },
+]
+
+
+def test_parse_projects_basic(tmp_path):
+    path = tmp_path / "projects.json"
+    path.write_text(json.dumps(PROJECTS_FIXTURE))
+
+    parser = ClaudeAIParser()
+    parser.parse_projects(path)
+
+    assert len(parser.projects) == 2
+    p = parser.projects[0]
+    assert p.project_id == "proj-1"
+    assert p.name == "Survey Quality"
+    assert p.doc_count == 2
+    assert "guia.md" in p.doc_names
+
+
+def test_parse_projects_empty_docs(tmp_path):
+    path = tmp_path / "projects.json"
+    path.write_text(json.dumps(PROJECTS_FIXTURE))
+
+    parser = ClaudeAIParser()
+    parser.parse_projects(path)
+
+    p = parser.projects[1]
+    assert p.doc_count == 0
+    assert json.loads(p.doc_names) == []
+
+
+def test_projects_df_columns(tmp_path):
+    path = tmp_path / "projects.json"
+    path.write_text(json.dumps(PROJECTS_FIXTURE))
+
+    parser = ClaudeAIParser()
+    parser.parse_projects(path)
+
+    df = parser.projects_df()
+    assert list(df.columns) == [
+        "project_id", "name", "description", "is_private",
+        "prompt_template", "created_at", "updated_at", "doc_count", "doc_names",
+    ]
+    assert len(df) == 2

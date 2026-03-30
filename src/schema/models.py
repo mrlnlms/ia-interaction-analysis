@@ -49,7 +49,6 @@ class Message:
     account: Optional[str] = None
     token_count: Optional[int] = None
     word_count: Optional[int] = None
-    language: Optional[str] = None
     attachment_names: Optional[str] = None
     content_types: Optional[str] = None
     thinking: Optional[str] = None
