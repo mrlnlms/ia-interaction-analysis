@@ -132,12 +132,13 @@ class ClaudeCodeParser(BaseParser):
                         ct_types.add("thinking")
                     elif btype == "tool_use":
                         ct_types.add("tool_use")
+                        tool_idx = len(tool_events)
                         tool_id = block.get("id")
                         tool_input = block.get("input", {})
                         result_info = tool_results.get(tool_id, {})
 
                         tool_events.append(ToolEvent(
-                            event_id=tool_id or f"{session_id}_tool_{seq}",
+                            event_id=tool_id or f"{session_id}_tool_{tool_idx}",
                             conversation_id=session_id,
                             message_id=evt.get("uuid", ""),
                             source=self.source_name,

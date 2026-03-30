@@ -123,10 +123,10 @@ class GeminiCLIParser(BaseParser):
                 ))
 
                 # Tool events
-                for tc in tool_calls:
+                for tc_idx, tc in enumerate(tool_calls):
                     args = tc.get("args") or {}
                     events.append(ToolEvent(
-                        event_id=tc.get("id", f"{msg_id}_tool_{seq}"),
+                        event_id=tc.get("id", f"{msg_id}_tool_{tc_idx}"),
                         conversation_id=session_id,
                         message_id=msg_id,
                         source=self.source_name,

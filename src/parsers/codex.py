@@ -85,7 +85,7 @@ class CodexParser(BaseParser):
             all_msgs.append({"role": "user", **m})
         for m in agent_msgs:
             all_msgs.append({"role": "assistant", **m})
-        all_msgs.sort(key=lambda m: m["ts"])
+        all_msgs.sort(key=lambda m: m["ts"] or "")
 
         messages = []
         for seq, m in enumerate(all_msgs, 1):
@@ -132,7 +132,7 @@ class CodexParser(BaseParser):
             tool_events.append(ToolEvent(
                 event_id=call_id,
                 conversation_id=session_id,
-                message_id=f"{session_id}_tool",
+                message_id=f"{session_id}_tool_{call_id}",
                 source=self.source_name,
                 event_type="tool_call",
                 tool_name=payload.get("name", ""),
