@@ -9,6 +9,7 @@ from src.parsers.claude_ai import ClaudeAIParser
 from src.parsers.gemini import GeminiParser
 from src.parsers.notebooklm import NotebookLMParser
 from src.merge import merge_processed
+from src.schema.models import ConversationProject, conversation_projects_to_df
 
 RAW = Path("data/raw")
 PROCESSED = Path("data/processed")
@@ -45,8 +46,20 @@ def run():
     dalle_zip = RAW / "ChatGPT Data Mar 27 2026" / "openai-export" / "User Online Activity" / "Dall-E__319e606977a2e7571342da9ee3cacdb017e8838b80afd5b9bd1a8c105459d634-dalle-0001.zip"
     if dalle_zip.exists():
         p.parse_dalle(dalle_zip)
+    # Gerar ConversationProject a partir do campo project
+    chatgpt_projects = []
+    for conv in p.conversations:
+        if conv.project:
+            chatgpt_projects.append(ConversationProject(
+                conversation_id=conv.conversation_id,
+                project_tag=conv.project,
+                tagged_by="chatgpt_native",
+            ))
+    if chatgpt_projects:
+        df = conversation_projects_to_df(chatgpt_projects)
+        df.to_parquet(PROCESSED / "chatgpt_conversation_projects.parquet")
     p.save(PROCESSED)
-    print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
+    print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens, {len(chatgpt_projects)} conv-project links")
 
     # Claude.ai (export principal + delta + projects)
     print("Parsing Claude.ai...")
