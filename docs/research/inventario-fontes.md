@@ -53,7 +53,7 @@ Registro centralizado de dados ausentes, orfaos, sinteticos ou nao-extraidos no 
 | Campo | Status | Nota |
 |---|---|---|
 | `word_count` | Populado no save | Calculado em `src/parsers/base.py` via split().len() — presente nos processed e unified |
-| `token_count` | Nunca populado | Qwen e Claude Code tem nativamente, demais precisam de tokenizer |
+| `token_count` | Populado nas CLIs | Claude Code (input+output), Gemini CLI (total), Codex nao tem. Web sources precisam de tokenizer |
 
 Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em portugues, deteccao por mensagem nao agrega.
 
@@ -379,18 +379,55 @@ Baseado no `history.jsonl` que registra cada prompt desde nov/2025:
 | `message.content` (text blocks) | `content` |
 | `timestamp` | `created_at` |
 | Ordem no JSONL | `sequence` |
-| Tool use blocks | `claude_code_events` (event_type, tool_name, etc.) |
+| Tool use blocks | `tool_events` (event_type, tool_name, etc.) |
 
-### Dados extras nao no schema v1 (preservar pra futuro)
-- Thinking blocks (raciocinio interno)
-- Token usage detalhado por mensagem
-- File history snapshots
-- Subagent sessions (recursivo)
-- Git branch/cwd context
-- Progress events (streaming)
+### Status do parser
 
-### Nota sobre fonte live
-Diferente das outras fontes (exports estaticos), os dados do Claude Code estao em `~/.claude/` e crescem conforme uso. Para reprodutibilidade, considerar criar snapshot em `data/raw/` em momento futuro.
+Parser completo (`src/parsers/claude_code.py`). Sessoes principais (human_ai) + subagents (ai_ai) com `parent_session_id`. Thinking, tokens, tool events extraidos. Snapshot incremental via `scripts/copy_cli_data.py` → `data/raw/Claude Code Data/`.
+
+Numeros atuais (30/mar/2026): 404 sessoes human_ai + 1.767 subagents ai_ai = 2.171 conversas, 122k msgs, 80k tool events.
+
+---
+
+## Codex
+
+- **Localizacao:** `~/.codex/sessions/` (fonte live)
+- **Formato:** JSONL (1 evento/linha), organizado em year/month/day/rollout-*.jsonl
+- **Sessoes:** 104
+- **Periodo:** fev/2026-mar/2026
+- **Modelo:** gpt-5.2-codex (via turn_context)
+- **Conta:** OpenAI ChatGPT Plus (hello.marlonlemes@gmail.com)
+
+### Estrutura
+
+Dois canais paralelos de eventos: `event_msg` (user_message, agent_message, agent_reasoning, exec_command_end) e `response_item` (function_call, function_call_output, reasoning encrypted). Token counts absolutos NAO disponiveis (so rate_limits %).
+
+### Status do parser
+
+Parser completo (`src/parsers/codex.py`). agent_message como fonte primaria do assistente. exec_command_end enriquece tool events com duration e exit_code. Snapshot incremental via `scripts/copy_cli_data.py`.
+
+Numeros atuais: 104 sessoes, 2.407 msgs, 5.889 tool events.
+
+---
+
+## Gemini CLI
+
+- **Localizacao:** `~/.gemini/tmp/` (fonte live)
+- **Formato:** JSON (1 arquivo/sessao), organizado por projeto
+- **Sessoes:** 11
+- **Periodo:** mar/2026
+- **Modelo:** gemini-3-flash-preview
+- **Conta:** hello.marlonlemes@gmail.com (OAuth)
+
+### Estrutura
+
+Sessao JSON com messages[] contendo tipos user, gemini, info, error. Mensagens gemini incluem thoughts (plaintext), tokens detalhados, model, e toolCalls inline com status.
+
+### Status do parser
+
+Parser completo (`src/parsers/gemini_cli.py`). Thoughts → thinking, tokens.total → token_count, toolCalls → tool_events. Projetos resolvidos via .project_root. Snapshot incremental via `scripts/copy_cli_data.py`.
+
+Numeros atuais: 11 sessoes, 182 msgs, 86 tool events.
 
 ---
 

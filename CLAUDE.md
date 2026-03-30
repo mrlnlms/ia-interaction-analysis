@@ -12,17 +12,19 @@ Estudo longitudinal N=1 de interacao humano-AI (~192k mensagens, dez/2022-mar/20
 # Setup
 python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
 
-# Tests (63 testes, 9 arquivos)
+# Tests (118 testes, 14 arquivos)
 pytest                           # todos
-pytest tests/parsers/ -v         # so parsers (7 fontes)
+pytest tests/parsers/ -v         # so parsers (10 fontes)
 pytest tests/test_db.py -v       # so DuckDB
 pytest -k "test_name" -v         # um teste especifico
 
-# Pipeline completo (Fase 1)
-python scripts/run_pipeline.py   # roda todos os parsers + merge
-# 1. Parser: src/parsers/<fonte>.py → data/processed/
-# 2. Merge:  src/merge.py          → data/unified/
-# 3. Query:  src/db.py             → DuckDB sobre parquets
+# Pipeline completo (Fase 1 + 2)
+python scripts/copy_cli_data.py  # copia incremental de dados CLI live → data/raw/
+python scripts/run_pipeline.py   # roda todos os 10 parsers + merge
+# 1. Copy:   scripts/copy_cli_data.py → data/raw/ (CLI sources)
+# 2. Parser: src/parsers/<fonte>.py   → data/processed/
+# 3. Merge:  src/merge.py            → data/unified/
+# 4. Query:  src/db.py               → DuckDB sobre parquets
 ```
 
 ## Architecture
@@ -35,10 +37,11 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 ```
 
 - **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ToolEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity, gemini, notebooklm, codex, gemini_cli
-- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 (7 parsers web) + Fase 2A (3 parsers CLI) = 10 parsers
+- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 (7 parsers web) + Fase 2 (3 parsers CLI) = 10 parsers
 - **DuckDB:** `src/db.py` (DuckDBManager) registra parquets como views, queries retornam DataFrames
 - **Merge:** `src/merge.py` concatena parquets de `data/processed/` em `data/unified/`
 - **Pipeline:** `scripts/run_pipeline.py` orquestra parsers + merge em sequencia
+- **Copia CLI:** `scripts/copy_cli_data.py` copia incremental de dados live (~/.claude, ~/.codex, ~/.gemini) pra data/raw/
 
 ## Data Sources
 
