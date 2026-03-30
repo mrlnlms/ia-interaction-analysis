@@ -25,4 +25,9 @@ def merge_processed(processed_dir: Path, unified_dir: Path) -> None:
 
         dfs = [pd.read_parquet(f) for f in files]
         merged = pd.concat(dfs, ignore_index=True)
+
+        # Enriquecer messages com word_count
+        if suffix == "messages" and "content" in merged.columns:
+            merged["word_count"] = merged["content"].fillna("").str.split().str.len()
+
         merged.to_parquet(unified_dir / f"{suffix}.parquet")

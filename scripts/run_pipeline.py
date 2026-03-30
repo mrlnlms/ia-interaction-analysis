@@ -48,10 +48,22 @@ def run():
     p.save(PROCESSED)
     print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
 
-    # Claude.ai
+    # Claude.ai (export principal + delta)
     print("Parsing Claude.ai...")
     p = ClaudeAIParser()
     p.parse(RAW / "Claude Data Mar 26 2026" / "conversations.json")
+    delta = RAW / "Claude Data Mar 30 2026" / "conversations.json"
+    if delta.exists():
+        existing_ids = {c.conversation_id for c in p.conversations}
+        existing_msg_ids = {m.message_id for m in p.messages}
+        p2 = ClaudeAIParser()
+        p2.parse(delta)
+        for c in p2.conversations:
+            if c.conversation_id not in existing_ids:
+                p.conversations.append(c)
+        for m in p2.messages:
+            if m.message_id not in existing_msg_ids:
+                p.messages.append(m)
     p.save(PROCESSED)
     print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
 
@@ -66,18 +78,24 @@ def run():
     p.save(PROCESSED)
     print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
 
-    # NotebookLM (3 contas)
+    # NotebookLM (3 contas — inventario + downloads)
     print("Parsing NotebookLM (3 contas)...")
+    NBLM = RAW / "NotebookLM Data"
     p = NotebookLMParser(account="pessoal")
     p.parse(DOCS / "notebooklm-inventario.md")
+    p.parse_downloads(NBLM / "hello.marlonlemes")
     p2 = NotebookLMParser(account="trabalho")
     p2.parse(DOCS / "notebooklm-inventario-marloonlemes.md")
+    p2.parse_downloads(NBLM / "marloonlemes")
     p3 = NotebookLMParser(account="more-design")
     p3.parse(DOCS / "notebooklm-inventario-more-design.md")
+    p3.parse_downloads(NBLM / "more.design")
     p.conversations.extend(p2.conversations)
+    p.messages.extend(p2.messages)
     p.conversations.extend(p3.conversations)
+    p.messages.extend(p3.messages)
     p.save(PROCESSED)
-    print(f"  {len(p.conversations)} notebooks")
+    print(f"  {len(p.conversations)} notebooks, {len(p.messages)} mensagens")
 
     # Merge
     print("\nMerging...")

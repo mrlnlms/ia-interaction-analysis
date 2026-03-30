@@ -1,12 +1,18 @@
-"""Parser para metadados de notebooks do NotebookLM (scrapeados em markdown)."""
+"""Parser para metadados de notebooks do NotebookLM (scrapeados em markdown).
 
+Suporta duas fontes:
+- Inventarios markdown (parse): titulo, datas, sources, UUID
+- Downloads Playwright (parse_downloads): chat, notes, guide, audio metadata
+"""
+
+import json
 import re
 from pathlib import Path
 
 import pandas as pd
 
 from src.parsers.base import BaseParser
-from src.schema.models import Conversation
+from src.schema.models import Conversation, Message
 
 # Meses em portugues abreviado
 _PT_MONTHS = {
@@ -97,6 +103,42 @@ class NotebookLMParser(BaseParser):
             account=self.account,
             url=f"https://notebooklm.google.com/notebook/{uuid}",
         )
+
+    def parse_downloads(self, downloads_dir: Path) -> None:
+        """Le chat.json dos notebooks baixados e cria Messages.
+
+        Tambem atualiza message_count das Conversations existentes.
+        downloads_dir deve ser a pasta da conta (ex: data/raw/NotebookLM Data/more.design/).
+        """
+        existing_convs = {c.conversation_id: c for c in self.conversations}
+
+        for chat_file in downloads_dir.glob("*/chat.json"):
+            uuid = chat_file.parent.name
+            chat = json.loads(chat_file.read_text(encoding="utf-8"))
+            if not chat:
+                continue
+
+            messages = []
+            for seq, msg in enumerate(chat, 1):
+                ts = pd.Timestamp(msg["timestamp"]) if msg.get("timestamp") else pd.NaT
+                messages.append(Message(
+                    message_id=msg.get("id", f"{uuid}_{seq}"),
+                    conversation_id=uuid,
+                    source=self.source_name,
+                    sequence=seq,
+                    role=msg["role"],
+                    content=msg.get("content", ""),
+                    model=None,
+                    created_at=ts,
+                    account=self.account,
+                    content_types="text",
+                ))
+
+            self.messages.extend(messages)
+
+            # Atualizar message_count se a conversa ja existe
+            if uuid in existing_convs:
+                existing_convs[uuid].message_count = len(messages)
 
     def _parse_pt_date(self, text: str) -> pd.Timestamp:
         """Parse '25 de mai. de 2025' → Timestamp."""
