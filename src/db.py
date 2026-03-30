@@ -19,8 +19,9 @@ class DuckDBManager:
         """Registra cada .parquet no diretorio como uma view."""
         for parquet_file in self.unified_dir.glob("*.parquet"):
             table_name = parquet_file.stem
+            safe_path = str(parquet_file).replace("'", "''")
             self.conn.execute(
-                f"CREATE OR REPLACE VIEW {table_name} AS SELECT * FROM read_parquet('{parquet_file}')"
+                f"CREATE OR REPLACE VIEW \"{table_name}\" AS SELECT * FROM read_parquet('{safe_path}')"
             )
 
     def query(self, sql: str) -> pd.DataFrame:

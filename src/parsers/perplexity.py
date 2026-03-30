@@ -41,7 +41,7 @@ class PerplexityParser(BaseParser):
                     content_types="text",
                 ))
 
-            slug = thread.get("slug", thread["uuid"])
+            slug = thread.get("slug") or thread["uuid"]
             self.conversations.append(Conversation(
                 conversation_id=thread["uuid"],
                 source=self.source_name,
