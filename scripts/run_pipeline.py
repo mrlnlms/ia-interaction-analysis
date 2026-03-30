@@ -41,7 +41,10 @@ def run():
     # ChatGPT
     print("Parsing ChatGPT...")
     p = ChatGPTParser()
-    p.parse(RAW / "ChatGPT Data Mar 27 2026" / "chatgpt_all_conversations.json")
+    p.parse(RAW / "ChatGPT Data Mar 27 2026" / "chrome-extension" / "chatgpt_all_conversations.json")
+    dalle_zip = RAW / "ChatGPT Data Mar 27 2026" / "openai-export" / "User Online Activity" / "Dall-E__319e606977a2e7571342da9ee3cacdb017e8838b80afd5b9bd1a8c105459d634-dalle-0001.zip"
+    if dalle_zip.exists():
+        p.parse_dalle(dalle_zip)
     p.save(PROCESSED)
     print(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
 

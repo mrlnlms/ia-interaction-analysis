@@ -69,6 +69,8 @@ class GeminiParser(BaseParser):
                         content_types="text",
                     ))
 
+            url = conv_data.get("url") or f"https://gemini.google.com{conv_data.get('href', '')}"
+
             self.conversations.append(Conversation(
                 conversation_id=conv_id,
                 source=self.source_name,
@@ -79,5 +81,6 @@ class GeminiParser(BaseParser):
                 model=None,
                 account=self.account,
                 mode="chat",
+                url=url,
             ))
             self.messages.extend(messages)

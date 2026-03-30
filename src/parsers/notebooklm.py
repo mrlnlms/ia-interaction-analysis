@@ -78,6 +78,7 @@ class NotebookLMParser(BaseParser):
             message_count=0,
             model=None,
             account=self.account,
+            url=f"https://notebooklm.google.com/notebook/{uuid}",
         )
 
     def _parse_5col(self, cells: list[str], uuid: str) -> Conversation:
@@ -94,6 +95,7 @@ class NotebookLMParser(BaseParser):
             message_count=0,
             model=None,
             account=self.account,
+            url=f"https://notebooklm.google.com/notebook/{uuid}",
         )
 
     def _parse_pt_date(self, text: str) -> pd.Timestamp:

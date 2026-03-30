@@ -9,7 +9,7 @@ import pandas as pd
 
 VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini", "notebooklm", "codex", "gemini_cli")
 VALID_ROLES = ("user", "assistant", "system")
-VALID_MODES = ("chat", "search", "research", "copilot", "concise")
+VALID_MODES = ("chat", "search", "research", "copilot", "concise", "dalle")
 
 
 @dataclass
@@ -24,6 +24,7 @@ class Conversation:
     account: Optional[str] = None
     mode: Optional[str] = None
     project: Optional[str] = None
+    url: Optional[str] = None
 
     def __post_init__(self):
         if self.source not in VALID_SOURCES:

@@ -34,6 +34,7 @@ class DeepSeekParser(BaseParser):
                 model=model,
                 account=self.account,
                 mode=mode,
+                url=f"https://chat.deepseek.com/a/chat/s/{conv_data['id']}",
             ))
             self.messages.extend(messages)
 

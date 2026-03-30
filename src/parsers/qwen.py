@@ -35,6 +35,7 @@ class QwenParser(BaseParser):
                 model=model,
                 account=self.account,
                 mode="chat",
+                url=f"https://chat.qwen.ai/c/{conv_data['id']}",
             ))
             self.messages.extend(messages)
 

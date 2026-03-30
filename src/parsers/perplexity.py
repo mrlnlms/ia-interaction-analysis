@@ -41,6 +41,7 @@ class PerplexityParser(BaseParser):
                     content_types="text",
                 ))
 
+            slug = thread.get("slug", thread["uuid"])
             self.conversations.append(Conversation(
                 conversation_id=thread["uuid"],
                 source=self.source_name,
@@ -51,5 +52,6 @@ class PerplexityParser(BaseParser):
                 model=thread.get("display_model"),
                 account=self.account,
                 mode=mode,
+                url=f"https://www.perplexity.ai/search/{slug}",
             ))
             self.messages.extend(messages)

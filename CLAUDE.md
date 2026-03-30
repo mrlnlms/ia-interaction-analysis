@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Estudo longitudinal N=1 de interacao humano-AI (~172k mensagens, jun/2024-mar/2026). Dados de Claude.ai, Claude Code, ChatGPT, Qwen, DeepSeek e Perplexity sao parseados, padronizados em parquet e consultados via DuckDB. Analises em Quarto (.qmd) no Positron. Fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia.
+Estudo longitudinal N=1 de interacao humano-AI (~192k mensagens, dez/2022-mar/2026). Dados de 8 fontes (Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM + Claude Code pendente) sao parseados, padronizados em parquet e consultados via DuckDB. Analises em Quarto (.qmd) no Positron. Fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia.
 
 ## Commands
 
@@ -12,13 +12,14 @@ Estudo longitudinal N=1 de interacao humano-AI (~172k mensagens, jun/2024-mar/20
 # Setup
 python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
 
-# Tests
+# Tests (63 testes, 9 arquivos)
 pytest                           # todos
-pytest tests/parsers/ -v         # so parsers
+pytest tests/parsers/ -v         # so parsers (7 fontes)
 pytest tests/test_db.py -v       # so DuckDB
 pytest -k "test_name" -v         # um teste especifico
 
-# Pipeline (quando houver dados)
+# Pipeline completo (Fase 1)
+python scripts/run_pipeline.py   # roda todos os parsers + merge
 # 1. Parser: src/parsers/<fonte>.py → data/processed/
 # 2. Merge:  src/merge.py          → data/unified/
 # 3. Query:  src/db.py             → DuckDB sobre parquets
@@ -33,35 +34,69 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
                                               → QMD notebooks (notebooks/)
 ```
 
-- **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ClaudeCodeEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity
-- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`
+- **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ClaudeCodeEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity, gemini, notebooklm, codex, gemini_cli
+- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 completa (7 parsers), Fase 2 pendente (claude_code)
 - **DuckDB:** `src/db.py` (DuckDBManager) registra parquets como views, queries retornam DataFrames
 - **Merge:** `src/merge.py` concatena parquets de `data/processed/` em `data/unified/`
+- **Pipeline:** `scripts/run_pipeline.py` orquestra parsers + merge em sequencia
 
 ## Data Sources
 
+### Fase 1 — Parsed e unificado (2.643 conversas, 44.811 msgs)
+
+| Fonte | Localizacao | Conversas | Msgs | Periodo | Status |
+|---|---|---|---|---|---|
+| Claude.ai | `data/raw/Claude Data Mar 26 2026/` (304MB) | 991 | 24.947 | nov/2024-mar/2026 | Parser completo |
+| ChatGPT | `data/raw/ChatGPT Data Mar 27 2026/` (281MB) | 1.159 | 16.908 | dez/2022-mar/2026 | Parser completo |
+| Qwen | `data/raw/Qwen Data March 26/` (24MB) | 108 | 1.426 | fev/2025-mar/2026 | Parser completo |
+| DeepSeek | `data/raw/DeepSeek Data Mar 27 2026/` (3MB) | 78 | 516 | jan/2025-mar/2026 | Parser completo |
+| Perplexity | `data/raw/Perplexity Data/` (1.4MB) | 78 | 340 | ago/2024-mar/2026 | Parser completo |
+| Gemini | `data/raw/Gemini Data/` (141MB, 2 contas) | 80 | 674 | out/2024-mar/2026 | Parser completo |
+| NotebookLM | Extraido via Playwright (3 contas) | 149 | 0 (metadados) | jun/2024-mar/2026 | Parser completo |
+
+### Fase 2 — Pendente (~142k msgs estimadas)
+
 | Fonte | Localizacao | Status |
 |---|---|---|
-| Claude.ai | `data/raw/Claude Data Mar 26 2026/` (292MB) | Inventario feito |
-| Claude Code | `~/.claude/projects/` (live, 838 sessoes) | Inventario feito |
-| Qwen | `data/raw/Qwen Data March 26/` | Inventario feito |
-| DeepSeek | `data/raw/DeepSeek Data Mar 27 2026/` | Inventario feito |
-| NotebookLM | Extraido via Playwright (147 notebooks, 3 contas) | Inventario feito |
-| ChatGPT | Aguardando export | Pendente |
-| Perplexity | `data/raw/Perplexity Data/` (78 threads, 340 msgs) | Inventario feito |
+| Claude Code | `~/.claude/projects/` (live, 838 sessoes) | Inventario feito, parser pendente |
+| Codex | A definir | Nao inventariado |
+| Gemini CLI | A definir | Nao inventariado |
+
+### ChatGPT — Duas fontes complementares
+
+- `chrome-extension/`: conversas via GPT2Claude Migration Kit (1.159 convs, 19k msgs)
+- `openai-export/`: export oficial via email — sem conversas, mas com Files (1.133 arquivos, 248MB), DALL-E (17 geracoes, 9 linkadas a conversas), financeiro
+- Tabelas auxiliares em `data/processed/chatgpt_auxiliary/`
+
+### Gemini — Attachments preservados
+
+- `account-1/attachments/`: 105 imagens (96MB)
+- `account-2/attachments/`: 66 imagens (34MB)
 
 Detalhes de mapeamento por fonte em `docs/research/inventario-fontes.md`.
 
 ## Key Docs
 
-- **Spec:** `docs/superpowers/specs/2026-03-26-ai-interaction-analysis-design.md` (gitignored)
+- **Specs:** `docs/superpowers/specs/` — design original (26/mar) e parsers pipeline (28/mar), gitignored
 - **Fundamentacao teorica:** `docs/research/fundamentacao-teorica.md`
 - **Inventario fontes:** `docs/research/inventario-fontes.md`
 - **NotebookLM setup:** `docs/research/notebooklm-setup.md`
+- **Gemini export setup:** `docs/research/gemini-export-setup.md`
+
+## Notebooks (notebooks/)
+
+| # | Notebook | Conteudo |
+|---|---|---|
+| 00 | overview-streamgraph | Streamgraph de atividade por fonte |
+| 01-07 | inventario-* | Inventario por fonte (DeepSeek, Qwen, Claude.ai, Claude Code, Perplexity, ChatGPT, Gemini) |
+| 08 | eda-unified | EDA cross-plataforma: streamgraph, temporal, 863 pares comparative prompting |
+| 09 | eda-patterns | 10 padroes analiticos |
+| 10 | arqueologia-tematica | 14 temas intelectuais, genealogia 24/mai-3/jun |
+| 11 | grafo-genealogico | Grafo de evolucao conceitual |
 
 ## Conventions
 
 - Commits: conventional commits em portugues via `~/.claude/scripts/commit.sh`
 - data/raw/ e gitignored — dados pessoais nunca no repo
 - Idioma do codigo: ingles (nomes de variaveis, funcoes). Comentarios e docs em portugues
-- Modo instrucional: preferir guiar o usuario em vez de criar codigo automaticamente (exceto tarefas mecanicas)
+- Quando o usuario pedir algo, fazer. Nao perguntar "quer que eu faca?". Nao propor alternativas quando a instrucao e clara. Entregar no formato util (links clicaveis, nao terminal output)

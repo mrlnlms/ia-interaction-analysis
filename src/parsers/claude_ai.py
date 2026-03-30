@@ -37,6 +37,7 @@ class ClaudeAIParser(BaseParser):
                 model=None,
                 account=self.account,
                 mode="chat",
+                url=f"https://claude.ai/chat/{conv_data['uuid']}",
             ))
             self.messages.extend(messages)
 
