@@ -9,7 +9,7 @@ import pandas as pd
 
 VALID_SOURCES = ("claude_ai", "chatgpt", "qwen", "claude_code", "deepseek", "perplexity", "gemini", "notebooklm", "codex", "gemini_cli")
 VALID_ROLES = ("user", "assistant", "system")
-VALID_MODES = ("chat", "search", "research", "copilot", "concise", "dalle")
+VALID_MODES = ("chat", "search", "research", "copilot", "concise", "dalle", "cli")
 
 
 @dataclass
@@ -65,8 +65,9 @@ class Message:
 
 
 @dataclass
-class ClaudeCodeEvent:
+class ToolEvent:
     event_id: str
+    conversation_id: str
     message_id: str
     source: str
     event_type: str
@@ -110,8 +111,8 @@ def messages_to_df(msgs: list[Message]) -> pd.DataFrame:
     return _models_to_df(msgs, cols)
 
 
-def claude_code_events_to_df(events: list[ClaudeCodeEvent]) -> pd.DataFrame:
-    cols = [f.name for f in fields(ClaudeCodeEvent)]
+def tool_events_to_df(events: list[ToolEvent]) -> pd.DataFrame:
+    cols = [f.name for f in fields(ToolEvent)]
     return _models_to_df(events, cols)
 
 

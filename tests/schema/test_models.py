@@ -4,11 +4,11 @@ import pandas as pd
 from src.schema.models import (
     Conversation,
     Message,
-    ClaudeCodeEvent,
+    ToolEvent,
     ConversationProject,
     conversations_to_df,
     messages_to_df,
-    claude_code_events_to_df,
+    tool_events_to_df,
     conversation_projects_to_df,
     VALID_MODES,
 )
@@ -47,9 +47,10 @@ def test_message_to_dict():
     assert d["model"] is None
 
 
-def test_claude_code_event_to_dict():
-    event = ClaudeCodeEvent(
+def test_tool_event_to_dict():
+    event = ToolEvent(
         event_id="evt_1",
+        conversation_id="conv_1",
         message_id="msg_1",
         source="claude_code",
         event_type="bash_command",
@@ -132,10 +133,11 @@ def test_messages_to_df():
     assert df["sequence"].tolist() == [1, 2]
 
 
-def test_claude_code_events_to_df():
+def test_tool_events_to_df():
     events = [
-        ClaudeCodeEvent(
+        ToolEvent(
             event_id="evt_1",
+            conversation_id="conv_1",
             message_id="msg_1",
             source="claude_code",
             event_type="file_edit",
@@ -143,7 +145,7 @@ def test_claude_code_events_to_df():
             file_path="src/main.py",
         ),
     ]
-    df = claude_code_events_to_df(events)
+    df = tool_events_to_df(events)
     assert len(df) == 1
     assert "event_type" in df.columns
 
@@ -327,3 +329,17 @@ def test_message_with_content_types():
         content_types="text,document",
     )
     assert msg.content_types == "text,document"
+
+
+def test_conversation_mode_cli():
+    conv = Conversation(
+        conversation_id="cli_1",
+        source="codex",
+        title="Session",
+        created_at=pd.Timestamp("2026-01-01"),
+        updated_at=pd.Timestamp("2026-01-01"),
+        message_count=5,
+        model="gpt-5.2-codex",
+        mode="cli",
+    )
+    assert conv.mode == "cli"

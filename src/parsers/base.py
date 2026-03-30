@@ -12,10 +12,10 @@ logger = logging.getLogger(__name__)
 from src.schema.models import (
     Conversation,
     Message,
-    ClaudeCodeEvent,
+    ToolEvent,
     conversations_to_df,
     messages_to_df,
-    claude_code_events_to_df,
+    tool_events_to_df,
 )
 
 
@@ -35,7 +35,7 @@ class BaseParser(ABC):
     def reset(self):
         self.conversations: list[Conversation] = []
         self.messages: list[Message] = []
-        self.events: list[ClaudeCodeEvent] = []
+        self.events: list[ToolEvent] = []
 
     @abstractmethod
     def parse(self, input_path: Path) -> None:
@@ -49,7 +49,7 @@ class BaseParser(ABC):
         return messages_to_df(self.messages)
 
     def events_df(self) -> pd.DataFrame:
-        return claude_code_events_to_df(self.events)
+        return tool_events_to_df(self.events)
 
     def save(self, output_dir: Path) -> None:
         """Salva DataFrames como parquet no diretorio de output."""
