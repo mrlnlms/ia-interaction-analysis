@@ -87,9 +87,23 @@ O script esta embutido nos notebooks de inventario. Para referencia, o projeto o
 | marlon.lemes@more.design | Extraida (11 notebooks) | `docs/research/notebooklm-inventario-more-design.md` |
 | **Total** | **147 notebooks** | |
 
+## Extracao completa (30/mar/2026)
+
+Download de conteudo completo via `scripts/notebooklm-download.py`. Detalhes em `notebooklm-download-poc.md`.
+
+| Conta | Notebooks | Chats | Binarios | Tamanho |
+|---|---|---|---|---|
+| hello.marlonlemes | 90 | 12 | 118 | 3.2GB |
+| marloonlemes | 48 | 2 | 39 | 896MB |
+| more.design | 11 | 3 | 27 | 594MB |
+| **Total** | **149** | **17** | **184** | **4.7GB** |
+
+Binarios incluem: audio M4A (Deep Dive, Debate, Critique), video MP4, slides PDF, infograficos PNG, briefs MD.
+
 ## Mapeamento pro projeto
 
 NotebookLM nao entra no schema unificado de conversas (nao e conversacional). Mas e relevante como:
 - **Fonte complementar** para tagging de projetos (`conversation_projects`) — notebooks sobre "Churn Smiles" indicam que conversas no mesmo periodo sobre churn sao do mesmo projeto
 - **Lente de analise** — cruzar datas de criacao de notebooks com atividade nos chatbots (padrao: conversa → notebook → conversa refinada?)
 - **Metadado temporal** — o que o usuario estava estudando/trabalhando em cada periodo
+- **Chat com AI** — 17 notebooks tem historico de perguntas/respostas, integravel no schema unificado

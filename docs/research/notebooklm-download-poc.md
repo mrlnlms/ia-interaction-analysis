@@ -103,22 +103,77 @@ Notebooks vazios (so upload, sem interacao) retornam `khqZz` e `cFji9` com array
 1. **Playwright + Chromium** — necessario pra autenticacao e download de audio
 2. **Storage state** por conta Google — `~/.notebooklm/storage_state.json` (uma conta por vez)
 3. **`wait_until="domcontentloaded"`** no `page.goto` — `networkidle` nunca resolve (Google Analytics nunca para)
-4. **Clicar em tabs** pra provocar requests adicionais (Sources, Chat, Audio Overview)
-5. **Timeout generoso** pra download de audio (120s — 3 redirects + download)
+4. **Viewport 1920x1080** — sem isso o painel Studio colapsa e os items nao renderizam
+5. **Expandir painel Studio** se colapsado — clicar no header "Studio", NAO nos botoes geradores
+6. **NAO clicar em "Audio Overview"** nem em nenhum botao do grid — isso GERA conteudo novo
+7. **UI bilíngue** — aria-labels em PT (Mais, Abrir, Baixar) ou EN (More, Play, Download) dependendo da conta
 
-## Script da POC
+## Scripts
 
-`scripts/notebooklm-poc.py` — intercepta requests de um notebook e salva JSON com todos os payloads. Uso:
+### POC
+`scripts/notebooklm-poc.py` — intercepta requests de um notebook e salva JSON com todos os payloads.
 
 ```bash
 python scripts/notebooklm-poc.py                    # notebook default
 python scripts/notebooklm-poc.py <uuid>              # notebook especifico
 ```
 
+### Download em escala
+`scripts/notebooklm-download.py` — baixa conteudo completo de todos os notebooks de uma conta.
+
+```bash
+# Login (uma conta por vez, usar channel=chrome pra evitar bloqueio Google)
+# Rodar no terminal interativo, NAO pelo Claude Code
+
+# Download
+python scripts/notebooklm-download.py --account more.design
+python scripts/notebooklm-download.py --account marloonlemes
+python scripts/notebooklm-download.py --account hello.marlonlemes
+python scripts/notebooklm-download.py --account hello.marlonlemes --uuid <uuid>  # um so
+```
+
+**Fluxo de download por notebook:**
+1. Abre notebook via Playwright (domcontentloaded + 10s wait)
+2. Intercepta RPCs do batchexecute → extrai metadata, chat, notes, guide, audio info
+3. Expande painel Studio se colapsado (clica no header, nao nos botoes geradores)
+4. Encontra botoes "More"/"Mais" dentro de `section.studio-panel`
+5. Pra cada item: clica 3 pontos → menu → "Baixar"/"Download" → salva arquivo
+6. Aceita qualquer formato: .m4a (audio), .mp4 (video), .pdf (slides), .png (infografico)
+7. Briefs com conteudo markdown salvos via RPC (nao precisa de UI)
+
+**Armadilhas descobertas:**
+- Clicar "Audio Overview" no grid GERA audio novo — nao abre lista
+- URLs de audio do RPC expiram rapido — download deve ser via UI (3 pontos → Baixar)
+- Painel Studio colapsa em viewport pequeno ou state limpo do Playwright
+- Login via Playwright pode ser bloqueado pelo Google — usar `channel='chrome'`
+- UI bilíngue: more.design em PT, hello.marlonlemes em EN
+
+## Resultado da extracao (30/mar/2026)
+
+```
+data/raw/NotebookLM Data/
+├── hello.marlonlemes/    # 90 notebooks, 12 chats, 118 binarios, 3.2GB
+├── marloonlemes/         # 48 notebooks,  2 chats,  39 binarios, 896MB
+└── more.design/          # 11 notebooks,  3 chats,  27 binarios, 594MB
+                          # TOTAL: 149 notebooks, 17 chats, 184 binarios, 4.7GB
+```
+
+Estrutura por notebook:
+```
+{uuid}/
+├── notebook.json          # sempre — titulo, emoji, sources, guide (resumo+perguntas)
+├── chat.json              # se tiver — pares Q&A com timestamps
+├── notes.json             # se tiver — notas e mind maps (JSON)
+└── audio/
+    ├── Titulo_do_Audio.m4a     # audio (Deep Dive, Debate, Critique)
+    ├── Titulo_do_Video.mp4     # video
+    ├── Titulo_Slides.pdf       # slides exportados como PDF
+    ├── unnamed.png             # infograficos
+    └── {uuid}_brief.md         # briefs (markdown, via RPC)
+```
+
 ## Proximos passos
 
-- [ ] Definir estrutura de pastas (diferente dos outros parsers — tem audio, mind maps, sources)
-- [ ] Script de download em escala (iterar todos os 147 notebooks)
-- [ ] Tratar multiplas contas (trocar storage state entre contas)
 - [ ] Parser pra integrar chat do NotebookLM no schema unificado (message_count > 0)
-- [ ] Decidir se audio fica em `data/raw/` ou separado (pode ser grande — 8 audios x 1.5MB x 147 notebooks = ~1.7GB estimado)
+- [ ] Inventariar conteudo baixado vs esperado por conta
+- [ ] Re-rodar notebooks que ficaram sem download de audio (58 skippados na hello)
