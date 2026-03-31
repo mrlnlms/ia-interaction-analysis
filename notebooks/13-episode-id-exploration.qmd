@@ -230,3 +230,51 @@ ax.spines["right"].set_visible(False)
 plt.tight_layout()
 plt.show()
 ```
+
+# 6. Analise — dois fenomenos distintos
+
+Analise manual dos resultados (31/mar/2026).
+
+## Achado principal
+
+A remocao da janela temporal revela **dois fenomenos** misturados nos dados, distinguiveis pela
+combinacao de delta temporal e score de similaridade:
+
+### Fenomeno 1: Comparative prompting (< 24h)
+
+- **979 pares (39.1%)**, score mediano 93-98%
+- Mesmo prompt enviado a plataformas diferentes em minutos ou horas
+- Comportamento de "AI shopping" — comparar respostas de modelos diferentes
+- Sinal forte: scores altos, proximidade temporal, conteudo quase identico
+
+### Fenomeno 2: Repeticao tematica (> 7 dias)
+
+- **1.399 pares (55.9%)**, score mediano 73-77%
+- Prompts parecidos em plataformas diferentes ao longo de semanas/meses
+- Nao e "shopping" — e o mesmo usuario com os mesmos interesses recorrentes
+- Concentrado na faixa 3-12 meses (806 pares, 32.2% do total)
+- Score perto do threshold (70-77%), mais ruido que sinal pra comparative prompting
+
+### Zona cinzenta: 1-7 dias
+
+- **125 pares (5.0%)**, score mediano 79.5%
+- Pode ser comparative prompting lento (testou um dia, testou outro depois)
+- Ou pode ser retomada de tema com variacao natural na formulacao
+- Requer validacao qualitativa caso a caso
+
+## Implicacoes pro episode_id
+
+1. **A janela temporal nao e arbitraria** — existe um corte natural nos dados em torno de 24h
+   onde o fenomeno muda de natureza (score mediano cai de 93% pra 79%)
+2. **Os 894 pares com janela de dia capturam o fenomeno 1 quase completo** — faltam ~85 pares
+   da faixa 6-24h que caem em dias diferentes pelo corte da meia-noite
+3. **O fenomeno 2 (repeticao tematica) e dado real mas precisa de nome e tratamento proprio** —
+   nao e episode_id (comparative prompting), e outro enrichment (ex: `theme_recurrence_id`)
+4. **Se incluir tudo sem janela (2.503 pares), 56% dos "episodios" sao ruido pra a pergunta
+   original** (quem faz AI shopping?) — mas sao sinal pra outra pergunta (quais temas persistem?)
+
+## Decisao
+
+Manter janela temporal no episode_id (corte em 24h ou dia ajustado). Os 2.503 pares ficam
+registrados em `data/unified/episode_matches_no_window.parquet` pra exploracao futura
+do fenomeno de repeticao tematica.
