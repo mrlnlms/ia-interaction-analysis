@@ -88,6 +88,14 @@ Tabela `enrichment_episodes` (ou coluna em messages):
 | episode_score | float | Score de similaridade do par |
 | episode_platforms | str | Plataformas envolvidas (ex: "chatgpt,claude_ai") |
 
+## Nota metodologica
+
+A hipotese inicial de que "CLIs sao sessoes de trabalho e nao teriam comparative prompting" foi uma inferencia da IA (Claude Code) durante o design do enrichment. O usuario corrigiu: ha casos reais de comparative prompting entre CLIs (code review Codex ↔ Claude Code), e possivelmente padroes adjacentes ("repetitive prompting" entre ferramentas).
+
+Isso revela um vies: a categorizacao "web = chat exploratório, CLI = trabalho tecnico" reflete o uso tipico de desenvolvedores, nao necessariamente o uso de um pesquisador que experimenta ferramentas de formas nao-convencionais. O sujeito N=1 deste estudo usa CLIs de forma exploratoria (testando limites, comparando respostas, iterando entre ferramentas), nao apenas pra produzir codigo.
+
+Implicacao: qualquer heuristica de enrichment que assuma padrao de uso "tipico" precisa ser validada contra o comportamento real dos dados — nao contra o comportamento esperado. A autoetnografia aqui funciona como corretivo: o pesquisador-sujeito identifica onde a automacao erra por generalizar.
+
 ## Status
 
 - [x] EDA no notebook 08 (863 pares detectados)
