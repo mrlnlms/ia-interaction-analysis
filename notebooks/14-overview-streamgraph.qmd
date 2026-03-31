@@ -160,7 +160,74 @@ plt.tight_layout()
 plt.show()
 ```
 
-# 5. Tabela mensal
+# 5. Stacked area com volume total
+
+```{python}
+fig, ax = plt.subplots(figsize=(18, 7))
+
+ax.stackplot(
+    pivot_smooth.index, pivot_smooth.T.values,
+    labels=pivot_smooth.columns, colors=color_list,
+    alpha=0.7, baseline="zero",
+)
+
+# Linha de volume total
+total = pivot_smooth.sum(axis=1)
+ax.plot(pivot_smooth.index, total, color="black", linewidth=1.5, alpha=0.8, label="Total")
+
+# Anotacoes de volume nos picos
+for idx in range(len(total)):
+    if idx % 8 == 0 and total.iloc[idx] > 5:
+        ax.annotate(
+            f"{total.iloc[idx]:.0f}",
+            (pivot_smooth.index[idx], total.iloc[idx]),
+            textcoords="offset points", xytext=(0, 8),
+            fontsize=7, color="black", alpha=0.7, ha="center",
+        )
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Atividade por plataforma com volume total", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9, ncol=2)
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 6. Volume total por semana (linha isolada)
+
+```{python}
+fig, ax = plt.subplots(figsize=(18, 4))
+
+total = pivot_smooth.sum(axis=1)
+ax.fill_between(pivot_smooth.index, total, alpha=0.3, color="#7C3AED")
+ax.plot(pivot_smooth.index, total, color="#7C3AED", linewidth=1.5)
+
+# Anotacoes de volume
+for idx in range(len(total)):
+    if idx % 6 == 0 and total.iloc[idx] > 3:
+        ax.annotate(
+            f"{total.iloc[idx]:.0f}",
+            (pivot_smooth.index[idx], total.iloc[idx]),
+            textcoords="offset points", xytext=(0, 8),
+            fontsize=8, color="#7C3AED", alpha=0.8, ha="center",
+        )
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Volume total de conversas por semana (todas as fontes)", fontsize=14, fontweight="bold")
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 7. Tabela mensal
 
 ```{python}
 monthly = (
