@@ -251,6 +251,15 @@ def test_compute_episodes_no_matches(tmp_path):
     assert result["messages_enriched"]["episode_id"].isna().all()
 
 
+def test_compute_episodes_with_offset(unified_with_episodes):
+    """Offset muda o dia ajustado sem quebrar."""
+    from src.features.episode_id import compute_episodes
+
+    result = compute_episodes(unified_with_episodes, offset_hours=3)
+    # Mesmo resultado — todos os dados sao do mesmo dia e offset nao cruza boundary
+    assert len(result["episodes"]) == 1
+
+
 def test_compute_episodes_idempotent(unified_with_episodes):
     from src.features.episode_id import compute_episodes
     result1 = compute_episodes(unified_with_episodes)
