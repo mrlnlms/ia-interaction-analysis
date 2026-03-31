@@ -113,3 +113,23 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 - data/raw/ e gitignored — dados pessoais nunca no repo
 - Idioma do codigo: ingles (nomes de variaveis, funcoes). Comentarios e docs em portugues
 - Quando o usuario pedir algo, fazer. Nao perguntar "quer que eu faca?". Nao propor alternativas quando a instrucao e clara. Entregar no formato util (links clicaveis, nao terminal output)
+
+## Gestao de docs — atualizar JUNTO com o trabalho
+
+Ao concluir qualquer tarefa, atualizar os docs afetados **no mesmo commit ou logo em seguida**. Nao deixar pra depois.
+
+**O que atualizar e quando:**
+
+| Gatilho | Atualizar | O que muda |
+|---|---|---|
+| Completou item do backlog | `docs/backlog.md` | Marcar [x], atualizar numeros na secao "Base atual" |
+| Novo parser ou mudanca no schema | `CLAUDE.md` (Architecture, Data Sources) | Contagem de parsers, testes, fontes |
+| Novo parser ou mudanca no schema | `docs/research/inventario-fontes.md` | Secao da fonte afetada |
+| Novo parser ou mudanca no schema | `docs/pipeline-overview.md` | Numeros finais, secao da fonte |
+| Descobriu lacuna ou achado novo | `docs/backlog.md` | Adicionar em "Lacunas" ou "Fios soltos" |
+| Decisao arquitetural importante | MEMORY (tipo project) | Registrar o principio e o *por que* |
+| Feedback do usuario sobre processo | MEMORY (tipo feedback) | Como trabalhar melhor |
+
+**O que NAO duplicar:**
+- MEMORY nao repete o backlog. Se e tarefa, vai no `docs/backlog.md`.
+- MEMORY guarda *contexto* (decisoes, razoes, perfil), nao *estado* (o que falta fazer).
