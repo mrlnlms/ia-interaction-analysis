@@ -52,7 +52,7 @@ Dentro de cada dia, agrupa matches por conteudo similar (threshold 80% nos prime
 ## Limitacoes e pontos de atencao
 
 ### 1. Janela temporal fixa (mesmo dia)
-A logica usa `created_at.date` — se o usuario enviou o prompt as 23:59 numa plataforma e 00:01 na outra, nao detecta. Considerar janela de +-1 dia ou janela deslizante.
+A logica usa `created_at.date` — se o usuario enviou o prompt as 23:59 numa plataforma e 00:01 na outra, nao detecta. O usuario e notivago (trabalha frequentemente apos meia-noite), entao esse cenario e comum. Solucao: janela deslizante de +-6h ou +-12h em vez de truncar por dia.
 
 ### 2. Truncamento a 500 chars
 `fuzz.ratio(content[:500], ...)` — prompts longos podem ter diferenca apos os primeiros 500 chars. Na pratica, a maioria dos prompts comparados e curta, mas vale validar.
@@ -63,11 +63,13 @@ Compara todas as mensagens de cada fonte com todas das outras. Com os dados atua
 - Usar TF-IDF + cosine similarity em vez de fuzz.ratio pra volume maior
 - Ou manter fuzz.ratio mas so pra fontes web (CLIs raramente tem comparative prompting — sao sessoes de trabalho, nao perguntas)
 
-### 4. Apenas fontes web fazem sentido
-Comparative prompting e um padrao de plataformas de chat (mesma pergunta pro ChatGPT, Claude, Qwen). CLIs (Claude Code, Codex, Gemini CLI) sao sessoes de trabalho com ferramentas — nao faz sentido comparar prompts entre elas. O enrichment deve filtrar `WHERE source NOT IN ('claude_code', 'codex', 'gemini_cli')`.
+### 4. CLIs tambem podem ter comparative prompting
+A hipotese inicial era que CLIs sao sessoes de trabalho e nao teriam comparative prompting. Mas ha casos reais: sessoes de code review entre Codex e Claude Code, onde o mesmo pedido foi feito nas duas ferramentas. Alem disso, pode existir um padrao adjacente de "repetitive prompting" — mesmo prompt repetido em ferramentas diferentes pra iterar sobre um resultado (ex: um faz review, outro implementa).
 
-### 5. Subagents (ai_ai) devem ser excluidos
-Mensagens de subagents sao delegacoes AI-AI, nao prompts do usuario. Filtrar `WHERE interaction_type = 'human_ai'` (via join com conversations) ou simplesmente excluir as fontes CLI.
+Decisao: NAO excluir CLIs da deteccao. Incluir todas as fontes, filtrar apenas subagents.
+
+### 5. Subagents (ai_ai) devem ser sempre excluidos
+Mensagens de subagents sao delegacoes AI-AI, nao prompts do usuario. Subagents sao corpo historico (registro do que a maquina fez), nao interacao. Filtrar `WHERE interaction_type = 'human_ai'` via join com conversations. Essa regra vale pra qualquer enrichment que analise comportamento do usuario.
 
 ### 6. Threshold 70% pode ser revisado
 O threshold de 70% foi escolhido no EDA. Pode gerar falsos positivos em prompts curtos genericos ("explique X"). Vale validar uma amostra dos pares com score entre 70-80% pra calibrar.
