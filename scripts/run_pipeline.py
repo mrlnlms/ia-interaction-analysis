@@ -12,6 +12,9 @@ from src.parsers.notebooklm import NotebookLMParser
 from src.parsers.gemini_cli import GeminiCLIParser
 from src.parsers.codex import CodexParser
 from src.parsers.claude_code import ClaudeCodeParser
+from src.parsers.clippings_obsidian import ClippingsObsidianParser
+from src.parsers.copypaste_web import CopypasteWebParser
+from src.parsers.terminal_claude_code import TerminalClaudeCodeParser
 from src.merge import merge_processed
 from src.schema.models import ConversationProject, conversation_projects_to_df
 
@@ -201,6 +204,41 @@ def run():
     except Exception as e:
         logger.error(f"  ERRO: {e}")
         errors.append(("Claude Code", e))
+
+    # --- Fase 3: Manual Saves ---
+
+    # Clippings Obsidian
+    try:
+        logger.info("Parsing Clippings Obsidian...")
+        p = ClippingsObsidianParser()
+        p.parse(RAW / "Manual Saves" / "clippings-obsidian")
+        p.save(PROCESSED)
+        logger.info(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
+    except Exception as e:
+        logger.error(f"  ERRO: {e}")
+        errors.append(("Clippings Obsidian", e))
+
+    # Copypaste Web
+    try:
+        logger.info("Parsing Copypaste Web...")
+        p = CopypasteWebParser()
+        p.parse(RAW / "Manual Saves" / "copypaste-web")
+        p.save(PROCESSED)
+        logger.info(f"  {len(p.conversations)} conversas, {len(p.messages)} mensagens")
+    except Exception as e:
+        logger.error(f"  ERRO: {e}")
+        errors.append(("Copypaste Web", e))
+
+    # Terminal Claude Code
+    try:
+        logger.info("Parsing Terminal Claude Code...")
+        p = TerminalClaudeCodeParser()
+        p.parse(RAW / "Manual Saves" / "terminal-claude-code")
+        p.save(PROCESSED)
+        logger.info(f"  {len(p.conversations)} sessoes, {len(p.messages)} mensagens, {len(p.events)} tool events")
+    except Exception as e:
+        logger.error(f"  ERRO: {e}")
+        errors.append(("Terminal Claude Code", e))
 
     # Merge
     logger.info("\nMerging...")
