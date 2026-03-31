@@ -88,9 +88,11 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 
 ## Key Docs
 
-- **Specs:** `docs/superpowers/specs/` — design original (26/mar) e parsers pipeline (28/mar), gitignored
+- **Backlog:** `docs/backlog.md` — o que esta feito, o que falta, lacunas conhecidas. **Consultar antes de iniciar trabalho novo.**
+- **Pipeline overview:** `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
+- **Inventario fontes:** `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - **Fundamentacao teorica:** `docs/research/fundamentacao-teorica.md`
-- **Inventario fontes:** `docs/research/inventario-fontes.md`
+- **Specs:** `docs/superpowers/specs/` — design docs, gitignored
 - **NotebookLM setup:** `docs/research/notebooklm-setup.md`
 - **Gemini export setup:** `docs/research/gemini-export-setup.md`
 
