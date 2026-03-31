@@ -100,8 +100,8 @@ Implicacao: qualquer heuristica de enrichment que assuma padrao de uso "tipico" 
 
 - [x] EDA no notebook 08 (863 pares detectados)
 - [ ] Validar amostra de pares 70-80% (calibrar threshold)
-- [ ] Decidir: coluna em messages.parquet ou tabela separada
-- [ ] Implementar em `src/features/` como funcao
+- [x] Decidir: coluna em messages.parquet ou tabela separada (decisao: ambos — denormalizado + tabelas separadas)
+- [x] Implementar em `src/features/` como funcao
 - [ ] Integrar no pipeline (pos-merge)
 - [ ] Testar com dados completos (incluindo CLIs pra verificar que sao excluidos)
 - [ ] Re-rodar notebook 08 pra confirmar numeros apos produtizacao

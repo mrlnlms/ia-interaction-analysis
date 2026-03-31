@@ -108,6 +108,20 @@ Alem das plataformas web, o pipeline tambem processa dados de 3 ferramentas de d
 
 Como essas fontes sao "live" (os dados ficam no home directory e crescem a cada uso), o pipeline inclui um passo de copia incremental que cria um snapshot em `data/raw/` antes de processar. A copia nunca apaga dados do snapshot - se o usuario arquivar sessoes antigas do home, elas permanecem na base de pesquisa.
 
+## Enrichment (pos-merge, opcional)
+
+Apos o pipeline principal, enrichments derivados podem ser aplicados sobre os dados unificados:
+
+```bash
+python scripts/run_enrichment.py              # offset default
+python scripts/run_enrichment.py --offset 3   # offset customizado
+```
+
+Enrichments disponiveis:
+- **episode_id** — detecta "comparative prompting" (mesmo prompt enviado a multiplas plataformas). Gera `episodes.parquet`, `episode_messages.parquet` e adiciona coluna `episode_id` em `messages.parquet`.
+
+Enrichments sao algoritmicos (recalculaveis) e idempotentes. Devem rodar DEPOIS do pipeline principal.
+
 ## Numeros finais
 
 ### Plataformas web (interacao humano-AI)

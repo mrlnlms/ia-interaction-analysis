@@ -50,7 +50,10 @@ Estado em 30/mar/2026. Atualizar conforme itens forem concluidos.
 Dois tipos de enrichment com arquiteturas diferentes:
 
 **Algoritmico** (recalculavel, roda no pipeline pos-merge):
-- [ ] **episode_id** — linkar os 863 pares de comparative prompting. Mesmo prompt enviado a multiplas plataformas no mesmo dia. Deteccao via rapidfuzz (>=70% similaridade, msgs user >20 chars). Pares mais frequentes: ChatGPT x Claude.ai (184), ChatGPT x Qwen (111), DeepSeek x ChatGPT (102). Analise no notebook 08.
+- [x] **episode_id** — linkar os 863 pares de comparative prompting. Mesmo prompt enviado a multiplas plataformas no mesmo dia. Deteccao via rapidfuzz (>=70% similaridade, msgs user >20 chars). Pares mais frequentes: ChatGPT x Claude.ai (184), ChatGPT x Qwen (111), DeepSeek x ChatGPT (102). Analise no notebook 08.
+  - [ ] Calibrar threshold (validar amostra 70-80%)
+  - [ ] Rodar validate_episode_window.py e definir offset ideal
+  - [ ] Integrar no run_pipeline.py
 
 **Curado** (decisao humana, persiste em `data/curated/`, NUNCA sobrescrito pelo pipeline):
 - [ ] **topic_id** — agrupar conversas que sao continuacao do mesmo assunto em chats diferentes. Hipotese: fragmentacao por limite de contexto — usuario copia trecho final pra novo chat. Detectavel via: mesmo tema no titulo + criacao sequencial + primeiro prompt contem trecho de resposta anterior. Nota: Claude Code com 1M de contexto mudou essa dinamica — comparar pre e pos.
