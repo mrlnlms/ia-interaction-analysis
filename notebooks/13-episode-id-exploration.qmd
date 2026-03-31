@@ -1,0 +1,232 @@
+---
+title: "Exploracao — episode_id sem janela temporal"
+format: html
+---
+
+```{python}
+import sys
+sys.path.insert(0, "..")
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+
+matches = pd.read_parquet("../data/unified/episode_matches_no_window.parquet")
+
+LABELS = {
+    "claude_ai": "Claude.ai", "chatgpt": "ChatGPT", "qwen": "Qwen",
+    "deepseek": "DeepSeek", "perplexity": "Perplexity", "gemini": "Gemini",
+    "notebooklm": "NotebookLM", "claude_code": "Claude Code",
+    "codex": "Codex", "gemini_cli": "Gemini CLI",
+}
+
+plt.rcParams["figure.dpi"] = 120
+plt.rcParams["figure.facecolor"] = "white"
+
+print(f"Total de pares: {len(matches)}")
+print(f"Same-day: {matches['same_day'].sum()} ({100*matches['same_day'].mean():.1f}%)")
+print(f"Cross-day: {(~matches['same_day']).sum()} ({100*(~matches['same_day']).mean():.1f}%)")
+```
+
+# 1. Distribuicao do delta temporal
+
+Onde estao os pares novos? Perto (horas) ou longe (meses)?
+
+```{python}
+# Faixas de delta temporal
+def classify_delta(hours):
+    if hours < 1: return "< 1h"
+    if hours < 6: return "1-6h"
+    if hours < 24: return "6-24h"
+    if hours < 24*7: return "1-7 dias"
+    if hours < 24*30: return "1-4 semanas"
+    if hours < 24*90: return "1-3 meses"
+    if hours < 24*365: return "3-12 meses"
+    return "> 1 ano"
+
+order = ["< 1h", "1-6h", "6-24h", "1-7 dias", "1-4 semanas", "1-3 meses", "3-12 meses", "> 1 ano"]
+
+matches["delta_bin"] = matches["delta_hours"].apply(classify_delta)
+matches["delta_bin"] = pd.Categorical(matches["delta_bin"], categories=order, ordered=True)
+
+dist = matches["delta_bin"].value_counts().sort_index()
+print("=== Pares por faixa de delta temporal ===\n")
+for faixa, count in dist.items():
+    pct = 100 * count / len(matches)
+    print(f"  {faixa:>15s}: {count:>5d}  ({pct:>5.1f}%)")
+
+fig, ax = plt.subplots(figsize=(12, 4))
+colors = ["#2563EB", "#2563EB", "#2563EB", "#7C3AED", "#7C3AED", "#DC2626", "#DC2626", "#DC2626"]
+dist.plot(kind="bar", ax=ax, color=colors, alpha=0.8)
+ax.set_ylabel("Pares")
+ax.set_title("Distribuicao temporal dos pares (azul = provavel real, roxo = possivel, vermelho = provavel ruido)", fontweight="bold", fontsize=11)
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+```
+
+# 2. Score vs delta temporal
+
+Pares com score alto + delta grande = prompt repetido identico (possivel real).
+Pares com score baixo + delta grande = prompts genericos parecidos (provavel ruido).
+
+```{python}
+fig, ax = plt.subplots(figsize=(12, 5))
+
+# Log scale no delta pra visualizar melhor
+delta_plot = matches["delta_hours"].clip(lower=0.1)  # evitar log(0)
+
+scatter = ax.scatter(
+    delta_plot, matches["pair_score"],
+    alpha=0.15, s=8, c=matches["same_day"].map({True: "#2563EB", False: "#DC2626"})
+)
+ax.set_xscale("log")
+ax.set_xlabel("Delta temporal (horas, escala log)")
+ax.set_ylabel("Score de similaridade (%)")
+ax.set_title("Score vs distancia temporal", fontweight="bold")
+
+# Linhas de referencia
+ax.axhline(80, color="gray", linestyle="--", alpha=0.3, label="Score 80%")
+ax.axvline(24, color="gray", linestyle=":", alpha=0.3, label="24h")
+ax.axvline(24*7, color="gray", linestyle=":", alpha=0.2, label="7 dias")
+
+ax.legend(["Score 80%", "24h", "7 dias"], loc="lower left")
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+
+print("Azul = same-day, Vermelho = cross-day")
+```
+
+# 3. Score medio por faixa temporal
+
+```{python}
+score_by_bin = matches.groupby("delta_bin", observed=True)["pair_score"].agg(["mean", "median", "count"])
+print("=== Score por faixa temporal ===\n")
+print(score_by_bin.round(1).to_string())
+
+fig, ax = plt.subplots(figsize=(10, 4))
+score_by_bin["median"].plot(kind="bar", ax=ax, color="#7C3AED", alpha=0.8)
+ax.set_ylabel("Score mediano (%)")
+ax.set_title("Score mediano por faixa de delta temporal", fontweight="bold")
+ax.axhline(80, color="red", linestyle="--", alpha=0.4, label="80%")
+ax.legend()
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+```
+
+# 4. Amostra qualitativa por faixa
+
+## 4a. Pares < 24h (provavel comparative prompting real)
+
+```{python}
+close = matches[matches["delta_hours"] < 24].sort_values("pair_score", ascending=False)
+print(f"Pares < 24h: {len(close)}\n")
+
+for _, row in close.head(10).iterrows():
+    src_a = LABELS.get(row["source_a"], row["source_a"])
+    src_b = LABELS.get(row["source_b"], row["source_b"])
+    delta = row["delta_hours"]
+    print(f"  score={row['pair_score']:.0f}% | {src_a} x {src_b} | delta={delta:.1f}h")
+    print(f"    A: \"{row['content_preview_a'][:100]}...\"")
+    print(f"    B: \"{row['content_preview_b'][:100]}...\"\n")
+```
+
+## 4b. Pares 1-7 dias
+
+```{python}
+week = matches[matches["delta_hours"].between(24, 24*7)].sort_values("pair_score", ascending=False)
+print(f"Pares 1-7 dias: {len(week)}\n")
+
+for _, row in week.head(10).iterrows():
+    src_a = LABELS.get(row["source_a"], row["source_a"])
+    src_b = LABELS.get(row["source_b"], row["source_b"])
+    delta_days = row["delta_hours"] / 24
+    print(f"  score={row['pair_score']:.0f}% | {src_a} x {src_b} | delta={delta_days:.1f} dias")
+    print(f"    A: \"{row['content_preview_a'][:100]}...\"")
+    print(f"    B: \"{row['content_preview_b'][:100]}...\"\n")
+```
+
+## 4c. Pares 1-4 semanas
+
+```{python}
+month = matches[matches["delta_hours"].between(24*7, 24*30)].sort_values("pair_score", ascending=False)
+print(f"Pares 1-4 semanas: {len(month)}\n")
+
+for _, row in month.head(10).iterrows():
+    src_a = LABELS.get(row["source_a"], row["source_a"])
+    src_b = LABELS.get(row["source_b"], row["source_b"])
+    delta_days = row["delta_hours"] / 24
+    print(f"  score={row['pair_score']:.0f}% | {src_a} x {src_b} | delta={delta_days:.0f} dias")
+    print(f"    A: \"{row['content_preview_a'][:100]}...\"")
+    print(f"    B: \"{row['content_preview_b'][:100]}...\"\n")
+```
+
+## 4d. Pares > 1 mes (provavel ruido ou repeticao de habito)
+
+```{python}
+far = matches[matches["delta_hours"] > 24*30].sort_values("pair_score", ascending=False)
+print(f"Pares > 1 mes: {len(far)}\n")
+
+print("--- Top 10 por score (mais suspeitos de serem reais) ---\n")
+for _, row in far.head(10).iterrows():
+    src_a = LABELS.get(row["source_a"], row["source_a"])
+    src_b = LABELS.get(row["source_b"], row["source_b"])
+    delta_days = row["delta_hours"] / 24
+    print(f"  score={row['pair_score']:.0f}% | {src_a} x {src_b} | delta={delta_days:.0f} dias")
+    print(f"    A ({row['created_at_a'].date()}): \"{row['content_preview_a'][:100]}...\"")
+    print(f"    B ({row['created_at_b'].date()}): \"{row['content_preview_b'][:100]}...\"\n")
+
+print("\n--- Bottom 10 por score (mais suspeitos de serem ruido) ---\n")
+for _, row in far.nsmallest(10, "pair_score").iterrows():
+    src_a = LABELS.get(row["source_a"], row["source_a"])
+    src_b = LABELS.get(row["source_b"], row["source_b"])
+    delta_days = row["delta_hours"] / 24
+    print(f"  score={row['pair_score']:.0f}% | {src_a} x {src_b} | delta={delta_days:.0f} dias")
+    print(f"    A ({row['created_at_a'].date()}): \"{row['content_preview_a'][:100]}...\"")
+    print(f"    B ({row['created_at_b'].date()}): \"{row['content_preview_b'][:100]}...\"\n")
+```
+
+# 5. Combinacoes que mais crescem sem janela
+
+Quais pares de plataformas ganharam mais com a remocao da janela temporal?
+
+```{python}
+# Comparar same-day vs cross-day por combo
+combo_analysis = matches.copy()
+combo_analysis["combo"] = combo_analysis.apply(
+    lambda r: " x ".join(sorted([LABELS.get(r["source_a"], r["source_a"]),
+                                   LABELS.get(r["source_b"], r["source_b"])])),
+    axis=1
+)
+
+same = combo_analysis[combo_analysis["same_day"]].groupby("combo").size().rename("same_day")
+cross = combo_analysis[~combo_analysis["same_day"]].groupby("combo").size().rename("cross_day")
+comparison = pd.concat([same, cross], axis=1).fillna(0).astype(int)
+comparison["total"] = comparison["same_day"] + comparison["cross_day"]
+comparison["pct_cross"] = (100 * comparison["cross_day"] / comparison["total"]).round(1)
+comparison = comparison.sort_values("total", ascending=False)
+
+print("=== Same-day vs cross-day por combinacao ===\n")
+print(comparison.to_string())
+
+fig, ax = plt.subplots(figsize=(12, max(4, len(comparison) * 0.35)))
+comparison[["same_day", "cross_day"]].plot(
+    kind="barh", stacked=True, ax=ax,
+    color=["#2563EB", "#DC2626"], alpha=0.8
+)
+ax.set_xlabel("Pares")
+ax.set_title("Same-day (azul) vs cross-day (vermelho) por combinacao", fontweight="bold")
+ax.invert_yaxis()
+ax.legend(["Same-day", "Cross-day"])
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
