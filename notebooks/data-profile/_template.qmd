@@ -51,7 +51,7 @@ for col in ["has_title", "has_url", "has_model", "has_mode", "has_project", "has
     val = coverage[col].iloc[0]
     pct = val / total * 100 if total > 0 else 0
     coverage_rows.append({"Campo": col.replace("has_", ""), "Preenchido": val, "Total": total, "%": f"{pct:.1f}%"})
-display(pd.DataFrame(coverage_rows))
+display(pd.DataFrame(coverage_rows).style.hide(axis="index"))
 ```
 
 ## 2. Timeline temporal
@@ -137,7 +137,7 @@ if roles.empty:
     from IPython.display import Markdown
     display(Markdown("::: {.callout-note}\nSem dados de role.\n:::"))
 else:
-    display(roles)
+    display(roles.style.hide(axis="index"))
 
     user_n = roles.loc[roles["role"] == "user", "n"].values
     asst_n = roles.loc[roles["role"] == "assistant", "n"].values
@@ -203,7 +203,7 @@ else:
     if not valid_dur.empty:
         stats_rows.append({"Grupo": "Duracao (h)", "Media": f"{valid_dur.mean():.2f}", "Mediana": f"{valid_dur.median():.2f}", "Max": f"{valid_dur.max():.2f}"})
     stats_rows.append({"Grupo": "Msgs/conversa", "Media": f"{convs['message_count'].mean():.1f}", "Mediana": f"{convs['message_count'].median():.1f}", "Max": f"{convs['message_count'].max()}"})
-    display(pd.DataFrame(stats_rows))
+    display(pd.DataFrame(stats_rows).style.hide(axis="index"))
 ```
 
 ## 5. Modelos
@@ -237,7 +237,7 @@ else:
     plt.tight_layout()
     plt.show()
 
-    display(models)
+    display(models.style.hide(axis="index"))
 ```
 
 ## 6. Modo
@@ -270,7 +270,7 @@ else:
     plt.tight_layout()
     plt.show()
 
-    display(modes)
+    display(modes.style.hide(axis="index"))
 ```
 
 ## 7. Content types
@@ -299,7 +299,7 @@ else:
     plt.tight_layout()
     plt.show()
 
-    display(ctypes)
+    display(ctypes.style.hide(axis="index"))
 ```
 
 ## 8. Tamanho de mensagens
@@ -350,7 +350,7 @@ else:
         if not subset.empty:
             wc_rows.append({"Role": role_name, "Media": f"{subset.mean():.1f}", "Mediana": f"{subset.median():.1f}", "Max": f"{subset.max()}", "N": f"{len(subset):,}"})
     if wc_rows:
-        display(pd.DataFrame(wc_rows))
+        display(pd.DataFrame(wc_rows).style.hide(axis="index"))
 ```
 
 ## 9. Tokens
@@ -437,7 +437,7 @@ if has_attachments:
         "Valor": [f"{n_with_attach:,} / {total_msgs:,} ({pct_attach:.1f}%)"]
     })
     display(attach_summary.style.hide(axis="index"))
-    display(attachments)
+    display(attachments.style.hide(axis="index"))
 ```
 
 ```{python}
@@ -495,10 +495,10 @@ if has_cp_table:
 #| code-summary: "Detalhes de projetos"
 
 if has_project_field:
-    display(projects_field)
+    display(projects_field.style.hide(axis="index"))
 
 if cp_data is not None:
-    display(cp_data)
+    display(cp_data.style.hide(axis="index"))
 ```
 
 ```{python}
@@ -556,7 +556,7 @@ if has_events_data:
     events_display["avg_duration_ms"] = events_display["avg_duration_ms"].apply(lambda x: f"{x:.0f}" if pd.notna(x) else "—")
     events_display["success_pct"] = events_display["success_pct"].apply(lambda x: f"{x:.1f}%")
     events_display["metadata_pct"] = events_display["metadata_pct"].apply(lambda x: f"{x:.1f}%")
-    display(events_display)
+    display(events_display.style.hide(axis="index"))
 ```
 
 ```{python}
@@ -696,7 +696,7 @@ if has_ai_ai:
     total_convs = interaction_types["n"].sum()
     it_display = interaction_types.copy()
     it_display["%"] = it_display["n"].apply(lambda x: f"{x / total_convs * 100:.1f}%")
-    display(it_display)
+    display(it_display.style.hide(axis="index"))
 
     # parent_session_id coverage
     parent_cov = db.query(f"""
