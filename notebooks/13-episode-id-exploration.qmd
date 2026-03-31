@@ -273,6 +273,25 @@ combinacao de delta temporal e score de similaridade:
 4. **Se incluir tudo sem janela (2.503 pares), 56% dos "episodios" sao ruido pra a pergunta
    original** (quem faz AI shopping?) — mas sao sinal pra outra pergunta (quais temas persistem?)
 
+## Nota autoetnografica (interpretacao do sujeito)
+
+O fenomeno 2 (repeticao tematica cross-plataforma ao longo de meses) nao e migração deliberada
+de plataforma nem comparative prompting lento. E o ritmo natural de um pesquisador: mergulhar
+num tema (ex: mixed methods, fundamentacao teorica), ser puxado de volta pela realidade
+(trabalho, vida), e retomar semanas ou meses depois — frequentemente em outra plataforma,
+nao por escolha deliberada mas porque o ecossistema de ferramentas mudou ou simplesmente
+porque e a ferramenta em uso naquele momento.
+
+E um padrao de **recorrencia intelectual com drift de ferramenta**: o tema e o fio condutor,
+a plataforma e circunstancial. Sem a camada autoetnografica, alguem olhando os dados de fora
+interpretaria como migracao de plataforma ou comparative prompting lento. O sujeito-pesquisador
+corrige: "larguei o tema por 2 meses porque precisei voltar pra realidade, depois retomei."
+
+Isso conecta com achados anteriores: a arqueologia tematica do notebook 10 (14 temas
+intelectuais) e o grafo genealogico do notebook 11 mostram os mesmos temas recorrentes.
+A repeticao tematica detectada aqui e a mesma coisa vista por outra lente — pelo ato de
+perguntar a mesma coisa de novo, meses depois, em outra plataforma.
+
 ## Decisao
 
 Manter janela temporal no episode_id (corte em 24h ou dia ajustado). Os 2.503 pares ficam
