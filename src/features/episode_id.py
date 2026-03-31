@@ -15,9 +15,12 @@ CONTENT_PREVIEW_LEN = 100
 MIN_CONTENT_LEN = 20
 
 
-def _get_candidate_messages(unified_dir: Path, offset_hours: int = 0) -> pd.DataFrame:
+def _get_candidate_messages(
+    unified_dir: Path, offset_hours: int = 0, messages: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """Filtra mensagens candidatas: role=user, >20 chars, human_ai."""
-    messages = pd.read_parquet(unified_dir / "messages.parquet")
+    if messages is None:
+        messages = pd.read_parquet(unified_dir / "messages.parquet")
     conversations = pd.read_parquet(unified_dir / "conversations.parquet")
 
     human_convs = set(
@@ -83,7 +86,7 @@ def _find_matches(candidates: pd.DataFrame) -> pd.DataFrame:
 
 def _make_episode_id(content: str, day) -> str:
     """Gera episode_id deterministico via sha256."""
-    raw = f"{content[:CONTENT_CLUSTER_LEN]}|{day}"
+    raw = f"{content}|{day}"
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
@@ -155,11 +158,11 @@ def compute_episodes(
 
     Returns dict com 3 DataFrames: episodes, episode_messages, messages_enriched.
     """
-    candidates = _get_candidate_messages(unified_dir, offset_hours)
+    messages = pd.read_parquet(unified_dir / "messages.parquet")
+    candidates = _get_candidate_messages(unified_dir, offset_hours, messages=messages)
     matches = _find_matches(candidates)
 
     if matches.empty:
-        messages = pd.read_parquet(unified_dir / "messages.parquet")
         messages["episode_id"] = None
         return {
             "episodes": pd.DataFrame(columns=[
@@ -175,7 +178,6 @@ def compute_episodes(
     episodes, episode_messages = _cluster_into_episodes(matches)
 
     # Denormalizar episode_id nas messages
-    messages = pd.read_parquet(unified_dir / "messages.parquet")
     if "episode_id" in messages.columns:
         messages = messages.drop(columns=["episode_id"])
 
