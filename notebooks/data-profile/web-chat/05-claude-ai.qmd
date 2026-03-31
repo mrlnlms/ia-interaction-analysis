@@ -127,6 +127,7 @@ else:
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
 
     # 2a. Volume mensal
+    msgs_time = msgs_time.dropna(subset=["year", "month"])
     msgs_time["year_month"] = msgs_time["year"].astype(int).astype(str) + "-" + msgs_time["month"].astype(int).apply(lambda x: f"{x:02d}")
     monthly = msgs_time.groupby("year_month").size().sort_index()
     axes[0, 0].bar(range(len(monthly)), monthly.values, color=COLOR)
