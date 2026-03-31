@@ -107,6 +107,10 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 | 10 | arqueologia-tematica | 14 temas intelectuais, genealogia 24/mai-3/jun |
 | 11 | grafo-genealogico | Grafo de evolucao conceitual |
 
+## ALERTA: dados curados NUNCA podem ser sobrescritos
+
+O pipeline (run_pipeline.py) substitui parquets em data/processed/ e data/unified/ a cada run. Isso e seguro pra dados parseados (sao recalculaveis). Mas dados curados manualmente (topic_id, categorizacao de projetos, correcoes) vivem em `data/curated/` e NUNCA devem ser apagados ou sobrescritos pelo pipeline. Se um passo de enrichment for adicionado ao pipeline, ele deve LER de data/curated/ e MERGEAR no unified — nunca o contrario.
+
 ## Conventions
 
 - Commits: conventional commits em portugues via `~/.claude/scripts/commit.sh`

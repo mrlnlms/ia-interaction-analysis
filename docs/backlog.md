@@ -47,12 +47,18 @@ Estado em 30/mar/2026. Atualizar conforme itens forem concluidos.
 
 ## Pendente — Enrichment
 
-Campos derivados que rodam sobre a base existente sem mudar parsers.
+Dois tipos de enrichment com arquiteturas diferentes:
 
+**Algoritmico** (recalculavel, roda no pipeline pos-merge):
 - [ ] **episode_id** — linkar os 863 pares de comparative prompting. Mesmo prompt enviado a multiplas plataformas no mesmo dia. Deteccao via rapidfuzz (>=70% similaridade, msgs user >20 chars). Pares mais frequentes: ChatGPT x Claude.ai (184), ChatGPT x Qwen (111), DeepSeek x ChatGPT (102). Analise no notebook 08.
+
+**Curado** (decisao humana, persiste em `data/curated/`, NUNCA sobrescrito pelo pipeline):
 - [ ] **topic_id** — agrupar conversas que sao continuacao do mesmo assunto em chats diferentes. Hipotese: fragmentacao por limite de contexto — usuario copia trecho final pra novo chat. Detectavel via: mesmo tema no titulo + criacao sequencial + primeiro prompt contem trecho de resposta anterior. Nota: Claude Code com 1M de contexto mudou essa dinamica — comparar pre e pos.
 - [ ] **Categorizar 606 conversas Claude.ai sem projeto** — CSV de candidatos em `data/processed/claude_ai_project_candidates.csv`. Curadoria manual usando URLs clicaveis.
-- [ ] **Enrichment layer separada** — quando houver massa critica de campos derivados, criar parquet auxiliar que le do unified e adiciona camadas. Nao poluir o schema base com campos que mudam durante EDA.
+
+**Infra:**
+- [ ] **Criar `data/curated/`** como diretorio protegido pra anotacoes humanas. Pipeline le de la e mergeia no unified, nunca apaga.
+- [ ] **Passo de enrichment no pipeline** — pos-merge: (1) recalcular campos algoritmicos, (2) mergear anotacoes curadas de data/curated/ no unified.
 
 ## Pendente — EDA com dados CLI
 
