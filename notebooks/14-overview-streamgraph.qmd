@@ -1,0 +1,175 @@
+---
+title: "Overview — Streamgraph de atividade (todas as fontes)"
+format: html
+---
+
+Versao atualizada do notebook 00, usando dados do unified (10 fontes, incluindo CLIs).
+
+```{python}
+import sys
+sys.path.insert(0, "..")
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+import numpy as np
+from pathlib import Path
+
+conversations = pd.read_parquet("../data/unified/conversations.parquet")
+
+# Filtrar human_ai pra nao distorcer com subagents
+convs = conversations[conversations["interaction_type"] == "human_ai"].copy()
+
+COLORS = {
+    "Claude Code": "#6D28D9",
+    "Claude.ai": "#7C3AED",
+    "ChatGPT": "#10a37f",
+    "Qwen": "#EAB308",
+    "DeepSeek": "#2563EB",
+    "Perplexity": "#DC2626",
+    "Gemini": "#0EA5E9",
+    "NotebookLM": "#F59E0B",
+    "Codex": "#1E40AF",
+    "Gemini CLI": "#0284C7",
+}
+
+LABELS = {
+    "claude_ai": "Claude.ai", "chatgpt": "ChatGPT", "qwen": "Qwen",
+    "deepseek": "DeepSeek", "perplexity": "Perplexity", "gemini": "Gemini",
+    "notebooklm": "NotebookLM", "claude_code": "Claude Code",
+    "codex": "Codex", "gemini_cli": "Gemini CLI",
+}
+
+convs = convs.dropna(subset=["created_at"])
+convs["source_label"] = convs["source"].map(LABELS)
+convs["week"] = convs["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
+
+plt.rcParams["figure.dpi"] = 120
+plt.rcParams["figure.facecolor"] = "white"
+
+print(f"Total: {len(convs)} conversas (human_ai)")
+print(f"Periodo: {convs['created_at'].min().date()} a {convs['created_at'].max().date()}")
+print(f"\nPor fonte:")
+print(convs["source_label"].value_counts().to_string())
+```
+
+# 1. Streamgraph — todas as fontes
+
+```{python}
+pivot = (
+    convs
+    .groupby(["week", "source_label"])
+    .size()
+    .unstack(fill_value=0)
+)
+
+full_range = pd.date_range(pivot.index.min(), pivot.index.max(), freq="W-MON")
+pivot = pivot.reindex(full_range, fill_value=0)
+pivot_smooth = pivot.rolling(window=3, center=True, min_periods=1).mean()
+
+order = pivot.sum().sort_values(ascending=False).index.tolist()
+pivot_smooth = pivot_smooth[order]
+color_list = [COLORS.get(col, "#6B7280") for col in pivot_smooth.columns]
+
+fig, ax = plt.subplots(figsize=(18, 7))
+ax.stackplot(
+    pivot_smooth.index, pivot_smooth.T.values,
+    labels=pivot_smooth.columns, colors=color_list,
+    alpha=0.85, baseline="wiggle",
+)
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_title("Atividade por plataforma de AI ao longo do tempo (human_ai)", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9, ncol=2)
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.spines["left"].set_visible(False)
+ax.tick_params(left=False)
+ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+
+# 2. Streamgraph — sem CLIs (web only)
+
+```{python}
+cli_sources = ["Claude Code", "Codex", "Gemini CLI"]
+web_only = pivot_smooth.drop(columns=[c for c in cli_sources if c in pivot_smooth.columns])
+color_list_web = [COLORS.get(col, "#6B7280") for col in web_only.columns]
+
+fig, ax = plt.subplots(figsize=(18, 7))
+ax.stackplot(
+    web_only.index, web_only.T.values,
+    labels=web_only.columns, colors=color_list_web,
+    alpha=0.85, baseline="wiggle",
+)
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_title("Atividade por plataforma web (sem CLIs)", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(web_only.index.min(), web_only.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.spines["left"].set_visible(False)
+ax.tick_params(left=False)
+ax.set_yticks([])
+plt.tight_layout()
+plt.show()
+```
+
+# 3. Stacked area — todas as fontes
+
+```{python}
+fig, ax = plt.subplots(figsize=(18, 7))
+ax.stackplot(
+    pivot_smooth.index, pivot_smooth.T.values,
+    labels=pivot_smooth.columns, colors=color_list,
+    alpha=0.85, baseline="zero",
+)
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Atividade acumulada por plataforma", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9, ncol=2)
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 4. Stacked area — sem CLIs
+
+```{python}
+fig, ax = plt.subplots(figsize=(18, 7))
+ax.stackplot(
+    web_only.index, web_only.T.values,
+    labels=web_only.columns, colors=color_list_web,
+    alpha=0.85, baseline="zero",
+)
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Conversas por semana")
+ax.set_title("Atividade acumulada por plataforma web (sem CLIs)", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(web_only.index.min(), web_only.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 5. Tabela mensal
+
+```{python}
+monthly = (
+    convs
+    .assign(month=convs["created_at"].dt.to_period("M"))
+    .groupby(["month", "source_label"])
+    .size()
+    .unstack(fill_value=0)
+)
+monthly["TOTAL"] = monthly.sum(axis=1)
+monthly
+```
