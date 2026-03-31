@@ -74,14 +74,45 @@ Os notebooks 00-11 cobrem apenas Fase 1 (7 fontes web). Precisam de atualizacao 
 
 - [ ] Sobrepor timeline do Archaeologist (392 projetos, 21 anos) com conversas AI e commits Qualia (612 backdated). Tres camadas temporais: Archaeologist (2003-2022) + parsers AI (2022-2026) + Qualia repo (2024-2026). Cruzamento previsto no `genealogia-intelectual-briefing.md` do Archaeologist, nao executado.
 
-## Pendente — Fontes complementares nao integradas
+## Pendente — Sistema de ingestao continua
 
-- [ ] **Exports manuais ChatGPT** — 19 arquivos Markdown em `~/Desktop/notion-projects/Organização Timline/GPT/`, jul-nov/2025. Complementam gap do export automatico. Formato diferente (MD com frontmatter), precisa de parser proprio ou tratamento manual.
-- [ ] **Incremental update pra fontes web** — fluxo pra atualizar dataset com chats novos sem re-processar tudo. Claude.ai ja funciona via export custom por data range (testado 30/mar). ChatGPT via extensao Chrome nao testado. Hoje o pipeline re-processa tudo (~3min), incremental so vale quando volume crescer muito.
+Hoje a base cresce por re-runs do pipeline com novos exports. O objetivo e ter formas praticas de alimentar a base ao longo do tempo, por fonte.
 
-## Pendente — Pipeline
+### Fontes web — coleta sob demanda
 
-- [ ] **Versionamento de dados** — ideia de snapshot versionado do dataset unificado. Hoje cada run do pipeline substitui os parquets em data/unified/. Nao ha historico de como a base mudou ao longo do tempo. Considerar: git tag no commit, timestamp no nome do parquet, ou DVC.
+Cada plataforma web tem um mecanismo diferente de coleta. O ideal e ter um script/artefato por fonte que, dado um input minimo (URL, data range, ou lista de IDs), coleta os dados novos e alimenta o pipeline.
+
+| Fonte | Mecanismo atual | Ideal futuro |
+|---|---|---|
+| Claude.ai | Export manual por data range (testado, funciona) | Script que recebe data range, baixa JSON, roda parser |
+| ChatGPT | Extensao Chrome (export total) | Script que recebe URLs de chats especificos |
+| Qwen | Export manual JSON | Parser detecta quais conversas sao novas vs existentes |
+| DeepSeek | Export manual JSON | Idem |
+| Perplexity | Export manual JSON | Idem |
+| Gemini | Scraper Playwright (nao tem export nativo) | Re-rodar scraper pra periodo especifico |
+| NotebookLM | Script Playwright (ja automatizado) | Ja funciona — rodar pra notebooks novos |
+
+### Fontes CLI — coleta automatica
+
+CLIs ja tem copia incremental (`scripts/copy_cli_data.py`). Dados ficam na maquina, copia so traz o novo. Se deletar do home pra liberar espaco, unified preserva.
+
+| Fonte | Mecanismo | Nota |
+|---|---|---|
+| Claude Code | copy_cli_data.py (incremental) | Snapshot preserva mesmo se deletar ~/.claude |
+| Codex | copy_cli_data.py (incremental) | Idem |
+| Gemini CLI | copy_cli_data.py (incremental) | Idem |
+
+### Fontes manuais — parser dedicado
+
+- [ ] **Exports manuais ChatGPT em Markdown** — 19 arquivos em `~/Desktop/notion-projects/Organização Timline/GPT/`, jul-nov/2025. Formato MD com frontmatter, precisa de parser proprio. Complementam gap do export automatico.
+- [ ] **Chats salvos em vault Obsidian** — formato a definir. Pode ser MD com metadados ou copypaste bruto. Precisa de parser ou script de conversao.
+- [ ] **Outros formatos futuros** — qualquer chat salvo manualmente (screenshots transcritos, emails com AI, etc.)
+
+### Infra de ingestao
+
+- [ ] **Deteccao de novidade nos parsers web** — ao receber um export completo (ex: JSON do Qwen com tudo), o parser ou um pre-processador identifica quais conversas ja estao no unified e processa so as novas. Hoje o merge acumulativo com dedup resolve isso, mas re-parsear 100% e desperdicio.
+- [ ] **Script de ingestao por URL** — dado uma URL de chat (ex: claude.ai/chat/uuid), abrir navegador via Playwright, exportar a conversa, e alimentar o pipeline. Candidato pra Claude.ai e ChatGPT.
+- [ ] **Versionamento de dados** — snapshot versionado do unified. Hoje o merge acumula mas nao ha historico de quando cada dado entrou. Considerar: timestamp de ingestao por registro, git tag por run, ou DVC.
 
 ---
 
