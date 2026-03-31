@@ -129,6 +129,8 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 - **Projetos Claude.ai deletados** — "Second Brain" e "Heatmaps" deletados pelo usuario, "How to use Claude" e lixo. Permanecem no raw, ignorados no pipeline.
 - **Subagents como fenomeno** — 98.7% das sessoes Claude Code usam delegacao. 1.767 sessoes AI-AI. Padrao de trabalho: humano decide, AI orquestra, subagents executam. Lente pra analise de agentividade e automacao.
 - **Metodo invariante** — "desestruturado → pipeline → padroes → nomeacao" — mesmo gesto em todos os projetos (Archaeologist, Qualia, este). Possivel achado transversal.
+- **episode_id sem janela temporal** — rodar sem restricao de dia encontra 2.503 pares (vs 894 com mesmo dia). 64.3% dos pares sao cross-day, mediana de 15 dias entre prompts. Janela de dia escondia 2/3 dos episodios. Dados em `data/unified/episode_matches_no_window.parquet`. Performance: 3.9 min pra 135M comparacoes (viavel). Proximo passo: atualizar modulo pra rodar sem janela.
+- **Cross-pollination entre plataformas** — ideia: rastrear como outputs de um chat viram inputs em outro (prompt reutilizado, resposta copiada como contexto, resultado de web que vira prompt em CLI, conteudo que entra em projects). Sinal de como o usuario "metaboliza" respostas de AI entre ferramentas. Complementa episode_id (que detecta o mesmo prompt) com a direcao do fluxo de conteudo.
 
 ---
 
