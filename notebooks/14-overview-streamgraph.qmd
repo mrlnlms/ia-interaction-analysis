@@ -21,16 +21,16 @@ conversations = pd.read_parquet("../data/unified/conversations.parquet")
 convs = conversations[conversations["interaction_type"] == "human_ai"].copy()
 
 COLORS = {
-    "Claude Code": "#6D28D9",
-    "Claude.ai": "#7C3AED",
-    "ChatGPT": "#10a37f",
-    "Qwen": "#EAB308",
-    "DeepSeek": "#2563EB",
-    "Perplexity": "#DC2626",
-    "Gemini": "#0EA5E9",
-    "NotebookLM": "#F59E0B",
-    "Codex": "#1E40AF",
-    "Gemini CLI": "#0284C7",
+    "Claude.ai": "#7C3AED",      # roxo
+    "Claude Code": "#C084FC",     # lilas claro
+    "ChatGPT": "#10a37f",         # verde
+    "Qwen": "#EAB308",            # amarelo
+    "DeepSeek": "#2563EB",        # azul
+    "Perplexity": "#DC2626",      # vermelho
+    "Gemini": "#0EA5E9",          # ciano
+    "NotebookLM": "#F97316",      # laranja
+    "Codex": "#1E3A5F",           # azul escuro/navy
+    "Gemini CLI": "#BE185D",      # rosa escuro
 }
 
 LABELS = {
@@ -227,7 +227,116 @@ plt.tight_layout()
 plt.show()
 ```
 
-# 7. Tabela mensal
+# 7. Com subagents (human_ai + ai_ai)
+
+```{python}
+all_convs = conversations.dropna(subset=["created_at"]).copy()
+all_convs["source_label"] = all_convs["source"].map(LABELS)
+all_convs["week"] = all_convs["created_at"].dt.to_period("W").apply(lambda p: p.start_time)
+all_convs["type"] = all_convs["interaction_type"].map({"human_ai": "Human-AI", "ai_ai": "Subagent"})
+
+print(f"Total com subagents: {len(all_convs)}")
+print(f"  Human-AI: {(all_convs['interaction_type'] == 'human_ai').sum()}")
+print(f"  Subagents: {(all_convs['interaction_type'] == 'ai_ai').sum()}")
+```
+
+## 7a. Human-AI vs Subagents ao longo do tempo
+
+```{python}
+pivot_type = (
+    all_convs
+    .groupby(["week", "type"])
+    .size()
+    .unstack(fill_value=0)
+)
+full_range_type = pd.date_range(pivot_type.index.min(), pivot_type.index.max(), freq="W-MON")
+pivot_type = pivot_type.reindex(full_range_type, fill_value=0)
+pivot_type_smooth = pivot_type.rolling(window=3, center=True, min_periods=1).mean()
+
+fig, ax = plt.subplots(figsize=(18, 5))
+ax.stackplot(
+    pivot_type_smooth.index, pivot_type_smooth.T.values,
+    labels=pivot_type_smooth.columns,
+    colors=["#2563EB", "#DC2626"], alpha=0.8, baseline="zero",
+)
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Sessoes por semana")
+ax.set_title("Human-AI (azul) vs Subagents (vermelho)", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(pivot_type_smooth.index.min(), pivot_type_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 7b. Stacked area — todas as fontes com subagents
+
+```{python}
+pivot_all = (
+    all_convs
+    .groupby(["week", "source_label"])
+    .size()
+    .unstack(fill_value=0)
+)
+full_range_all = pd.date_range(pivot_all.index.min(), pivot_all.index.max(), freq="W-MON")
+pivot_all = pivot_all.reindex(full_range_all, fill_value=0)
+pivot_all_smooth = pivot_all.rolling(window=3, center=True, min_periods=1).mean()
+
+order_all = pivot_all.sum().sort_values(ascending=False).index.tolist()
+pivot_all_smooth = pivot_all_smooth[order_all]
+color_list_all = [COLORS.get(col, "#6B7280") for col in pivot_all_smooth.columns]
+
+fig, ax = plt.subplots(figsize=(18, 7))
+ax.stackplot(
+    pivot_all_smooth.index, pivot_all_smooth.T.values,
+    labels=pivot_all_smooth.columns, colors=color_list_all,
+    alpha=0.85, baseline="zero",
+)
+
+total_all = pivot_all_smooth.sum(axis=1)
+ax.plot(pivot_all_smooth.index, total_all, color="black", linewidth=1.5, alpha=0.8, label="Total")
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Sessoes por semana")
+ax.set_title("Todas as fontes incluindo subagents — volume real total", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9, ncol=2)
+ax.set_xlim(pivot_all_smooth.index.min(), pivot_all_smooth.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+## 7c. Volume: human_ai vs com subagents (comparacao)
+
+```{python}
+fig, ax = plt.subplots(figsize=(18, 5))
+
+total_human = pivot_smooth.sum(axis=1)
+total_all = pivot_all_smooth.sum(axis=1)
+
+ax.fill_between(total_all.index, total_all, alpha=0.3, color="#DC2626", label="Com subagents")
+ax.plot(total_all.index, total_all, color="#DC2626", linewidth=1.5, alpha=0.8)
+
+ax.fill_between(total_human.index, total_human, alpha=0.3, color="#2563EB", label="Só human_ai")
+ax.plot(total_human.index, total_human, color="#2563EB", linewidth=1.5, alpha=0.8)
+
+ax.xaxis.set_major_formatter(mdates.DateFormatter("%b\n%Y"))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=2))
+ax.set_ylabel("Sessoes por semana")
+ax.set_title("Impacto dos subagents no volume total", fontsize=14, fontweight="bold")
+ax.legend(loc="upper left", framealpha=0.9)
+ax.set_xlim(total_all.index.min(), total_all.index.max())
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+# 8. Tabela mensal
 
 ```{python}
 monthly = (
