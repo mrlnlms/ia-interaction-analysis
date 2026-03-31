@@ -12,7 +12,7 @@ Estudo longitudinal N=1 de interacao humano-AI (~192k mensagens, dez/2022-mar/20
 # Setup
 python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
 
-# Tests (118 testes, 14 arquivos)
+# Tests (153 testes, 16 arquivos)
 pytest                           # todos
 pytest tests/parsers/ -v         # so parsers (10 fontes)
 pytest tests/test_db.py -v       # so DuckDB
@@ -37,7 +37,7 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 ```
 
 - **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ToolEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity, gemini, notebooklm, codex, gemini_cli
-- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 (7 parsers web) + Fase 2 (3 parsers CLI) = 10 parsers
+- **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 (7 parsers web) + Fase 2 (3 parsers CLI) + Fase 3 (3 parsers manual) = 13 parsers
 - **DuckDB:** `src/db.py` (DuckDBManager) registra parquets como views, queries retornam DataFrames
 - **Merge:** `src/merge.py` concatena parquets de `data/processed/` em `data/unified/`
 - **Pipeline:** `scripts/run_pipeline.py` orquestra parsers + merge em sequencia
@@ -66,6 +66,18 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 | Gemini CLI | `data/raw/Gemini CLI Data/` (live, copia incremental) | 11 | 182 | 86 | mar/2026 | Parser completo |
 
 Subagents do Claude Code tem `interaction_type=ai_ai` e `parent_session_id` apontando pro parent. Filtrar com `WHERE interaction_type = 'human_ai'` pra analises sem distorcao.
+
+### Fase 3 — Manual Saves (pendente parsing)
+
+Conversas AI salvas manualmente no filesystem, resgatadas em 31/mar/2026. Inventario em `docs/research/inventario-txt-filesystem.md`.
+
+| Formato | Localizacao | Arquivos | Periodo | Status |
+|---|---|---|---|---|
+| Clippings Obsidian (MD+YAML) | `data/raw/Manual Saves/clippings-obsidian/` | 21 (20 ChatGPT + 1 Claude.ai) | mai-nov/2025 | Parser completo |
+| Copypaste web (TXT bruto) | `data/raw/Manual Saves/copypaste-web/` | 5 (Claude, GPT, Gemini x2, Qwen) | dez/2025 | Parser completo |
+| Terminal Claude Code (TXT) | `data/raw/Manual Saves/terminal-claude-code/` | 3 sessoes pre-pipeline | fev/2026 | Parser completo |
+
+18 dos 20 clippings ChatGPT caem no gap jul-set/2025 da extensao Chrome. Os 5 copypaste-web sao um episodio de comparative prompting (mesmo prompt pra 4 AIs).
 
 ### ChatGPT — Duas fontes complementares
 

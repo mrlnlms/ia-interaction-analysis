@@ -105,11 +105,28 @@ CLIs ja tem copia incremental (`scripts/copy_cli_data.py`). Dados ficam na maqui
 | Codex | copy_cli_data.py (incremental) | Idem |
 | Gemini CLI | copy_cli_data.py (incremental) | Idem |
 
-### Fontes manuais — parser dedicado
+### Fontes manuais — parsers dedicados
 
-- [ ] **Exports manuais ChatGPT em Markdown** — 19 arquivos em `~/Desktop/notion-projects/Organização Timline/GPT/`, jul-nov/2025. Formato MD com frontmatter, precisa de parser proprio. Complementam gap do export automatico.
-- [ ] **Chats salvos em vault Obsidian** — formato a definir. Pode ser MD com metadados ou copypaste bruto. Precisa de parser ou script de conversao.
-- [ ] **Outros formatos futuros** — qualquer chat salvo manualmente (screenshots transcritos, emails com AI, etc.)
+Arquivos resgatados do filesystem em 31/mar/2026. Inventario completo em `docs/research/inventario-txt-filesystem.md` (67 arquivos analisados, 29 unicos copiados). Dados em `data/raw/Manual Saves/` organizados por formato.
+
+**Formato A — Clippings Obsidian** (`data/raw/Manual Saves/clippings-obsidian/`, 21 arquivos):
+- [x] Inventariar e copiar pro projeto
+- [x] **Parser `clippings_obsidian.py`** — ler frontmatter YAML (source URL, created, author) + separar turnos do corpo markdown. 20 ChatGPT novos (18 no gap jul-set/2025) + 1 Claude.ai ja integrado. Cada arquivo = 1 conversa. `conversation_id` extraivel da URL no campo `source`. Output: conversations + messages parquet.
+
+**Formato B — Copypaste de chats web** (`data/raw/Manual Saves/copypaste-web/`, 5 arquivos):
+- [x] Inventariar e copiar pro projeto
+- [x] **Parser `copypaste_web.py`** — heuristica pra separar turnos por fonte (marcadores tipo "ChatGPT said:", blocos de codigo, etc). 5 arquivos de dez/2025: CLAUDE.txt, GPT.txt, GEMINI-hello.txt, GEMINI-marlooon.txt, QWEEN.txt. Episodio de comparative prompting (clustering WhatsApp). Sem URL, sem timestamp por msg — data do filesystem como referencia.
+
+**Formato C — Terminal Claude Code** (`data/raw/Manual Saves/terminal-claude-code/`, 3 arquivos):
+- [x] Inventariar e copiar pro projeto
+- [x] **Parser `terminal_claude_code.py`** — extrair turnos do formato renderizado do terminal (header com versao/dir, blocos de tool use, respostas). 3 sessoes pre-pipeline (fev/2026) cujo JSONL original foi perdido. Sem timestamps por msg — data do nome do arquivo.
+
+**Integrar no pipeline:**
+- [x] Registrar os 3 parsers em `run_pipeline.py`
+- [x] Testes pra cada parser
+- [x] Merge no unified com dedup (clippings do Claude.ai #47 ja existe — dedup por conversation_id)
+
+**Reutilizavel:** os parsers suportam novos arquivos nos mesmos formatos. Se o usuario salvar mais clippings ou copypaste no futuro, basta colocar em `data/raw/Manual Saves/` e re-rodar o pipeline.
 
 ### Infra de ingestao
 
@@ -150,16 +167,16 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 
 ---
 
-## Base atual (30/mar/2026)
+## Base atual (31/mar/2026)
 
 | Metrica | Valor |
 |---|---|
-| Fontes | 10 |
-| Conversas (human_ai) | 3.173 |
+| Fontes | 13 |
+| Conversas (human_ai) | 3.202 |
 | Conversas (ai_ai / subagents) | 1.767 |
-| Total conversas | 4.940 |
-| Total mensagens | 160.501 |
+| Total conversas | 4.969 |
+| Total mensagens | 160.814 |
 | Total tool events | 80.487 |
 | Projetos linkados | 130 (82 Claude.ai + 48 ChatGPT) |
 | Periodo | dez/2022 - mar/2026 |
-| Testes | 118 |
+| Testes | 153 |
