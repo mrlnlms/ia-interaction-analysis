@@ -75,7 +75,7 @@ if msgs_time.empty:
     from IPython.display import Markdown
     display(Markdown("::: {.callout-note}\nSem dados temporais.\n:::"))
 else:
-    fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+    fig, axes = plt.subplots(2, 2, figsize=(7, 5.5))
 
     # 2a. Volume mensal
     msgs_time = msgs_time.dropna(subset=["year", "month"])
@@ -145,7 +145,7 @@ else:
         ratio_df = pd.DataFrame({"Metrica": ["Ratio user:assistant"], "Valor": [f"1:{asst_n[0] / user_n[0]:.2f}"]})
         display(ratio_df.style.hide(axis="index"))
 
-    fig, ax = plt.subplots(figsize=(6, 3))
+    fig, ax = plt.subplots(figsize=(7, 3.5))
     role_colors = {"user": "#3B82F6", "assistant": "#10B981", "system": "#F59E0B"}
     colors = [role_colors.get(r, "#999") for r in roles["role"]]
     ax.barh(roles["role"], roles["n"], color=colors)
@@ -175,7 +175,7 @@ if convs.empty:
     from IPython.display import Markdown
     display(Markdown("::: {.callout-note}\nSem dados de conversas.\n:::"))
 else:
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    fig, axes = plt.subplots(1, 2, figsize=(7, 3.5))
 
     # Duracao
     valid_dur = convs["duration_hours"].dropna()
@@ -229,7 +229,7 @@ Sem dados de modelo para {NOTEBOOK_TITLE} no export atual.
 """))
 else:
     n_models = len(models)
-    fig, ax = plt.subplots(figsize=(10, max(3, n_models * 0.4)))
+    fig, ax = plt.subplots(figsize=(7, max(3, n_models * 0.4)))
     ax.barh(models["model"], models["n"], color=COLOR)
     ax.set_xlabel("Mensagens")
     ax.set_title(f"{NOTEBOOK_TITLE} — Mensagens por modelo")
@@ -262,7 +262,7 @@ Sem dados de modo para {NOTEBOOK_TITLE} no export atual.
 :::
 """))
 else:
-    fig, ax = plt.subplots(figsize=(8, max(3, len(modes) * 0.5)))
+    fig, ax = plt.subplots(figsize=(7, max(3, len(modes) * 0.4)))
     ax.barh(modes["mode"], modes["n"], color=COLOR)
     ax.set_xlabel("Conversas")
     ax.set_title(f"{NOTEBOOK_TITLE} — Conversas por modo")
@@ -291,7 +291,7 @@ if ctypes.empty:
     display(Markdown("::: {.callout-note}\nSem dados de content_types.\n:::"))
 else:
     n_types = len(ctypes)
-    fig, ax = plt.subplots(figsize=(10, max(3, n_types * 0.4)))
+    fig, ax = plt.subplots(figsize=(7, max(3, n_types * 0.4)))
     ax.barh(ctypes["content_type"], ctypes["n"], color=COLOR)
     ax.set_xlabel("Mensagens")
     ax.set_title(f"{NOTEBOOK_TITLE} — Mensagens por content_type")
@@ -318,7 +318,7 @@ if msg_sizes.empty:
     from IPython.display import Markdown
     display(Markdown("::: {.callout-note}\nSem dados de word_count.\n:::"))
 else:
-    fig, ax = plt.subplots(figsize=(10, 4))
+    fig, ax = plt.subplots(figsize=(7, 3.5))
 
     user_wc = msg_sizes.loc[msg_sizes["role"] == "user", "word_count"]
     asst_wc = msg_sizes.loc[msg_sizes["role"] == "assistant", "word_count"]
@@ -373,7 +373,7 @@ has_tokens = not tokens.empty
 #| code-summary: "Histograma de tokens"
 
 if has_tokens:
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    fig, axes = plt.subplots(1, 2, figsize=(7, 3.5))
     for idx, role_name in enumerate(["user", "assistant"]):
         subset = tokens.loc[tokens["role"] == role_name, "token_count"]
         if not subset.empty:
@@ -543,7 +543,7 @@ if has_events:
 
 if has_events_data:
     n_tools = len(events_summary)
-    fig, ax = plt.subplots(figsize=(10, max(3, n_tools * 0.4)))
+    fig, ax = plt.subplots(figsize=(7, max(3, n_tools * 0.4)))
     ax.barh(events_summary["tool_name"].fillna("(sem nome)"), events_summary["n"], color=COLOR)
     ax.set_xlabel("Eventos")
     ax.set_title(f"{NOTEBOOK_TITLE} — Eventos por ferramenta")
@@ -649,7 +649,7 @@ if has_thinking:
     })
     display(thinking_stats.style.hide(axis="index"))
 
-    fig, ax = plt.subplots(figsize=(10, 4))
+    fig, ax = plt.subplots(figsize=(7, 3.5))
     ax.hist(thinking["thinking_len"], bins=30, color=COLOR, edgecolor="white")
     ax.set_xlabel("Caracteres")
     ax.set_ylabel("Mensagens")

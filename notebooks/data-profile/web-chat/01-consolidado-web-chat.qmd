@@ -6,6 +6,7 @@ format:
     toc-depth: 3
     code-fold: true
     embed-resources: true
+    css: ../_style.css
 execute:
   warning: false
   echo: true
@@ -53,7 +54,7 @@ db = DuckDBManager(_project_root / "data" / "unified")
 available_tables = db.tables()
 
 # --- Estilo ---
-plt.rcParams["figure.dpi"] = 120
+plt.rcParams["figure.dpi"] = 100
 plt.rcParams["figure.facecolor"] = "white"
 ```
 
