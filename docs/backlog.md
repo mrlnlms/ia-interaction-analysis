@@ -39,43 +39,71 @@ Estado em 30/mar/2026. Atualizar conforme itens forem concluidos.
 
 ### Documentacao
 
-- [x] `docs/pipeline-overview.md` — como funciona o pipeline (pra nao-tecnicos)
-- [x] `docs/research/inventario-fontes.md` — detalhes de cada fonte
+- [x] `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
+- [x] `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - [x] `docs/research/fundamentacao-teorica.md` — CA, HAI, autoetnografia
 
 ---
 
-## Pendente
+## Pendente — Enrichment
 
-### Enrichment — campos derivados
+Campos derivados que rodam sobre a base existente sem mudar parsers.
 
-Campos que podem ser calculados/derivados sobre a base existente sem mudar parsers.
+- [ ] **episode_id** — linkar os 863 pares de comparative prompting. Mesmo prompt enviado a multiplas plataformas no mesmo dia. Deteccao via rapidfuzz (>=70% similaridade, msgs user >20 chars). Pares mais frequentes: ChatGPT x Claude.ai (184), ChatGPT x Qwen (111), DeepSeek x ChatGPT (102). Analise no notebook 08.
+- [ ] **topic_id** — agrupar conversas que sao continuacao do mesmo assunto em chats diferentes. Hipotese: fragmentacao por limite de contexto — usuario copia trecho final pra novo chat. Detectavel via: mesmo tema no titulo + criacao sequencial + primeiro prompt contem trecho de resposta anterior. Nota: Claude Code com 1M de contexto mudou essa dinamica — comparar pre e pos.
+- [ ] **Categorizar 606 conversas Claude.ai sem projeto** — CSV de candidatos em `data/processed/claude_ai_project_candidates.csv`. Curadoria manual usando URLs clicaveis.
+- [ ] **Enrichment layer separada** — quando houver massa critica de campos derivados, criar parquet auxiliar que le do unified e adiciona camadas. Nao poluir o schema base com campos que mudam durante EDA.
 
-- [ ] **episode_id** — linkar os 863 pares de comparative prompting detectados no EDA. Mesmo prompt enviado a multiplas plataformas no mesmo periodo. Usa rapidfuzz (>=70% similaridade). Permite analise de "como diferentes AIs respondem ao mesmo prompt".
-- [ ] **topic_id** — agrupar conversas que sao continuacao do mesmo assunto em chats diferentes (fragmentacao de contexto). Requer heuristica por titulo + proximidade temporal.
-- [ ] **Categorizar 606 conversas Claude.ai sem projeto** — CSV de candidatos ja gerado em `data/processed/claude_ai_project_candidates.csv`. Curadoria manual usando URLs clicaveis.
+## Pendente — EDA com dados CLI
 
-### EDA com dados CLI
-
-Os notebooks 00-11 cobrem apenas Fase 1 (7 fontes web). Precisa de notebooks novos ou atualizados pra incluir as 3 fontes CLI e os subagents.
+Os notebooks 00-11 cobrem apenas Fase 1 (7 fontes web). Precisam de atualizacao pra incluir as CLIs.
 
 - [ ] Streamgraph atualizado com 10 fontes
 - [ ] Padroes de uso de ferramentas: quais tools, frequencia, duracao (80k tool events)
-- [ ] Analise de subagents: padroes de delegacao, modelos usados (opus vs haiku), profundidade de nesting
+- [ ] Analise de subagents: padroes de delegacao AI-AI, modelos usados (opus vs haiku vs sonnet), profundidade de nesting, tipos de trabalho delegado
 - [ ] Distribuicao de tokens por fonte CLI (Gemini CLI e Claude Code tem; Codex nao)
+- [ ] Comparative prompting expandido — incluir CLIs na deteccao
 
-### Cruzamento temporal
+## Pendente — Cruzamento temporal
 
-- [ ] Sobrepor timeline do Archaeologist (392 projetos, 21 anos de codigo) com conversas AI e commits Qualia (612 backdated). Objetivo: visualizar a evolucao da pratica de programacao antes e depois de AI.
+- [ ] Sobrepor timeline do Archaeologist (392 projetos, 21 anos) com conversas AI e commits Qualia (612 backdated). Tres camadas temporais: Archaeologist (2003-2022) + parsers AI (2022-2026) + Qualia repo (2024-2026). Cruzamento previsto no `genealogia-intelectual-briefing.md` do Archaeologist, nao executado.
 
-### Lacunas conhecidas (nao bloqueiam, mas podem ser revisitadas)
+## Pendente — Fontes complementares nao integradas
 
-- [ ] DeepSeek: attachments em 44 msgs nao extraidos do raw
-- [ ] Qwen: token counts e reasoning_content nativos no raw, nao extraidos
-- [ ] Claude.ai model: campo existe mas pode ser None no export
-- [ ] Codex: tokens absolutos nao disponiveis (so rate limits %)
-- [ ] ChatGPT: gap mai-out/2025 no export da extensao Chrome
-- [ ] NotebookLM: 2 notebooks inacessiveis (compartilhados com acesso revogado)
+- [ ] **Exports manuais ChatGPT** — 19 arquivos Markdown em `~/Desktop/notion-projects/Organização Timline/GPT/`, jul-nov/2025. Complementam gap do export automatico. Formato diferente (MD com frontmatter), precisa de parser proprio ou tratamento manual.
+- [ ] **Incremental update pra fontes web** — fluxo pra atualizar dataset com chats novos sem re-processar tudo. Claude.ai ja funciona via export custom por data range (testado 30/mar). ChatGPT via extensao Chrome nao testado. Hoje o pipeline re-processa tudo (~3min), incremental so vale quando volume crescer muito.
+
+## Pendente — Pipeline
+
+- [ ] **Versionamento de dados** — ideia de snapshot versionado do dataset unificado. Hoje cada run do pipeline substitui os parquets em data/unified/. Nao ha historico de como a base mudou ao longo do tempo. Considerar: git tag no commit, timestamp no nome do parquet, ou DVC.
+
+---
+
+## Fios soltos (ideias e achados pra revisitar)
+
+Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem virar algo.
+
+- **Literate Programming** — conceito apresentado pelo Claude em 23/nov/2025 durante WhatsApp Wrangler. Knuth 1984 → Sweave → knitr → RMarkdown → Quarto. Nunca mais reapareceu nos chats mas e constitutivo do trabalho (este projeto e literate programming na pratica). Potencial ponte entre design e data science.
+- **Export friction OpenAI** — achado etnografico: friccao extrema pra exportar dados, dark pattern, 87% dos dados invisiveis sem workaround. Documentado no diario.
+- **2 DALL-E standalone sem URL** — imagens no zip do export OpenAI, nao abertas. Verificar se vale manter no dataset.
+- **Projetos Claude.ai deletados** — "Second Brain" e "Heatmaps" deletados pelo usuario, "How to use Claude" e lixo. Permanecem no raw, ignorados no pipeline.
+- **Subagents como fenomeno** — 98.7% das sessoes Claude Code usam delegacao. 1.767 sessoes AI-AI. Padrao de trabalho: humano decide, AI orquestra, subagents executam. Lente pra analise de agentividade e automacao.
+- **Metodo invariante** — "desestruturado → pipeline → padroes → nomeacao" — mesmo gesto em todos os projetos (Archaeologist, Qualia, este). Possivel achado transversal.
+
+---
+
+## Lacunas conhecidas nos dados (nao bloqueiam)
+
+| Fonte | Lacuna | Impacto |
+|---|---|---|
+| DeepSeek | Attachments em 44 msgs nao extraidos | Baixo — texto principal preservado |
+| Qwen | Token counts e reasoning_content nativos no raw | Medio — enriqueceria analise |
+| Claude.ai | Model pode ser None no export | Baixo — campo extraido quando disponivel |
+| Codex | Tokens absolutos nao disponiveis (so rate limits %) | Medio — sem analise de custo |
+| ChatGPT | Gap mai-out/2025 no export Chrome | Medio — exports manuais MD compensam parcialmente |
+| NotebookLM | 2 notebooks inacessiveis (compartilhados) | Baixo — 147/149 ok |
+| Copilot/Bing | Dados permanentemente perdidos (retencao 90 dias) | Alto — irrecuperavel |
+| Cursor IDE | Sessoes perdidas, 1 transcript sobreviveu | Alto — irrecuperavel |
 
 ---
 
