@@ -119,6 +119,16 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 | 10 | arqueologia-tematica | 14 temas intelectuais, genealogia 24/mai-3/jun |
 | 11 | grafo-genealogico | Grafo de evolucao conceitual |
 
+### Data-profile (data-profile/)
+
+| # | Notebook | Conteudo |
+|---|---|---|
+| 00 | consolidado-geral | Profiling descritivo — todas as 10 fontes |
+| 01 | consolidado-web-chat | Profiling — 6 fontes web-chat |
+| 02 | consolidado-web-rag | Profiling — NotebookLM (3 contas) |
+| 03 | consolidado-cli | Profiling — 3 fontes CLI |
+| 04-13 | por ferramenta | Profiling individual por fonte + subcontas |
+
 ## ALERTA: dados curados NUNCA podem ser sobrescritos
 
 O pipeline (run_pipeline.py) substitui parquets em data/processed/ e data/unified/ a cada run. Isso e seguro pra dados parseados (sao recalculaveis). Mas dados curados manualmente (topic_id, categorizacao de projetos, correcoes) vivem em `data/curated/` e NUNCA devem ser apagados ou sobrescritos pelo pipeline. Se um passo de enrichment for adicionado ao pipeline, ele deve LER de data/curated/ e MERGEAR no unified — nunca o contrario.

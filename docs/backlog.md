@@ -37,6 +37,11 @@ Estado em 30/mar/2026. Atualizar conforme itens forem concluidos.
 - [x] Arqueologia tematica: 14 temas, genealogia 24/mai-3/jun
 - [x] Grafo genealogico conceitual
 
+### Data-profile (notebooks data-profile/00-13)
+
+- [x] Profiling descritivo consolidado (6 fontes web-chat + NotebookLM + 3 CLIs)
+- [x] Profiling individual por ferramenta + subcontas
+
 ### Documentacao
 
 - [x] `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
