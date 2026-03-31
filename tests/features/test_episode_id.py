@@ -97,3 +97,66 @@ def test_find_matches_no_matches():
     })
     matches = _find_matches(candidates)
     assert len(matches) == 0
+
+
+def test_cluster_into_episodes():
+    from src.features.episode_id import _cluster_into_episodes
+    matches = pd.DataFrame({
+        "day": [pd.Timestamp("2026-01-15").date()] * 3,
+        "source_a": ["claude_ai", "claude_ai", "chatgpt"],
+        "source_b": ["chatgpt", "qwen", "qwen"],
+        "pair_score": [95, 92, 90],
+        "msg_id_a": ["m1", "m1", "m2"],
+        "msg_id_b": ["m2", "m4", "m4"],
+        "content_a": ["Explain how transformers work"] * 3,
+        "content_b": ["Explain how transformers work"] * 3,
+    })
+
+    episodes, episode_messages = _cluster_into_episodes(matches)
+    assert len(episodes) == 1
+    assert episodes.iloc[0]["message_count"] == 3
+    assert "content_preview" in episodes.columns
+    assert "episode_id" in episodes.columns
+    # episode_messages: 3 pares (m1-m2, m1-m4, m2-m4)
+    assert len(episode_messages) == 3
+    assert "msg_id_a" in episode_messages.columns
+    assert "msg_id_b" in episode_messages.columns
+
+
+def test_cluster_separates_different_prompts():
+    from src.features.episode_id import _cluster_into_episodes
+    matches = pd.DataFrame({
+        "day": [pd.Timestamp("2026-01-15").date()] * 2,
+        "source_a": ["claude_ai", "claude_ai"],
+        "source_b": ["chatgpt", "chatgpt"],
+        "pair_score": [95, 88],
+        "msg_id_a": ["m1", "m3"],
+        "msg_id_b": ["m2", "m4"],
+        "content_a": [
+            "Explain how transformers work in neural networks",
+            "Recipe for chocolate cake with ganache",
+        ],
+        "content_b": [
+            "Explain how transformers work in neural networks",
+            "Recipe for chocolate cake with ganache",
+        ],
+    })
+    episodes, episode_messages = _cluster_into_episodes(matches)
+    assert len(episodes) == 2
+
+
+def test_episode_id_is_deterministic():
+    from src.features.episode_id import _cluster_into_episodes
+    matches = pd.DataFrame({
+        "day": [pd.Timestamp("2026-01-15").date()],
+        "source_a": ["claude_ai"],
+        "source_b": ["chatgpt"],
+        "pair_score": [95],
+        "msg_id_a": ["m1"],
+        "msg_id_b": ["m2"],
+        "content_a": ["Explain transformers"],
+        "content_b": ["Explain transformers"],
+    })
+    ep1, _ = _cluster_into_episodes(matches)
+    ep2, _ = _cluster_into_episodes(matches)
+    assert ep1.iloc[0]["episode_id"] == ep2.iloc[0]["episode_id"]
