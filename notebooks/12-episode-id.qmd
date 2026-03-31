@@ -51,7 +51,7 @@ Roda `compute_episodes` com offsets de 0-6h pra descobrir o melhor corte de dia.
 
 ```{python}
 results = []
-prev_pairs = set()
+all_seen_pairs = set()
 
 for offset in range(7):
     result = compute_episodes(UNIFIED_DIR, offset_hours=offset)
@@ -62,16 +62,16 @@ for offset in range(7):
     for _, row in ep_msgs.iterrows():
         current_pairs.add(frozenset([row["msg_id_a"], row["msg_id_b"]]))
 
-    new_pairs = current_pairs - prev_pairs if offset > 0 else set()
+    new_pairs = current_pairs - all_seen_pairs if offset > 0 else set()
+    all_seen_pairs |= current_pairs
 
     results.append({
         "offset_hours": offset,
         "total_episodes": len(episodes),
         "total_pairs": len(ep_msgs),
         "new_pairs": len(new_pairs) if offset > 0 else None,
+        "cumulative_pairs": len(all_seen_pairs),
     })
-
-    prev_pairs = current_pairs
 
 validation_df = pd.DataFrame(results)
 print("=== Impacto do offset no corte de dia ===\n")
@@ -79,7 +79,7 @@ print(validation_df.to_string(index=False))
 ```
 
 ```{python}
-fig, axes = plt.subplots(1, 2, figsize=(14, 4))
+fig, axes = plt.subplots(1, 3, figsize=(16, 4))
 
 axes[0].bar(validation_df["offset_hours"], validation_df["total_pairs"], color="#7C3AED", alpha=0.8)
 axes[0].set_xlabel("Offset (horas)")
@@ -91,10 +91,17 @@ axes[0].spines["right"].set_visible(False)
 new_p = validation_df["new_pairs"].fillna(0)
 axes[1].bar(validation_df["offset_hours"], new_p, color="#2563EB", alpha=0.8)
 axes[1].set_xlabel("Offset (horas)")
-axes[1].set_ylabel("Pares novos")
-axes[1].set_title("Pares novos adicionados por offset", fontweight="bold")
+axes[1].set_ylabel("Pares novos (vs todos anteriores)")
+axes[1].set_title("Pares ineditos por offset", fontweight="bold")
 axes[1].spines["top"].set_visible(False)
 axes[1].spines["right"].set_visible(False)
+
+axes[2].plot(validation_df["offset_hours"], validation_df["cumulative_pairs"], color="#DC2626", marker="o")
+axes[2].set_xlabel("Offset (horas)")
+axes[2].set_ylabel("Pares acumulados")
+axes[2].set_title("Total acumulado (uniao de todos offsets)", fontweight="bold")
+axes[2].spines["top"].set_visible(False)
+axes[2].spines["right"].set_visible(False)
 
 plt.tight_layout()
 plt.show()

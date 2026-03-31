@@ -17,7 +17,7 @@ OUTPUT_CSV = UNIFIED_DIR / "episode_window_validation.csv"
 
 def main():
     results = []
-    prev_pairs = set()
+    all_seen_pairs = set()
 
     for offset in range(7):
         result = compute_episodes(UNIFIED_DIR, offset_hours=offset)
@@ -30,16 +30,16 @@ def main():
         for _, row in ep_msgs.iterrows():
             current_pairs.add(frozenset([row["msg_id_a"], row["msg_id_b"]]))
 
-        new_pairs = current_pairs - prev_pairs if offset > 0 else set()
+        new_pairs = current_pairs - all_seen_pairs if offset > 0 else set()
+        all_seen_pairs |= current_pairs
 
         results.append({
             "offset_hours": offset,
             "total_episodes": len(episodes),
             "total_pairs": len(ep_msgs),
             "new_pairs": len(new_pairs) if offset > 0 else "-",
+            "cumulative_pairs": len(all_seen_pairs),
         })
-
-        prev_pairs = current_pairs
 
     df = pd.DataFrame(results)
     print("\n=== Validacao de janela temporal (episode_id) ===\n")
