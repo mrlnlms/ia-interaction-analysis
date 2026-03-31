@@ -39,16 +39,19 @@ coverage = db.query(f"""
 """)
 
 total = coverage["total"].iloc[0]
-print(f"=== {NOTEBOOK_TITLE} — Overview ===")
-print(f"Conversas: {n_convs:,}")
-print(f"Mensagens: {n_msgs:,}")
-print(f"Tool events: {n_events:,}")
-print(f"Periodo: {date_range['min_date'].iloc[0]} — {date_range['max_date'].iloc[0]}")
-print()
-print("Cobertura de campos:")
+
+summary = pd.DataFrame({
+    "Metrica": ["Conversas", "Mensagens", "Tool events", "Periodo"],
+    "Valor": [f"{n_convs:,}", f"{n_msgs:,}", f"{n_events:,}", f"{date_range['min_date'].iloc[0]} — {date_range['max_date'].iloc[0]}"]
+})
+display(summary.style.hide(axis="index"))
+
+coverage_rows = []
 for col in ["has_title", "has_url", "has_model", "has_mode", "has_project", "has_account"]:
-    pct = coverage[col].iloc[0] / total * 100 if total > 0 else 0
-    print(f"  {col.replace('has_', ''):>10}: {coverage[col].iloc[0]:>5} / {total}  ({pct:.1f}%)")
+    val = coverage[col].iloc[0]
+    pct = val / total * 100 if total > 0 else 0
+    coverage_rows.append({"Campo": col.replace("has_", ""), "Preenchido": val, "Total": total, "%": f"{pct:.1f}%"})
+display(pd.DataFrame(coverage_rows))
 ```
 
 ## 2. Timeline temporal
@@ -69,7 +72,8 @@ msgs_time = db.query(f"""
 """)
 
 if msgs_time.empty:
-    print("Sem dados temporais.")
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados temporais.\n:::"))
 else:
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
 
@@ -130,16 +134,16 @@ roles = db.query(f"""
 """)
 
 if roles.empty:
-    print("Sem dados de role.")
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de role.\n:::"))
 else:
-    print(f"=== {NOTEBOOK_TITLE} — Distribuicao por role ===")
-    for _, row in roles.iterrows():
-        print(f"  {row['role']:>12}: {row['n']:>6,}")
+    display(roles)
 
     user_n = roles.loc[roles["role"] == "user", "n"].values
     asst_n = roles.loc[roles["role"] == "assistant", "n"].values
     if len(user_n) > 0 and len(asst_n) > 0 and user_n[0] > 0:
-        print(f"\n  Ratio user:assistant = 1:{asst_n[0] / user_n[0]:.2f}")
+        ratio_df = pd.DataFrame({"Metrica": ["Ratio user:assistant"], "Valor": [f"1:{asst_n[0] / user_n[0]:.2f}"]})
+        display(ratio_df.style.hide(axis="index"))
 
     fig, ax = plt.subplots(figsize=(6, 3))
     role_colors = {"user": "#3B82F6", "assistant": "#10B981", "system": "#F59E0B"}
@@ -168,7 +172,8 @@ convs = db.query(f"""
 """)
 
 if convs.empty:
-    print("Sem dados de conversas.")
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de conversas.\n:::"))
 else:
     fig, axes = plt.subplots(1, 2, figsize=(12, 4))
 
@@ -194,16 +199,11 @@ else:
     plt.show()
 
     # Descritivas
-    print("=== Estatisticas descritivas ===")
-    print("\nDuracao (horas):")
+    stats_rows = []
     if not valid_dur.empty:
-        print(f"  Media:   {valid_dur.mean():.2f}")
-        print(f"  Mediana: {valid_dur.median():.2f}")
-        print(f"  Max:     {valid_dur.max():.2f}")
-    print(f"\nMensagens por conversa:")
-    print(f"  Media:   {convs['message_count'].mean():.1f}")
-    print(f"  Mediana: {convs['message_count'].median():.1f}")
-    print(f"  Max:     {convs['message_count'].max()}")
+        stats_rows.append({"Grupo": "Duracao (h)", "Media": f"{valid_dur.mean():.2f}", "Mediana": f"{valid_dur.median():.2f}", "Max": f"{valid_dur.max():.2f}"})
+    stats_rows.append({"Grupo": "Msgs/conversa", "Media": f"{convs['message_count'].mean():.1f}", "Mediana": f"{convs['message_count'].median():.1f}", "Max": f"{convs['message_count'].max()}"})
+    display(pd.DataFrame(stats_rows))
 ```
 
 ## 5. Modelos
@@ -237,8 +237,7 @@ else:
     plt.tight_layout()
     plt.show()
 
-    for _, row in models.iterrows():
-        print(f"  {row['model']:>40}: {row['n']:>6,}")
+    display(models)
 ```
 
 ## 6. Modo
@@ -271,8 +270,7 @@ else:
     plt.tight_layout()
     plt.show()
 
-    for _, row in modes.iterrows():
-        print(f"  {row['mode']:>20}: {row['n']:>5,}")
+    display(modes)
 ```
 
 ## 7. Content types
@@ -289,7 +287,8 @@ ctypes = db.query(f"""
 """)
 
 if ctypes.empty:
-    print("Sem dados de content_types.")
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de content_types.\n:::"))
 else:
     n_types = len(ctypes)
     fig, ax = plt.subplots(figsize=(10, max(3, n_types * 0.4)))
@@ -300,8 +299,7 @@ else:
     plt.tight_layout()
     plt.show()
 
-    for _, row in ctypes.iterrows():
-        print(f"  {row['content_type']:>30}: {row['n']:>6,}")
+    display(ctypes)
 ```
 
 ## 8. Tamanho de mensagens
@@ -317,7 +315,8 @@ msg_sizes = db.query(f"""
 """)
 
 if msg_sizes.empty:
-    print("Sem dados de word_count.")
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de word_count.\n:::"))
 else:
     fig, ax = plt.subplots(figsize=(10, 4))
 
@@ -345,15 +344,13 @@ else:
     plt.show()
 
     # Descritivas
-    print("=== Estatisticas de word_count ===")
+    wc_rows = []
     for role_name in ["user", "assistant"]:
         subset = msg_sizes.loc[msg_sizes["role"] == role_name, "word_count"]
         if not subset.empty:
-            print(f"\n  {role_name}:")
-            print(f"    Media:   {subset.mean():.1f}")
-            print(f"    Mediana: {subset.median():.1f}")
-            print(f"    Max:     {subset.max()}")
-            print(f"    N:       {len(subset):,}")
+            wc_rows.append({"Role": role_name, "Media": f"{subset.mean():.1f}", "Mediana": f"{subset.median():.1f}", "Max": f"{subset.max()}", "N": f"{len(subset):,}"})
+    if wc_rows:
+        display(pd.DataFrame(wc_rows))
 ```
 
 ## 9. Tokens
@@ -434,10 +431,13 @@ has_attachments = n_with_attach > 0
 
 if has_attachments:
     total_msgs = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
-    print(f"Mensagens com attachment: {n_with_attach:,} / {total_msgs:,} ({n_with_attach / total_msgs * 100:.1f}%)")
-    print(f"\nTop attachment_names:")
-    for _, row in attachments.iterrows():
-        print(f"  {row['attachment_names'][:60]:>60}: {row['n']:>4}")
+    pct_attach = n_with_attach / total_msgs * 100 if total_msgs > 0 else 0
+    attach_summary = pd.DataFrame({
+        "Metrica": ["Mensagens com attachment"],
+        "Valor": [f"{n_with_attach:,} / {total_msgs:,} ({pct_attach:.1f}%)"]
+    })
+    display(attach_summary.style.hide(axis="index"))
+    display(attachments)
 ```
 
 ```{python}
@@ -495,14 +495,10 @@ if has_cp_table:
 #| code-summary: "Detalhes de projetos"
 
 if has_project_field:
-    print(f"=== Conversas por projeto (campo project) ===")
-    for _, row in projects_field.iterrows():
-        print(f"  {row['project'][:50]:>50}: {row['n']:>5,}")
+    display(projects_field)
 
 if cp_data is not None:
-    print(f"\n=== Conversas por project_tag (conversation_projects) ===")
-    for _, row in cp_data.iterrows():
-        print(f"  {row['project_tag'][:50]:>50}: {row['n']:>5,}")
+    display(cp_data)
 ```
 
 ```{python}
@@ -555,12 +551,12 @@ if has_events_data:
     plt.tight_layout()
     plt.show()
 
-    print(f"{'Tool':>30} | {'Count':>7} | {'Avg ms':>8} | {'Success%':>8} | {'Meta%':>6}")
-    print("-" * 75)
-    for _, row in events_summary.iterrows():
-        name = str(row["tool_name"] or "(sem nome)")[:30]
-        avg_ms = f"{row['avg_duration_ms']:.0f}" if pd.notna(row["avg_duration_ms"]) else "—"
-        print(f"{name:>30} | {row['n']:>7,} | {avg_ms:>8} | {row['success_pct']:>7.1f}% | {row['metadata_pct']:>5.1f}%")
+    events_display = events_summary.copy()
+    events_display["tool_name"] = events_display["tool_name"].fillna("(sem nome)")
+    events_display["avg_duration_ms"] = events_display["avg_duration_ms"].apply(lambda x: f"{x:.0f}" if pd.notna(x) else "—")
+    events_display["success_pct"] = events_display["success_pct"].apply(lambda x: f"{x:.1f}%")
+    events_display["metadata_pct"] = events_display["metadata_pct"].apply(lambda x: f"{x:.1f}%")
+    display(events_display)
 ```
 
 ```{python}
@@ -598,7 +594,11 @@ has_tool_results = n_tool_results > 0
 
 if has_tool_results:
     pct = n_tool_results / total_msgs * 100 if total_msgs > 0 else 0
-    print(f"Mensagens com tool_results: {n_tool_results:,} / {total_msgs:,} ({pct:.1f}%)")
+    tr_summary = pd.DataFrame({
+        "Metrica": ["Mensagens com tool_results"],
+        "Valor": [f"{n_tool_results:,} / {total_msgs:,} ({pct:.1f}%)"]
+    })
+    display(tr_summary.style.hide(axis="index"))
 ```
 
 ```{python}
@@ -638,11 +638,16 @@ has_thinking = n_thinking > 0
 if has_thinking:
     total_msgs_t = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
     pct = n_thinking / total_msgs_t * 100 if total_msgs_t > 0 else 0
-    print(f"Mensagens com thinking: {n_thinking:,} / {total_msgs_t:,} ({pct:.1f}%)")
-    print(f"\nComprimento do thinking (caracteres):")
-    print(f"  Media:   {thinking['thinking_len'].mean():.0f}")
-    print(f"  Mediana: {thinking['thinking_len'].median():.0f}")
-    print(f"  Max:     {thinking['thinking_len'].max():,}")
+    thinking_stats = pd.DataFrame({
+        "Metrica": ["Mensagens com thinking", "Media (chars)", "Mediana (chars)", "Max (chars)"],
+        "Valor": [
+            f"{n_thinking:,} / {total_msgs_t:,} ({pct:.1f}%)",
+            f"{thinking['thinking_len'].mean():.0f}",
+            f"{thinking['thinking_len'].median():.0f}",
+            f"{thinking['thinking_len'].max():,}"
+        ]
+    })
+    display(thinking_stats.style.hide(axis="index"))
 
     fig, ax = plt.subplots(figsize=(10, 4))
     ax.hist(thinking["thinking_len"], bins=30, color=COLOR, edgecolor="white")
@@ -689,9 +694,9 @@ has_ai_ai = "ai_ai" in interaction_types["interaction_type"].values if not inter
 
 if has_ai_ai:
     total_convs = interaction_types["n"].sum()
-    for _, row in interaction_types.iterrows():
-        pct = row["n"] / total_convs * 100
-        print(f"  {row['interaction_type']:>12}: {row['n']:>6,}  ({pct:.1f}%)")
+    it_display = interaction_types.copy()
+    it_display["%"] = it_display["n"].apply(lambda x: f"{x / total_convs * 100:.1f}%")
+    display(it_display)
 
     # parent_session_id coverage
     parent_cov = db.query(f"""
@@ -704,9 +709,11 @@ if has_ai_ai:
     if not parent_cov.empty:
         t = parent_cov.iloc[0]
         pct_p = t["has_parent"] / t["total_ai_ai"] * 100 if t["total_ai_ai"] > 0 else 0
-        print(f"\n  parent_session_id coverage (ai_ai): {t['has_parent']} / {t['total_ai_ai']} ({pct_p:.1f}%)")
-else:
-    print(f"Apenas interacoes human_ai para {NOTEBOOK_TITLE}.")
+        parent_df = pd.DataFrame({
+            "Metrica": ["parent_session_id coverage (ai_ai)"],
+            "Valor": [f"{t['has_parent']} / {t['total_ai_ai']} ({pct_p:.1f}%)"]
+        })
+        display(parent_df.style.hide(axis="index"))
 ```
 
 ```{python}
