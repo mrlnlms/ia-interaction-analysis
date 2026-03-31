@@ -17,11 +17,11 @@ DEDUP_KEYS = {
 
 
 def merge_processed(processed_dir: Path, unified_dir: Path) -> None:
-    """Concatena parquets de cada fonte por tipo de tabela.
+    """Merge acumulativo: novos dados de processed sao adicionados ao unified existente.
 
-    Procura arquivos como *_conversations.parquet, *_messages.parquet etc.
-    e gera conversations.parquet, messages.parquet etc. no unified_dir.
-    word_count ja vem computado pelo BaseParser.save() — nao recomputar aqui.
+    Nunca perde dados — se um parquet ja existe em unified_dir, ele e lido e
+    concatenado com os novos dados antes de dedup. Isso permite deletar raw/
+    apos processamento sem perder dados da base unificada.
     """
     unified_dir.mkdir(parents=True, exist_ok=True)
 
@@ -33,6 +33,12 @@ def merge_processed(processed_dir: Path, unified_dir: Path) -> None:
             continue
 
         dfs = [pd.read_parquet(f) for f in files]
+
+        # Acumular com unified existente
+        existing = unified_dir / f"{suffix}.parquet"
+        if existing.exists():
+            dfs.insert(0, pd.read_parquet(existing))
+
         merged = pd.concat(dfs, ignore_index=True)
 
         # Dedup por chave primaria quando aplicavel

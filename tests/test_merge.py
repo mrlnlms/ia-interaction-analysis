@@ -115,3 +115,71 @@ def test_merge_no_files(tmp_path):
     unified = tmp_path / "unified"
     merge_processed(processed, unified)
     assert not list(unified.glob("*.parquet"))
+
+
+def test_merge_acumula_com_unified_existente(tmp_path):
+    """Merge acumula dados novos com unified existente — nunca perde dados antigos."""
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    unified = tmp_path / "unified"
+    unified.mkdir()
+
+    # Rodada 1: claude_ai
+    pd.DataFrame({
+        "conversation_id": ["claude_1"],
+        "source": ["claude_ai"],
+        "title": ["Chat A"],
+        "created_at": pd.to_datetime(["2026-01-01"]),
+        "updated_at": pd.to_datetime(["2026-01-01"]),
+        "message_count": [3],
+        "model": [None],
+    }).to_parquet(processed / "claude_ai_conversations.parquet")
+
+    merge_processed(processed, unified)
+    assert len(pd.read_parquet(unified / "conversations.parquet")) == 1
+
+    # Rodada 2: limpar processed (simula deletar raw antigo), adicionar so chatgpt
+    for f in processed.glob("*.parquet"):
+        f.unlink()
+
+    pd.DataFrame({
+        "conversation_id": ["gpt_1"],
+        "source": ["chatgpt"],
+        "title": ["Chat B"],
+        "created_at": pd.to_datetime(["2026-01-02"]),
+        "updated_at": pd.to_datetime(["2026-01-02"]),
+        "message_count": [5],
+        "model": [None],
+    }).to_parquet(processed / "chatgpt_conversations.parquet")
+
+    merge_processed(processed, unified)
+
+    # Deve ter os dois — claude_1 do unified anterior + gpt_1 do novo
+    df = pd.read_parquet(unified / "conversations.parquet")
+    assert len(df) == 2
+    assert set(df["conversation_id"]) == {"claude_1", "gpt_1"}
+
+
+def test_merge_acumulativo_dedup(tmp_path):
+    """Re-processar mesmos dados nao duplica no unified."""
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    unified = tmp_path / "unified"
+
+    convs = pd.DataFrame({
+        "conversation_id": ["conv_1"],
+        "source": ["claude_ai"],
+        "title": ["Chat A"],
+        "created_at": pd.to_datetime(["2026-01-01"]),
+        "updated_at": pd.to_datetime(["2026-01-01"]),
+        "message_count": [3],
+        "model": [None],
+    })
+    convs.to_parquet(processed / "claude_ai_conversations.parquet")
+
+    # Rodar 2x com mesmos dados
+    merge_processed(processed, unified)
+    merge_processed(processed, unified)
+
+    df = pd.read_parquet(unified / "conversations.parquet")
+    assert len(df) == 1  # dedup, nao duplicou
