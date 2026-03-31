@@ -146,3 +146,46 @@ def _cluster_into_episodes(matches: pd.DataFrame) -> tuple[pd.DataFrame, pd.Data
     episode_messages_df = pd.DataFrame(episode_msg_rows)
 
     return episodes_df, episode_messages_df
+
+
+def compute_episodes(
+    unified_dir: Path, offset_hours: int = 0
+) -> dict[str, pd.DataFrame]:
+    """Calcula episodios de comparative prompting.
+
+    Returns dict com 3 DataFrames: episodes, episode_messages, messages_enriched.
+    """
+    candidates = _get_candidate_messages(unified_dir, offset_hours)
+    matches = _find_matches(candidates)
+
+    if matches.empty:
+        messages = pd.read_parquet(unified_dir / "messages.parquet")
+        messages["episode_id"] = None
+        return {
+            "episodes": pd.DataFrame(columns=[
+                "episode_id", "platforms", "avg_score", "date",
+                "message_count", "content_preview",
+            ]),
+            "episode_messages": pd.DataFrame(columns=[
+                "episode_id", "msg_id_a", "msg_id_b", "pair_score",
+            ]),
+            "messages_enriched": messages,
+        }
+
+    episodes, episode_messages = _cluster_into_episodes(matches)
+
+    # Denormalizar episode_id nas messages
+    messages = pd.read_parquet(unified_dir / "messages.parquet")
+    if "episode_id" in messages.columns:
+        messages = messages.drop(columns=["episode_id"])
+
+    ids_a = episode_messages[["episode_id", "msg_id_a"]].rename(columns={"msg_id_a": "message_id"})
+    ids_b = episode_messages[["episode_id", "msg_id_b"]].rename(columns={"msg_id_b": "message_id"})
+    msg_episode_map = pd.concat([ids_a, ids_b]).drop_duplicates(subset=["message_id"])
+    messages = messages.merge(msg_episode_map, on="message_id", how="left")
+
+    return {
+        "episodes": episodes,
+        "episode_messages": episode_messages,
+        "messages_enriched": messages,
+    }

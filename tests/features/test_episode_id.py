@@ -160,3 +160,104 @@ def test_episode_id_is_deterministic():
     ep1, _ = _cluster_into_episodes(matches)
     ep2, _ = _cluster_into_episodes(matches)
     assert ep1.iloc[0]["episode_id"] == ep2.iloc[0]["episode_id"]
+
+
+@pytest.fixture
+def unified_with_episodes(tmp_path):
+    conversations = pd.DataFrame({
+        "conversation_id": ["c1", "c2", "c3", "c4"],
+        "source": ["claude_ai", "chatgpt", "qwen", "chatgpt"],
+        "title": ["A", "B", "C", "D"],
+        "created_at": pd.to_datetime(["2026-01-15"] * 4),
+        "updated_at": pd.to_datetime(["2026-01-15"] * 4),
+        "message_count": [1, 1, 1, 1],
+        "model": [None] * 4,
+        "interaction_type": ["human_ai"] * 4,
+    })
+    conversations.to_parquet(tmp_path / "conversations.parquet")
+
+    messages = pd.DataFrame({
+        "message_id": ["m1", "m2", "m3", "m4"],
+        "conversation_id": ["c1", "c2", "c3", "c4"],
+        "source": ["claude_ai", "chatgpt", "qwen", "chatgpt"],
+        "sequence": [1, 1, 1, 1],
+        "role": ["user", "user", "user", "user"],
+        "content": [
+            "Explain how transformers work in neural networks please",
+            "Explain how transformers work in neural networks please",
+            "Explain how transformers work in neural networks please",
+            "What is the best recipe for chocolate cake with ganache",
+        ],
+        "model": [None] * 4,
+        "created_at": pd.to_datetime([
+            "2026-01-15 10:00", "2026-01-15 11:00",
+            "2026-01-15 12:00", "2026-01-15 13:00",
+        ]),
+    })
+    messages.to_parquet(tmp_path / "messages.parquet")
+
+    return tmp_path
+
+
+def test_compute_episodes_integration(unified_with_episodes):
+    from src.features.episode_id import compute_episodes
+    result = compute_episodes(unified_with_episodes)
+
+    assert "episodes" in result
+    assert "episode_messages" in result
+    assert "messages_enriched" in result
+
+    assert len(result["episodes"]) == 1
+    assert result["episodes"].iloc[0]["message_count"] == 3
+
+    assert len(result["episode_messages"]) == 3
+    assert "msg_id_a" in result["episode_messages"].columns
+
+    enriched = result["messages_enriched"]
+    assert len(enriched) == 4
+    assert enriched[enriched["message_id"] == "m4"]["episode_id"].isna().all()
+    assert enriched[enriched["message_id"] == "m1"]["episode_id"].notna().all()
+
+
+def test_compute_episodes_no_matches(tmp_path):
+    conversations = pd.DataFrame({
+        "conversation_id": ["c1"],
+        "source": ["claude_ai"],
+        "title": ["A"],
+        "created_at": pd.to_datetime(["2026-01-15"]),
+        "updated_at": pd.to_datetime(["2026-01-15"]),
+        "message_count": [1],
+        "model": [None],
+        "interaction_type": ["human_ai"],
+    })
+    conversations.to_parquet(tmp_path / "conversations.parquet")
+
+    messages = pd.DataFrame({
+        "message_id": ["m1"],
+        "conversation_id": ["c1"],
+        "source": ["claude_ai"],
+        "sequence": [1],
+        "role": ["user"],
+        "content": ["Explain transformers in detail"],
+        "model": [None],
+        "created_at": pd.to_datetime(["2026-01-15"]),
+    })
+    messages.to_parquet(tmp_path / "messages.parquet")
+
+    from src.features.episode_id import compute_episodes
+    result = compute_episodes(tmp_path)
+    assert len(result["episodes"]) == 0
+    assert len(result["episode_messages"]) == 0
+    assert result["messages_enriched"]["episode_id"].isna().all()
+
+
+def test_compute_episodes_idempotent(unified_with_episodes):
+    from src.features.episode_id import compute_episodes
+    result1 = compute_episodes(unified_with_episodes)
+    result1["messages_enriched"].to_parquet(
+        unified_with_episodes / "messages.parquet", index=False
+    )
+    result2 = compute_episodes(unified_with_episodes)
+    enriched = result2["messages_enriched"]
+    assert enriched.columns.tolist().count("episode_id") == 1
+    assert len(result2["episodes"]) == len(result1["episodes"])
