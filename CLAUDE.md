@@ -110,16 +110,19 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 
 ## Notebooks (notebooks/)
 
+### Analises ativas
+
 | # | Notebook | Conteudo |
 |---|---|---|
-| 00 | overview-streamgraph | Streamgraph de atividade por fonte |
-| 01-07 | inventario-* | Inventario por fonte (DeepSeek, Qwen, Claude.ai, Claude Code, Perplexity, ChatGPT, Gemini) |
 | 08 | eda-unified | EDA cross-plataforma: streamgraph, temporal, 863 pares comparative prompting |
 | 09 | eda-patterns | 10 padroes analiticos |
 | 10 | arqueologia-tematica | 14 temas intelectuais, genealogia 24/mai-3/jun |
 | 11 | grafo-genealogico | Grafo de evolucao conceitual |
+| 14 | overview-streamgraph | Streamgraph 10 fontes, human_ai vs ai_ai |
 
 ### Data-profile (data-profile/)
+
+18 notebooks com template padronizado (`_template.qmd`, 15 secoes). Tipos: web-chat, web-rag (NotebookLM), cli. Modulo compartilhado: `src/notebook_config.py`.
 
 | # | Notebook | Conteudo |
 |---|---|---|
@@ -127,7 +130,11 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 | 01 | consolidado-web-chat | Profiling — 6 fontes web-chat |
 | 02 | consolidado-web-rag | Profiling — NotebookLM (3 contas) |
 | 03 | consolidado-cli | Profiling — 3 fontes CLI |
-| 04-13 | por ferramenta | Profiling individual por fonte + subcontas |
+| 04-13 | por ferramenta | Profiling individual por fonte + subcontas (Gemini 2, NotebookLM 3) |
+
+### Archive (archive/poc-exploration-data/)
+
+Notebooks originais que liam JSON raw. Substituidos pelo data-profile. Preservados no git pra referencia.
 
 ## ALERTA: dados curados NUNCA podem ser sobrescritos
 

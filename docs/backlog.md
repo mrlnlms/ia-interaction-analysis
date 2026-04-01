@@ -1,6 +1,6 @@
 # Backlog do Projeto
 
-Estado em 30/mar/2026. Atualizar conforme itens forem concluidos.
+Estado em 01/abr/2026. Atualizar conforme itens forem concluidos.
 
 ---
 
@@ -15,7 +15,7 @@ Estado em 30/mar/2026. Atualizar conforme itens forem concluidos.
 - [x] Merge com deduplicacao por conversation_id, message_id, event_id
 - [x] Copia incremental de dados CLI live (`scripts/copy_cli_data.py`)
 - [x] Pipeline orquestrado (`scripts/run_pipeline.py`) com error handling por parser
-- [x] 118 testes, 2 code reviews completos
+- [x] 153 testes (16 arquivos), 2 code reviews completos
 - [x] DuckDB como camada de consulta sobre parquets
 
 ### Enriquecimento Fase 1
@@ -28,19 +28,23 @@ Estado em 30/mar/2026. Atualizar conforme itens forem concluidos.
 - [x] URLs em todas as conversas (2.649/2.651)
 - [x] word_count em todas as mensagens
 
-### EDA e analise (notebooks 00-11)
+### EDA e analise (notebooks ativos: 08-11, 14)
 
-- [x] Streamgraph de atividade por fonte
-- [x] Inventarios por fonte (7 notebooks)
-- [x] EDA cross-plataforma: temporal, comparative prompting (863 pares)
-- [x] 10 padroes analiticos
-- [x] Arqueologia tematica: 14 temas, genealogia 24/mai-3/jun
-- [x] Grafo genealogico conceitual
+- [x] Streamgraph de atividade por fonte (14, atualizado com 10 fontes)
+- [x] EDA cross-plataforma: temporal, comparative prompting (863 pares) (08)
+- [x] 10 padroes analiticos (09)
+- [x] Arqueologia tematica: 14 temas, genealogia 24/mai-3/jun (10)
+- [x] Grafo genealogico conceitual (11)
+- [x] Inventarios por fonte originais movidos pra `notebooks/archive/poc-exploration-data/eda/` (liam JSON raw, substituidos pelo data-profile)
+- [x] Feature engineering episode-id movido pra `notebooks/archive/poc-exploration-data/feature-engineering/`
 
-### Data-profile (notebooks data-profile/00-13)
+### Data-profile (notebooks/data-profile/)
 
-- [x] Profiling descritivo consolidado (6 fontes web-chat + NotebookLM + 3 CLIs)
-- [x] Profiling individual por ferramenta + subcontas
+- [x] Template padronizado com 15 secoes (`_template.qmd` + `_style.css`)
+- [x] Modulo compartilhado `src/notebook_config.py` (COLORS, LABELS, TYPES)
+- [x] 18 notebooks: 1 geral + 3 por tipo (web-chat, web-rag, cli) + 9 por ferramenta + 5 por subconta
+- [x] Tipos: web-chat (6 fontes), web-rag (NotebookLM), cli (3 fontes)
+- [x] Subcontas: Gemini (pessoal, trabalho), NotebookLM (hello, marloon, more-design)
 
 ### Documentacao
 
@@ -70,12 +74,11 @@ Dois tipos de enrichment com arquiteturas diferentes:
 
 ## Pendente — EDA com dados CLI
 
-Os notebooks 00-11 cobrem apenas Fase 1 (7 fontes web). Precisam de atualizacao pra incluir as CLIs.
+Data-profile cobre profiling descritivo de todas as fontes (incluindo CLIs). Analises interpretativas pendentes:
 
-- [ ] Streamgraph atualizado com 10 fontes
-- [ ] Padroes de uso de ferramentas: quais tools, frequencia, duracao (80k tool events)
+- [x] Streamgraph atualizado com 10 fontes (notebook 14)
+- [x] Profiling de tools, tokens, thinking, subagents por fonte (data-profile)
 - [ ] Analise de subagents: padroes de delegacao AI-AI, modelos usados (opus vs haiku vs sonnet), profundidade de nesting, tipos de trabalho delegado
-- [ ] Distribuicao de tokens por fonte CLI (Gemini CLI e Claude Code tem; Codex nao)
 - [ ] Comparative prompting expandido — incluir CLIs na deteccao
 
 ## Pendente — Cruzamento temporal
@@ -153,7 +156,7 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 - **Metodo invariante** — "desestruturado → pipeline → padroes → nomeacao" — mesmo gesto em todos os projetos (Archaeologist, Qualia, este). Possivel achado transversal.
 - **episode_id sem janela: dois fenomenos** — sem restricao de dia encontra 2.503 pares (vs 894 com mesmo dia). Analise revela dois fenomenos distintos: (1) comparative prompting real (<24h, 979 pares, score mediano 93-98%) e (2) repeticao tematica (>7 dias, 1.399 pares, score mediano 73-77%). O bloco 3-12 meses (806 pares) e o maior e nao e AI shopping — sao temas recorrentes do usuario ao longo de meses. Decisao: manter janela temporal no episode_id. Dados brutos em `data/unified/episode_matches_no_window.parquet`. Repeticao tematica pode virar enrichment proprio (ex: `theme_recurrence_id`). Analise completa no notebook 13.
 - **Cross-pollination entre plataformas** — ideia: rastrear como outputs de um chat viram inputs em outro (prompt reutilizado, resposta copiada como contexto, resultado de web que vira prompt em CLI, conteudo que entra em projects). Sinal de como o usuario "metaboliza" respostas de AI entre ferramentas. Complementa episode_id (que detecta o mesmo prompt) com a direcao do fluxo de conteudo.
-- **Notebooks antigos precisam revisao** — notebooks 00-07 leem direto dos JSONs raw (que sao gitignored e podem nao existir na maquina). Notebook 14 substitui o 00 usando unified. Notebooks de inventario por fonte (01-07) podem estar desatualizados com os dados atuais (Fase 2, CLIs). Avaliar quais ainda fazem sentido e quais devem ser substituidos por versoes que usam o unified.
+- ~~**Notebooks antigos precisam revisao**~~ — resolvido: notebooks 00-07 e 12-13 movidos pra `notebooks/archive/poc-exploration-data/`. Substituidos pelo data-profile (18 notebooks com template padronizado lendo do unified).
 
 ---
 
@@ -172,16 +175,19 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 
 ---
 
-## Base atual (31/mar/2026)
+## Base atual (01/abr/2026)
 
 | Metrica | Valor |
 |---|---|
-| Fontes | 13 |
+| Fontes | 13 (10 originais + 3 manual saves) |
+| Parsers | 13 (7 web + 3 CLI + 3 manual) |
 | Conversas (human_ai) | 3.202 |
 | Conversas (ai_ai / subagents) | 1.767 |
 | Total conversas | 4.969 |
-| Total mensagens | 160.814 |
-| Total tool events | 80.487 |
+| Total mensagens | 161.307 |
+| Total tool events | 80.627 |
 | Projetos linkados | 130 (82 Claude.ai + 48 ChatGPT) |
 | Periodo | dez/2022 - mar/2026 |
-| Testes | 153 |
+| Testes | 153 (16 arquivos) |
+| Notebooks data-profile | 18 (1 template + 18 stubs) |
+| Notebooks analise | 5 (08, 09, 10, 11, 14) |
