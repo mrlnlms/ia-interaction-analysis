@@ -1,0 +1,242 @@
+---
+title: "Enrichment — Mode"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+```
+
+## Contexto
+
+O [data-profile](../data-profile/) identificou lacunas no campo `mode` em duas fontes:
+
+- **NotebookLM** (149 conversas): 0% — plataforma RAG, nao e chat nem CLI
+- **ChatGPT** (20 conversas): 98.3% — conversas vindas da chrome-extension que nao captura mode
+
+## 1. Estado atual
+
+```{python}
+#| label: current-state
+#| code-summary: "Cobertura de mode por fonte"
+
+state = db.query("""
+    SELECT source,
+        COUNT(*) AS total,
+        COUNT(mode) AS com_mode,
+        COUNT(*) - COUNT(mode) AS sem_mode,
+        ROUND(COUNT(mode) * 100.0 / COUNT(*), 1) AS pct
+    FROM conversations
+    GROUP BY source
+    ORDER BY sem_mode DESC
+""")
+display(state.style.hide(axis="index"))
+```
+
+```{python}
+#| label: modes-existentes
+#| code-summary: "Valores de mode existentes"
+
+modes = db.query("""
+    SELECT source, mode, COUNT(*) AS n
+    FROM conversations
+    WHERE mode IS NOT NULL
+    GROUP BY source, mode
+    ORDER BY source, n DESC
+""")
+display(modes.style.hide(axis="index"))
+```
+
+## 2. NotebookLM — mode `rag`
+
+O NotebookLM e um produto de RAG (Retrieval-Augmented Generation) do Google. O usuario faz upload de documentos e a AI responde com base neles. Nao e chat livre nem CLI — e uma categoria propria.
+
+```{python}
+#| label: notebooklm-mode
+#| code-summary: "NotebookLM — amostra"
+
+nlm = db.query("""
+    SELECT conversation_id, LEFT(title, 50) AS title, mode, message_count, created_at::DATE AS data
+    FROM conversations WHERE source = 'notebooklm'
+    ORDER BY created_at
+    LIMIT 10
+""")
+display(nlm.style.hide(axis="index"))
+```
+
+```{python}
+#| label: notebooklm-decision
+#| code-summary: "NotebookLM — decisao"
+#| output: asis
+
+from IPython.display import Markdown
+
+n_nlm = db.query("SELECT COUNT(*) AS n FROM conversations WHERE source = 'notebooklm'").iloc[0, 0]
+display(Markdown(f"""
+Todas as **{n_nlm}** conversas do NotebookLM recebem `mode = rag` — produto de RAG, sem chat livre.
+"""))
+```
+
+## 3. ChatGPT — 20 conversas sem mode
+
+Conversas da chrome-extension que nao captura mode. Precisamos olhar o **conteudo** pra decidir se sao `chat`, `research`, `search` ou outro.
+
+```{python}
+#| label: chatgpt-content
+#| code-summary: "ChatGPT — conteudo das 20 conversas"
+#| column: screen-inset
+
+chatgpt_content = db.query("""
+    WITH sem_mode AS (
+        SELECT conversation_id, title, created_at
+        FROM conversations WHERE source = 'chatgpt' AND mode IS NULL
+    ),
+    first_user AS (
+        SELECT DISTINCT ON (m.conversation_id)
+            m.conversation_id,
+            LEFT(m.content, 200) AS user_prompt
+        FROM messages m
+        JOIN sem_mode sm ON m.conversation_id = sm.conversation_id
+        WHERE m.role = 'user' AND LENGTH(TRIM(m.content)) > 0
+        ORDER BY m.conversation_id, m.sequence
+    ),
+    first_asst AS (
+        SELECT DISTINCT ON (m.conversation_id)
+            m.conversation_id,
+            LEFT(m.content, 200) AS assistant_response
+        FROM messages m
+        JOIN sem_mode sm ON m.conversation_id = sm.conversation_id
+        WHERE m.role = 'assistant' AND LENGTH(TRIM(m.content)) > 0
+        ORDER BY m.conversation_id, m.sequence
+    )
+    SELECT
+        sm.conversation_id,
+        LEFT(sm.title, 50) AS title,
+        sm.created_at::DATE AS data,
+        fu.user_prompt,
+        fa.assistant_response
+    FROM sem_mode sm
+    LEFT JOIN first_user fu ON sm.conversation_id = fu.conversation_id
+    LEFT JOIN first_asst fa ON sm.conversation_id = fa.conversation_id
+    ORDER BY sm.created_at
+""")
+
+display(chatgpt_content.style.hide(axis="index"))
+```
+
+```{python}
+#| label: chatgpt-decision
+#| code-summary: "ChatGPT — classificacao caso a caso"
+#| output: asis
+
+from IPython.display import Markdown
+
+display(Markdown("""
+Analisando o conteudo das 20 conversas:
+
+- **"Pesquisa Profunda - Linguagens de Marcacao"** e **"Genealogia Linguagens de Marcacao"** — prompts pedem pesquisa historica profunda com fontes. Compativel com `research`.
+- **"Obsidian descascado"** — pede levantamento de core plugins com busca na web. Compativel com `search`.
+- As **17 restantes** sao conversas textuais comuns: analises, discussoes, criacao de conteudo. Compativel com `chat`.
+"""))
+
+chatgpt_modes = pd.DataFrame([
+    {"conversation_id": "687feee9-0118-800c-928a-4a993263173f", "mode_enriched": "research", "method": "inferred_from_content"},
+    {"conversation_id": "687ff085-9e5c-800c-b9be-2b2733425346", "mode_enriched": "research", "method": "inferred_from_content"},
+    {"conversation_id": "68815472-5e94-800c-bdc6-fa9b7a38ca9d", "mode_enriched": "search", "method": "inferred_from_content"},
+])
+
+# As 17 restantes: chat
+remaining = db.query("""
+    SELECT conversation_id FROM conversations
+    WHERE source = 'chatgpt' AND mode IS NULL
+""")
+remaining_chat = remaining[~remaining["conversation_id"].isin(chatgpt_modes["conversation_id"])].copy()
+remaining_chat["mode_enriched"] = "chat"
+remaining_chat["method"] = "inferred_from_content"
+
+chatgpt_all_modes = pd.concat([chatgpt_modes, remaining_chat], ignore_index=True)
+
+resumo = chatgpt_all_modes["mode_enriched"].value_counts().reset_index()
+resumo.columns = ["Mode", "N"]
+display(resumo.style.hide(axis="index"))
+```
+
+## 4. Consolidacao e save
+
+```{python}
+#| label: save
+#| code-summary: "Salvar enrichment"
+
+from datetime import datetime
+
+all_modes = []
+
+# NotebookLM → rag
+nlm_ids = db.query("SELECT conversation_id FROM conversations WHERE source = 'notebooklm' AND mode IS NULL")
+nlm_enrich = nlm_ids.copy()
+nlm_enrich["mode_enriched"] = "rag"
+nlm_enrich["method"] = "platform_type"
+all_modes.append(nlm_enrich)
+
+# ChatGPT → classificado por conteudo
+all_modes.append(chatgpt_all_modes)
+
+consolidated = pd.concat(all_modes, ignore_index=True)
+consolidated["generated_at"] = datetime.now().isoformat()
+
+# Resumo
+resumo = consolidated.groupby(["mode_enriched", "method"]).size().reset_index(name="N")
+display(resumo.style.hide(axis="index"))
+
+# Salvar
+output_path = _project_root / "data" / "curated" / "enriched_modes.parquet"
+consolidated.to_parquet(output_path, index=False)
+
+from IPython.display import Markdown
+display(Markdown(f"""
+::: {{.callout-tip}}
+## Salvo
+**{len(consolidated)}** modos enriched salvos em `{output_path.relative_to(_project_root)}`.
+
+| Fonte | Mode | N | Method |
+|---|---|---|---|
+| NotebookLM | `rag` | {len(nlm_enrich)} | platform_type |
+| ChatGPT | `chat` / `research` / `search` | {len(chatgpt_all_modes)} | inferred_from_content |
+| **Total** | | **{len(consolidated)}** | |
+
+Cobertura de mode passa de 96.6% para **100%**.
+:::
+"""))
+```
+
+---
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```

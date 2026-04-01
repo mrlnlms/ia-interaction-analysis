@@ -355,17 +355,14 @@ Este gap e tratado em [Enrichment — Modelo de AI](../enrichment/02-model-enric
 ```{python}
 #| label: model-enriched
 #| code-summary: "Cobertura pos-enrichment — model"
-#| output: asis
 
 if _has_model_gap:
-    from IPython.display import Markdown
     from pathlib import Path
 
     curated_path = _project_root / "data" / "curated" / "enriched_models.parquet"
     if curated_path.exists():
         gen_models = pd.read_parquet(curated_path)
 
-        # Filtrar pelo source atual (se houver)
         if SOURCE_FILTER:
             conv_ids = db.query(f"SELECT conversation_id FROM conversations {SOURCE_FILTER}")
             gen_this_source = gen_models[gen_models["conversation_id"].isin(conv_ids["conversation_id"])]
@@ -375,11 +372,139 @@ if _has_model_gap:
         n_enriched = len(gen_this_source)
 
         if n_enriched > 0:
-            display(Markdown("### Cobertura pos-enrichment — model"))
+            from IPython.display import Markdown
+            display(Markdown("**Cobertura pos-enrichment — model (conversations)**"))
 
             depara = pd.DataFrame([
                 {"": "Antes (export original)", "Com model": f"{_n_com_model_conv:,}", "Sem model": f"{_n_sem_model_conv:,}", "Cobertura": f"{_n_com_model_conv / _n_total_conv * 100:.1f}%"},
-                {"": "Depois (+ curated)", "Com model": f"{_n_com_model_conv + n_enriched:,}", "Sem model": f"{_n_sem_model_conv - n_enriched:,}", "Cobertura": f"{(_n_com_model_conv + n_enriched) / _n_total_conv * 100:.1f}%"},
+                {"": "Depois (+ curated)", "Com model": f"{_n_com_model_conv + n_enriched:,}", "Sem model": f"{max(0, _n_sem_model_conv - n_enriched):,}", "Cobertura": f"{min(100, (_n_com_model_conv + n_enriched) / _n_total_conv * 100):.1f}%"},
+            ])
+            display(depara.style.hide(axis="index"))
+
+            by_method = gen_this_source["method"].value_counts().reset_index()
+            by_method.columns = ["Method", "N"]
+            display(by_method.style.hide(axis="index"))
+```
+
+```{python}
+#| label: account-check
+#| code-summary: "Verificar cobertura de account"
+#| echo: false
+
+_n_com_account = db.query(f"SELECT COUNT(account) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+_n_sem_account = db.query(f"SELECT COUNT(*) - COUNT(account) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+_n_total_account = _n_com_account + _n_sem_account
+_has_account_gap = _n_sem_account > 0
+```
+
+```{python}
+#| label: account-section
+#| code-summary: "Diagnostico — cobertura de account"
+
+if _has_account_gap:
+    from IPython.display import Markdown
+
+    display(Markdown(f"""### 2.3 Cobertura de account
+
+O campo `account` identifica a conta do usuario na plataforma. Apenas Gemini (2 contas) e NotebookLM (3 contas) exportam esse campo nativamente. As demais fontes sao de conta unica — o campo pode ser preenchido uniformemente.
+"""))
+
+    account_cov = pd.DataFrame([
+        {"": "Com account", "N": f"{_n_com_account:,}", "%": f"{_n_com_account / _n_total_account * 100:.1f}%"},
+        {"": "Sem account", "N": f"{_n_sem_account:,}", "%": f"{_n_sem_account / _n_total_account * 100:.1f}%"},
+    ])
+    display(account_cov.style.hide(axis="index"))
+
+    curated_path = _project_root / "data" / "curated" / "enriched_accounts.parquet"
+    if curated_path.exists():
+        gen_accounts = pd.read_parquet(curated_path)
+
+        if SOURCE_FILTER:
+            conv_ids = db.query(f"SELECT conversation_id FROM conversations {SOURCE_FILTER}")
+            gen_this_source = gen_accounts[gen_accounts["conversation_id"].isin(conv_ids["conversation_id"])]
+        else:
+            gen_this_source = gen_accounts
+
+        n_enriched = len(gen_this_source)
+
+        if n_enriched > 0:
+            display(Markdown("**Cobertura pos-enrichment — account**"))
+
+            depara = pd.DataFrame([
+                {"": "Antes (export original)", "Com account": f"{_n_com_account:,}", "Sem account": f"{_n_sem_account:,}", "Cobertura": f"{_n_com_account / _n_total_account * 100:.1f}%"},
+                {"": "Depois (+ curated)", "Com account": f"{_n_com_account + n_enriched:,}", "Sem account": f"{max(0, _n_sem_account - n_enriched):,}", "Cobertura": f"{min(100, (_n_com_account + n_enriched) / _n_total_account * 100):.1f}%"},
+            ])
+            display(depara.style.hide(axis="index"))
+
+            by_method = gen_this_source["method"].value_counts().reset_index()
+            by_method.columns = ["Method", "N"]
+            display(by_method.style.hide(axis="index"))
+```
+
+```{python}
+#| label: mode-check
+#| code-summary: "Verificar cobertura de mode"
+#| echo: false
+
+_n_com_mode = db.query(f"SELECT COUNT(mode) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+_n_sem_mode = db.query(f"SELECT COUNT(*) - COUNT(mode) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+_n_total_mode = _n_com_mode + _n_sem_mode
+_has_mode_gap = _n_sem_mode > 0
+```
+
+```{python}
+#| label: mode-section
+#| code-summary: "Diagnostico — cobertura de mode"
+
+if _has_mode_gap:
+    from IPython.display import Markdown
+
+    display(Markdown(f"""### 2.4 Cobertura de mode
+
+O campo `mode` indica como a conversa foi usada: `chat`, `search`, `research`, `copilot`, `cli`, `rag`, etc. Nem todas as plataformas exportam esse campo.
+"""))
+
+    mode_cov = pd.DataFrame([
+        {"": "Com mode", "N": f"{_n_com_mode:,}", "%": f"{_n_com_mode / _n_total_mode * 100:.1f}%"},
+        {"": "Sem mode", "N": f"{_n_sem_mode:,}", "%": f"{_n_sem_mode / _n_total_mode * 100:.1f}%"},
+    ])
+    display(mode_cov.style.hide(axis="index"))
+
+    # Mostrar modes existentes
+    modes_found = db.query(f"""
+        SELECT mode, COUNT(*) AS n
+        FROM conversations
+        {where_and("mode IS NOT NULL")}
+        GROUP BY mode ORDER BY n DESC
+    """)
+    if not modes_found.empty:
+        display(modes_found.style.hide(axis="index"))
+
+    display(Markdown("""
+::: {.callout-tip}
+## Enrichment disponivel
+Este gap e tratado em [Enrichment — Mode](../enrichment/03-mode-enrichment.qmd) — modos inferidos por vizinhanca e tipo de plataforma, salvos em `data/curated/`.
+:::
+"""))
+
+    curated_path = _project_root / "data" / "curated" / "enriched_modes.parquet"
+    if curated_path.exists():
+        gen_modes = pd.read_parquet(curated_path)
+
+        if SOURCE_FILTER:
+            conv_ids = db.query(f"SELECT conversation_id FROM conversations {SOURCE_FILTER}")
+            gen_this_source = gen_modes[gen_modes["conversation_id"].isin(conv_ids["conversation_id"])]
+        else:
+            gen_this_source = gen_modes
+
+        n_enriched = len(gen_this_source)
+
+        if n_enriched > 0:
+            display(Markdown("**Cobertura pos-enrichment — mode**"))
+
+            depara = pd.DataFrame([
+                {"": "Antes (export original)", "Com mode": f"{_n_com_mode:,}", "Sem mode": f"{_n_sem_mode:,}", "Cobertura": f"{_n_com_mode / _n_total_mode * 100:.1f}%"},
+                {"": "Depois (+ curated)", "Com mode": f"{_n_com_mode + n_enriched:,}", "Sem mode": f"{max(0, _n_sem_mode - n_enriched):,}", "Cobertura": f"{min(100, (_n_com_mode + n_enriched) / _n_total_mode * 100):.1f}%"},
             ])
             display(depara.style.hide(axis="index"))
 
