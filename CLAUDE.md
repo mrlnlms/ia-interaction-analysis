@@ -107,6 +107,8 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 - **Specs:** `docs/superpowers/specs/` — design docs, gitignored
 - **NotebookLM setup:** `docs/research/notebooklm-setup.md`
 - **Gemini export setup:** `docs/research/gemini-export-setup.md`
+- **Data profiling + enrichment:** `docs/research/data-profiling-enrichment.md` — registro de processo (title, model, account, mode)
+- **Project enrichment:** `docs/research/project-enrichment-process.md` — registro de processo (project_group, 34 groups cross-plataforma)
 
 ## Notebooks (notebooks/)
 

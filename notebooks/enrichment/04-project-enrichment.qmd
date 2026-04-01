@@ -1,0 +1,1505 @@
+---
+title: "Enrichment — Project"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from IPython.display import Markdown
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+```
+
+## 1. Estado atual
+
+```{python}
+#| label: current-state
+#| code-summary: "Cobertura de project por fonte"
+
+state = db.query("""
+    SELECT source,
+        COUNT(*) AS total,
+        COUNT(project) AS com_project,
+        COUNT(*) - COUNT(project) AS sem_project,
+        ROUND(COUNT(project) * 100.0 / COUNT(*), 1) AS pct
+    FROM conversations
+    GROUP BY source
+    ORDER BY pct DESC, total DESC
+""")
+
+# Formatar percentuais limpos
+state["pct"] = state["pct"].apply(lambda x: f"{x:.1f}%")
+
+display(state.style.hide(axis="index"))
+```
+
+## 2. Claude.ai — projetos via linkagem manual
+
+O export do Claude.ai **nao inclui a relacao conversa-projeto**. Os projetos existem, as conversas existem, mas o export nao diz qual conversa pertence a qual projeto.
+
+Para recuperar essa informacao, foi feito um processo manual: entrar em cada projeto na interface web, copiar os titulos das conversas, e usar um LLM para encontrar o `conversation_id` correspondente no dataset exportado e associar ao nome do projeto.
+
+O resultado esta na tabela `conversation_projects` com `tagged_by = claude_ai_native`.
+
+```{python}
+#| label: claude-ai-stats
+#| code-summary: "Claude.ai — numeros do processo manual"
+
+total = db.query("SELECT COUNT(*) FROM conversations WHERE source = 'claude_ai'").iloc[0, 0]
+linked = db.query("""
+    SELECT COUNT(DISTINCT cp.conversation_id)
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    WHERE c.source = 'claude_ai' AND cp.tagged_by = 'claude_ai_native'
+""").iloc[0, 0]
+n_projects = db.query("""
+    SELECT COUNT(DISTINCT cp.project_tag)
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    WHERE c.source = 'claude_ai' AND cp.tagged_by = 'claude_ai_native'
+""").iloc[0, 0]
+
+resumo = pd.DataFrame([
+    {"": "Conversas totais", "N": f"{total:,}"},
+    {"": "Linkadas a projeto", "N": f"{linked:,} ({linked/total*100:.1f}%)"},
+    {"": "Sem projeto", "N": f"{total - linked:,} ({(total-linked)/total*100:.1f}%)"},
+    {"": "Projetos distintos", "N": f"{n_projects}"},
+])
+display(resumo.style.hide(axis="index"))
+```
+
+::: {.panel-tabset}
+
+### Por quantidade
+
+```{python}
+#| label: claude-ai-projects-qty
+#| code-summary: "Claude.ai — projetos por quantidade de conversas"
+
+projects = db.query("""
+    SELECT pm.project_id,
+        cp.project_tag AS projeto,
+        COUNT(DISTINCT cp.conversation_id) AS conversas,
+        MIN(pm.created_at)::DATE AS criado
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    LEFT JOIN project_metadata pm ON TRIM(pm.name) = TRIM(cp.project_tag)
+    WHERE c.source = 'claude_ai' AND cp.tagged_by = 'claude_ai_native'
+    GROUP BY pm.project_id, cp.project_tag
+    ORDER BY conversas DESC
+""")
+
+def make_link(pid):
+    if pd.notna(pid):
+        return f'<a href="https://claude.ai/project/{pid}" target="_blank">abrir</a>'
+    return "—"
+
+projects["link"] = projects["project_id"].apply(make_link)
+by_qty = projects.drop(columns=["project_id"])
+by_qty["criado"] = by_qty["criado"].astype(str).str.replace(" 00:00:00", "")
+
+s = by_qty.style.hide(axis="index").format({"link": lambda x: x})
+# Render without escaping HTML
+s.set_uuid("qty")
+html = s.to_html(escape=False)
+from IPython.display import HTML
+display(HTML(html))
+```
+
+### Por data
+
+```{python}
+#| label: claude-ai-projects-date
+#| code-summary: "Claude.ai — projetos por data de criacao"
+
+by_date = projects.sort_values("criado", na_position="last").drop(columns=["project_id"]).copy()
+by_date["link"] = projects["project_id"].apply(make_link).values
+by_date["criado"] = by_date["criado"].astype(str).str.replace(" 00:00:00", "")
+
+s2 = by_date.style.hide(axis="index").format({"link": lambda x: x})
+s2.set_uuid("dt")
+html2 = s2.to_html(escape=False)
+display(HTML(html2))
+```
+
+:::
+
+## 3. Agrupamento cross-plataforma — `project_group`
+
+Os projetos granulares das plataformas (pastas do Claude.ai, projetos nativos do ChatGPT, paths dos CLIs) frequentemente se referem ao mesmo assunto ou contexto de trabalho, mas com nomes diferentes. Por exemplo, "ObsidianQDA", "QDA Codemirror" e "QQ-Update" sao todos parte do mesmo esforco de desenvolvimento do plugin Qualia Coding.
+
+A estrategia e criar uma camada de enrichment `project_group` que:
+
+- **Preserva a granularidade original** — o campo `project` (ou `project_tag`) continua intacto
+- **Agrupa por contexto** — projetos relacionados compartilham o mesmo `project_group`
+- **E cross-plataforma** — o mesmo grupo serve pra Claude.ai, ChatGPT, CLIs e futuramente pra puxar conversas soltas
+
+Esse agrupamento e manual (curado pelo pesquisador) e vive em `data/curated/`. Num segundo momento, os CSVs de candidates e suggestions (`data/processed/claude_ai_project_candidates.csv`, `project_suggestions.csv`) podem servir pra fechar lacunas restantes de forma mais robusta.
+
+### Mapeamento de/para
+
+```{python}
+#| label: depara
+#| code-summary: "Mapeamento project_tag → project_group"
+
+# --- De/para manual (curado pelo pesquisador) ---
+depara = [
+    # My Projects
+    {"project_tag": "Hp Final Vamo Ve", "project_group": "My Projects"},
+    {"project_tag": "My projects", "project_group": "My Projects"},
+    {"project_tag": "Projects (2025 and OpenSource)", "project_group": "My Projects"},
+    {"project_tag": "HP", "project_group": "My Projects"},
+    {"project_tag": "Me, myself and I", "project_group": "My Projects"},
+    {"project_tag": "my dbs", "project_group": "My Projects"},
+    {"project_tag": "Teste novo", "project_group": "My Projects"},
+    {"project_tag": "PKM-Ontolgy", "project_group": "My Projects"},
+    # Obsidian Mirror Plugin
+    {"project_tag": "MirrorNotes", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "Mirror Templates Plugin", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "Mirror Plugin Consolidate", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "Mirror Notes 2", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "New111111", "project_group": "Obsidian Mirror Plugin"},
+    # DataLab
+    {"project_tag": "DataLab UX/Frontend", "project_group": "DataLab GAS"},
+    {"project_tag": "DataLab", "project_group": "DataLab GAS"},
+    # Studies
+    {"project_tag": "Livro - Terceira Onda - Alvin Toffler", "project_group": "Studies"},
+    {"project_tag": "The Quadruple Object - Graham Harman", "project_group": "Studies"},
+    {"project_tag": "Heatemaps", "project_group": "Studies"},
+    {"project_tag": "Data Government", "project_group": "Studies"},
+    {"project_tag": "talk about design ethics", "project_group": "Studies"},
+    # Sicredi
+    {"project_tag": "Sicredi - Projeto", "project_group": "Sicredi"},
+    {"project_tag": "Sicredi Overview", "project_group": "Sicredi"},
+    {"project_tag": "Sicredi - Review do Review", "project_group": "Sicredi"},
+    # Outros
+    {"project_tag": "Claude Code Context-Engeneering", "project_group": "CLI Exploration"},
+    {"project_tag": "Estiqye", "project_group": "Ernesto"},
+    # Studies (cont.)
+    {"project_tag": "Pandoc Chats", "project_group": "Studies"},
+    # TQSA
+    {"project_tag": "Total Survey Quality Assessment (TSQA) V1", "project_group": "TQSA"},
+    {"project_tag": "Survey Quality", "project_group": "TQSA"},
+    {"project_tag": "Survey Quality - Project Consolidation", "project_group": "TQSA"},
+    {"project_tag": "Power Analysis - Trilha de Engajamento (Smiles)", "project_group": "TQSA"},
+    # Onboarding Smiles
+    {"project_tag": "2025-10-27 - Onboarding Smiles & CX", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Week 01 - Onboarding Smiles & CX", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Priorização", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Onboarding Smiles", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Onboarding Pesquisas Smiles @ Qualtrics", "project_group": "Onboarding Smiles"},
+    # Onboarding Môre
+    {"project_tag": "Revisão Smiles", "project_group": "Onboarding Smiles"},
+    # Onboarding Môre
+    {"project_tag": "Onboarding Môre", "project_group": "Onboarding Môre"},
+    # UX-DS Especialist Analyst (multi-group)
+    {"project_tag": "UX-DS Especialist Analyst", "project_group": "Smiles, Whatsapp Interaction"},
+    # Whatsapp Interaction
+    {"project_tag": "Data-Wrangler Whatsapp", "project_group": "Whatsapp Interaction"},
+    # Club Smiles
+    {"project_tag": "Club Smiles - Analise Qualitativa", "project_group": "Club Smiles"},
+    {"project_tag": "Club", "project_group": "Club Smiles"},
+    {"project_tag": "beneficios", "project_group": "Club Smiles"},
+    {"project_tag": "club-sintese", "project_group": "Club Smiles"},
+    {"project_tag": "Club Questions", "project_group": "Club Smiles"},
+    {"project_tag": "Q4", "project_group": "Club Smiles"},
+    {"project_tag": "NLP", "project_group": "Club Smiles"},
+    {"project_tag": "Club++", "project_group": "Club Smiles"},
+    {"project_tag": "analise de clusters", "project_group": "Club Smiles"},
+    # Observatorio
+    {"project_tag": "Observatório Compilation", "project_group": "Observatorio"},
+    {"project_tag": "Observatório (Content)", "project_group": "Observatorio"},
+    {"project_tag": "Analises NLP", "project_group": "Observatorio"},
+    # Studies (cont.)
+    {"project_tag": "Ordem na Casa", "project_group": "Studies"},
+    # Estatistica
+    {"project_tag": "DS02 - Estatística |", "project_group": "Estatistica e Teoria"},
+    {"project_tag": "Cientistica", "project_group": "Estatistica e Teoria"},
+    {"project_tag": "Isomorfismo", "project_group": "GT Mixed Analysis"},
+    # Qualia Core (+transcript)
+    {"project_tag": "Transcript-Analyzer Project", "project_group": "Qualia Core (+transcript)"},
+    {"project_tag": "Perfils", "project_group": "Qualia Core (+transcript)"},
+    {"project_tag": "Qualia V3", "project_group": "Qualia Core (+transcript)"},
+    {"project_tag": "Qualia Framework", "project_group": "Qualia Core (+transcript)"},
+    # Obsidian Qualia Coding
+    {"project_tag": "ObsidianQDA", "project_group": "Obsidian Qualia Coding"},
+    {"project_tag": "QDA Codemirror", "project_group": "Obsidian Qualia Coding"},
+    {"project_tag": "Qualitative Plugin Code Consolidation", "project_group": "Obsidian Qualia Coding"},
+    # Estapar
+    {"project_tag": "QDA", "project_group": "Estapar"},
+    {"project_tag": "coderrr", "project_group": "Estapar"},
+    # GT Mixed Analysis
+    {"project_tag": "Prof. MM", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "QQ-Update", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "Ideário Mixed Projects", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "##", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "Integração Qualitativo e Quantitativo:", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "GT-QQ", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "QQ-Update 2", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "MM-Researcher-Bot", "project_group": "GT Mixed Analysis"},
+]
+
+df_depara = pd.DataFrame(depara)
+
+# Adicionar links via project_metadata
+pid_map = dict(zip(projects["projeto"], projects["project_id"]))
+df_depara["link"] = df_depara["project_tag"].map(pid_map).apply(make_link)
+
+# Ordenar por tamanho do grupo (maior primeiro), depois project_tag
+group_size = df_depara.groupby("project_group")["project_tag"].transform("count")
+df_depara = df_depara.assign(_size=group_size).sort_values(["_size", "project_group", "project_tag"], ascending=[False, True, True]).drop(columns="_size").reset_index(drop=True)
+
+# Progresso
+n_mapped = df_depara["project_tag"].nunique()
+n_total = projects["projeto"].nunique()
+n_groups = df_depara["project_group"].nunique()
+
+display(Markdown(f"**Progresso:** {n_mapped} de {n_total} projetos mapeados em {n_groups} grupos"))
+s3 = df_depara.style.hide(axis="index").format({"link": lambda x: x})
+s3.set_uuid("depara")
+display(HTML(s3.to_html(escape=False)))
+```
+
+```{python}
+#| label: pendentes
+#| code-summary: "Projetos ainda nao mapeados"
+
+mapped_tags = set(df_depara["project_tag"])
+pendentes = projects[~projects["projeto"].isin(mapped_tags)][["projeto", "conversas", "project_id"]].copy()
+pendentes["link"] = pendentes["project_id"].apply(make_link)
+pendentes = pendentes.drop(columns=["project_id"]).sort_values("conversas", ascending=False)
+
+display(Markdown(f"**Pendentes:** {len(pendentes)}"))
+s4 = pendentes.style.hide(axis="index").format({"link": lambda x: x})
+s4.set_uuid("pend")
+display(HTML(s4.to_html(escape=False)))
+```
+
+### Consolidado por project_group
+
+```{python}
+#| label: group-summary
+#| code-summary: "Consolidado — project_groups com range de datas"
+
+# Criar lookup depara: project_tag → project_group
+tag_to_group = dict(zip(df_depara["project_tag"], df_depara["project_group"]))
+
+# Puxar datas das conversas linkadas
+conv_dates = db.query("""
+    SELECT cp.project_tag,
+        c.created_at::DATE AS data
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    WHERE c.source = 'claude_ai' AND cp.tagged_by = 'claude_ai_native'
+""")
+
+conv_dates["project_group"] = conv_dates["project_tag"].map(tag_to_group)
+
+group_summary = conv_dates.groupby("project_group").agg(
+    conversas=("data", "count"),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+
+group_summary["inicio"] = group_summary["inicio"].astype(str)
+group_summary["fim"] = group_summary["fim"].astype(str)
+group_summary = group_summary.sort_values("conversas", ascending=False).reset_index(drop=True)
+
+display(group_summary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: gantt
+#| code-summary: "Timeline — duracao dos project_groups"
+#| column: page-inset
+
+import plotly.express as px
+
+gantt = group_summary.copy()
+gantt["inicio_dt"] = pd.to_datetime(gantt["inicio"])
+gantt["fim_dt"] = pd.to_datetime(gantt["fim"])
+# Projetos de 1 dia: mostrar pelo menos 1 dia de barra
+gantt.loc[gantt["inicio_dt"] == gantt["fim_dt"], "fim_dt"] += pd.Timedelta(days=1)
+gantt = gantt.sort_values("inicio_dt", ascending=True).reset_index(drop=True)
+
+fig = px.timeline(
+    gantt,
+    x_start="inicio_dt",
+    x_end="fim_dt",
+    y="project_group",
+    text="conversas",
+    color="project_group",
+    title="Claude.ai — Duração dos project_groups",
+)
+fig.update_yaxes(autorange="reversed", title="")
+fig.update_xaxes(title="")
+fig.update_traces(textposition="outside")
+fig.update_layout(
+    showlegend=False,
+    height=max(400, len(gantt) * 35),
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig.show()
+```
+
+## 4. ChatGPT — projetos nativos
+
+O ChatGPT organiza conversas em "projetos" nativos na interface. Diferente do Claude.ai, o export **inclui** essa relacao — o campo `project` ja vem preenchido pra 1.042 de 1.188 conversas (87.7%). As 146 restantes nao pertencem a nenhum projeto.
+
+```{python}
+#| label: chatgpt-stats
+#| code-summary: "ChatGPT — numeros"
+
+total_gpt = db.query("SELECT COUNT(*) FROM conversations WHERE source = 'chatgpt'").iloc[0, 0]
+with_proj_gpt = db.query("SELECT COUNT(*) FROM conversations WHERE source = 'chatgpt' AND project IS NOT NULL").iloc[0, 0]
+n_proj_gpt = db.query("SELECT COUNT(DISTINCT project) FROM conversations WHERE source = 'chatgpt' AND project IS NOT NULL").iloc[0, 0]
+
+resumo_gpt = pd.DataFrame([
+    {"": "Conversas totais", "N": f"{total_gpt:,}"},
+    {"": "Com projeto nativo", "N": f"{with_proj_gpt:,} ({with_proj_gpt/total_gpt*100:.1f}%)"},
+    {"": "Sem projeto", "N": f"{total_gpt - with_proj_gpt:,} ({(total_gpt-with_proj_gpt)/total_gpt*100:.1f}%)"},
+    {"": "Projetos distintos", "N": f"{n_proj_gpt}"},
+])
+display(resumo_gpt.style.hide(axis="index"))
+```
+
+::: {.panel-tabset}
+
+### Por quantidade
+
+```{python}
+#| label: chatgpt-projects-qty
+#| code-summary: "ChatGPT — projetos por quantidade"
+
+gpt_projects = db.query("""
+    SELECT project AS projeto,
+        COUNT(*) AS conversas,
+        MIN(created_at)::DATE AS inicio,
+        MAX(created_at)::DATE AS fim
+    FROM conversations
+    WHERE source = 'chatgpt' AND project IS NOT NULL
+    GROUP BY project
+    ORDER BY conversas DESC
+""")
+
+gpt_projects["inicio"] = gpt_projects["inicio"].astype(str)
+gpt_projects["fim"] = gpt_projects["fim"].astype(str)
+
+display(gpt_projects.style.hide(axis="index"))
+```
+
+### Por data
+
+```{python}
+#| label: chatgpt-projects-date
+#| code-summary: "ChatGPT — projetos por data"
+
+gpt_by_date = gpt_projects.sort_values("inicio").reset_index(drop=True)
+display(gpt_by_date.style.hide(axis="index"))
+```
+
+:::
+
+### Mapeamento de/para
+
+```{python}
+#| label: gpt-depara
+#| code-summary: "ChatGPT — mapeamento project → project_group"
+
+# --- De/para manual (curado pelo pesquisador) ---
+gpt_depara = [
+    # Onboarding Smiles
+    {"project": "Onboarding Smiles", "project_group": "Onboarding Smiles"},
+    # Studies
+    {"project": "DESIGN ETHICS", "project_group": "Studies"},
+    # My Projects
+    {"project": "Portfolio", "project_group": "My Projects"},
+    {"project": "Goomer", "project_group": "My Projects"},
+    {"project": "Notion Project", "project_group": "My Projects"},
+    {"project": "Knowledge Management", "project_group": "My Projects"},
+    {"project": "Projects", "project_group": "My Projects"},
+    # Qualia Core (+transcript)
+    {"project": "Transcript-Analyzer", "project_group": "Qualia Core (+transcript)"},
+    # Heatmap
+    {"project": "Heatmaps & Cartography", "project_group": "Heatmap"},
+    # Caju
+    {"project": "Caju - Design Principles", "project_group": "Caju"},
+    # Studies
+    {"project": "Studies", "project_group": "Studies"},
+    {"project": "Briefing", "project_group": "Studies"},
+    # Unimed Meiuca
+    {"project": "Unimed Seguros - Concept", "project_group": "Unimed Meiuca"},
+    # Sicredi
+    {"project": "Sicredi - Redesign do Canais Digitais", "project_group": "Sicredi"},
+    # Eduzz NPS
+    {"project": "Eduzz - NPS 2024", "project_group": "Eduzz NPS"},
+    # TCC Mercado Pet
+    {"project": "ESPM - Mercado Pet", "project_group": "TCC Mercado Pet"},
+    # Print Meiuca
+    {"project": "Print - Service Design", "project_group": "Print Meiuca"},
+    # Sicredi
+    {"project": "Sicredi - Heuristic Evaluation IB+App", "project_group": "Sicredi"},
+    {"project": "Teste de Conceito", "project_group": "Sicredi"},
+    {"project": "Consolidação de Insights", "project_group": "Sicredi"},
+    {"project": "Sintetizador de Territórios", "project_group": "Sicredi"},
+    {"project": "Validação", "project_group": "Sicredi"},
+    # Indrive Try
+    {"project": "InDrive - Etnografia", "project_group": "Indrive Try"},
+    # Dasa
+    {"project": "Dasa", "project_group": "Dasa"},
+    # Estatistica e Teoria
+    {"project": "Statistics", "project_group": "Estatistica e Teoria"},
+    # Estapar
+    {"project": "Codificador", "project_group": "Estapar"},
+    {"project": "Coderr", "project_group": "Estapar, GT Mixed Analysis"},
+    # GT Mixed Analysis
+    {"project": "Escalonamento Conceitual", "project_group": "GT Mixed Analysis"},
+    {"project": "Categorizador", "project_group": "Estapar, GT Mixed Analysis"},
+    # Ernesto
+    {"project": "Ernesto", "project_group": "Ernesto"},
+    # GT Mixed Analysis
+    {"project": "Programa Pesquisa Grounded Theory", "project_group": "GT Mixed Analysis"},
+    {"project": "My Project", "project_group": "Sicredi, GT Mixed Analysis"},
+    {"project": "Criador de Pesquisas Mixas", "project_group": "GT Mixed Analysis"},
+    {"project": "GT QuantiQual", "project_group": "GT Mixed Analysis"},
+    {"project": "MM Studies", "project_group": "GT Mixed Analysis"},
+    # Obsidian Qualia Coding
+    {"project": "MOSx QDA CodeMirror", "project_group": "Obsidian Qualia Coding"},
+    {"project": "MOSx QDA New", "project_group": "Obsidian Qualia Coding"},
+    # Multi-group
+    {"project": "DataTransf Toolbox", "project_group": "DataLab GAS, Estapar, Eduzz NPS"},
+    {"project": "Data Cleaning Automate Sheets", "project_group": "DataLab GAS, Estapar, Eduzz NPS"},
+    # Personal
+    {"project": "FGTS", "project_group": "Personal"},
+    {"project": "Personal", "project_group": "Personal"},
+    {"project": "\U0001f4a1Blog ideas", "project_group": "Personal"},
+    {"project": "MOSx", "project_group": "Personal"},
+    # Academics
+    {"project": "Academics", "project_group": "Academics"},
+    # Work
+    {"project": "SENAC - Design Gráfico", "project_group": "Work"},
+    {"project": "Work", "project_group": "Work"},
+    {"project": "New CV", "project_group": "Work"},
+]
+
+df_gpt_depara = pd.DataFrame(gpt_depara) if gpt_depara else pd.DataFrame(columns=["project", "project_group"])
+
+# Progresso
+n_gpt_mapped = df_gpt_depara["project"].nunique() if len(df_gpt_depara) > 0 else 0
+n_gpt_total = gpt_projects["projeto"].nunique()
+n_gpt_groups = df_gpt_depara["project_group"].nunique() if len(df_gpt_depara) > 0 else 0
+
+display(Markdown(f"**Progresso:** {n_gpt_mapped} de {n_gpt_total} projetos mapeados"))
+
+if len(df_gpt_depara) > 0:
+    gpt_sorted = df_gpt_depara.copy()
+    group_size = gpt_sorted.groupby("project_group")["project"].transform("count")
+    gpt_sorted = gpt_sorted.assign(_size=group_size).sort_values(["_size", "project_group", "project"], ascending=[False, True, True]).drop(columns="_size").reset_index(drop=True)
+    display(gpt_sorted.style.hide(axis="index"))
+```
+
+```{python}
+#| label: gpt-pendentes
+#| code-summary: "ChatGPT — projetos ainda nao mapeados"
+
+if len(df_gpt_depara) > 0:
+    gpt_mapped_tags = set(df_gpt_depara["project"])
+    gpt_pendentes = gpt_projects[~gpt_projects["projeto"].isin(gpt_mapped_tags)][["projeto", "conversas"]].copy()
+else:
+    gpt_pendentes = gpt_projects[["projeto", "conversas"]].copy()
+
+gpt_pendentes = gpt_pendentes.sort_values("conversas", ascending=False)
+
+display(Markdown(f"**Pendentes:** {len(gpt_pendentes)}"))
+display(gpt_pendentes.style.hide(axis="index"))
+```
+
+### Consolidado por project_group
+
+```{python}
+#| label: gpt-group-summary
+#| code-summary: "ChatGPT — consolidado project_groups com range de datas"
+
+gpt_tag_to_group = dict(zip(df_gpt_depara["project"], df_gpt_depara["project_group"]))
+
+gpt_conv_dates = db.query("""
+    SELECT project, created_at::DATE AS data
+    FROM conversations
+    WHERE source = 'chatgpt' AND project IS NOT NULL
+""")
+
+gpt_conv_dates["project_group"] = gpt_conv_dates["project"].map(gpt_tag_to_group)
+
+gpt_group_summary = gpt_conv_dates.groupby("project_group").agg(
+    conversas=("data", "count"),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+
+gpt_group_summary["inicio"] = gpt_group_summary["inicio"].astype(str)
+gpt_group_summary["fim"] = gpt_group_summary["fim"].astype(str)
+gpt_group_summary = gpt_group_summary.sort_values("conversas", ascending=False).reset_index(drop=True)
+
+display(gpt_group_summary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: gpt-gantt
+#| code-summary: "ChatGPT — timeline dos project_groups"
+#| column: page-inset
+
+import plotly.express as px
+
+gpt_gantt = gpt_group_summary.copy()
+gpt_gantt["inicio_dt"] = pd.to_datetime(gpt_gantt["inicio"])
+gpt_gantt["fim_dt"] = pd.to_datetime(gpt_gantt["fim"])
+gpt_gantt.loc[gpt_gantt["inicio_dt"] == gpt_gantt["fim_dt"], "fim_dt"] += pd.Timedelta(days=1)
+gpt_gantt = gpt_gantt.sort_values("inicio_dt", ascending=True).reset_index(drop=True)
+
+fig2 = px.timeline(
+    gpt_gantt,
+    x_start="inicio_dt",
+    x_end="fim_dt",
+    y="project_group",
+    text="conversas",
+    color="project_group",
+    title="ChatGPT — Duração dos project_groups",
+)
+fig2.update_yaxes(autorange="reversed", title="")
+fig2.update_xaxes(title="")
+fig2.update_traces(textposition="outside")
+fig2.update_layout(
+    showlegend=False,
+    height=max(400, len(gpt_gantt) * 35),
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig2.show()
+```
+
+## 5. Reconciliacao de nomes — Claude.ai vs ChatGPT
+
+```{python}
+#| label: reconciliacao
+#| code-summary: "Comparacao de project_groups entre plataformas"
+#| column: screen-inset
+
+# Explodir multi-groups (virgula = pertence a ambos)
+def explode_groups(df, tag_col, group_col):
+    rows = []
+    for _, row in df.iterrows():
+        for g in row[group_col].split(", "):
+            rows.append({tag_col: row[tag_col], group_col: g.strip()})
+    return pd.DataFrame(rows)
+
+claude_exploded = explode_groups(df_depara, "project_tag", "project_group")
+gpt_exploded = explode_groups(df_gpt_depara, "project", "project_group")
+
+# Groups do Claude.ai
+claude_groups = claude_exploded.groupby("project_group").agg(
+    claude_tags=("project_tag", lambda x: ", ".join(sorted(x))),
+    claude_n=("project_tag", "count"),
+).reset_index().rename(columns={"project_group": "project_group_claude"})
+
+# Groups do ChatGPT
+gpt_groups = gpt_exploded.groupby("project_group").agg(
+    gpt_tags=("project", lambda x: ", ".join(sorted(x))),
+    gpt_n=("project", "count"),
+).reset_index().rename(columns={"project_group": "project_group_gpt"})
+
+# Side by side — outer join por nome
+all_groups = sorted(set(claude_groups["project_group_claude"]) | set(gpt_groups["project_group_gpt"]))
+
+rows = []
+for g in all_groups:
+    c = claude_groups[claude_groups["project_group_claude"] == g]
+    gp = gpt_groups[gpt_groups["project_group_gpt"] == g]
+    rows.append({
+        "project_group": g,
+        "claude_ai": c["claude_tags"].iloc[0] if len(c) > 0 else "—",
+        "chatgpt": gp["gpt_tags"].iloc[0] if len(gp) > 0 else "—",
+    })
+
+comparison = pd.DataFrame(rows)
+display(comparison.style.hide(axis="index"))
+```
+
+## 5. Outras fontes web — sem projeto
+
+```{python}
+#| label: web-sem-projeto
+#| code-summary: "Fontes web sem conceito de projeto"
+#| output: asis
+
+display(Markdown("""
+As demais fontes web nao exportam informacao de projeto:
+
+- **Qwen** — tem funcionalidade de projetos na interface, mas nao utilizada pelo pesquisador
+- **DeepSeek** — sem conceito de projeto na plataforma
+- **Perplexity** — sem conceito de projeto na plataforma
+- **Gemini** — sem conceito de projeto no export
+- **NotebookLM** — organizado por notebooks (equivalente a projetos), mas tratado como fonte RAG separada
+
+Essas fontes permanecem com `project = NULL`. Futuramente, o campo `project_group` pode ser inferido por conteudo ou via os CSVs de candidates/suggestions.
+"""))
+```
+
+## 6. Agregado cross-plataforma
+
+```{python}
+#| label: agregado-summary
+#| code-summary: "Consolidado agregado — Claude.ai + ChatGPT"
+
+# Claude.ai: explodir multi-groups e puxar datas
+claude_conv = db.query("""
+    SELECT cp.project_tag, c.created_at::DATE AS data
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    WHERE c.source = 'claude_ai' AND cp.tagged_by = 'claude_ai_native'
+""")
+claude_tag_to_group = dict(zip(claude_exploded["project_tag"], claude_exploded["project_group"]))
+claude_conv["project_group"] = claude_conv["project_tag"].map(claude_tag_to_group)
+claude_conv["source"] = "claude_ai"
+
+# ChatGPT: explodir multi-groups e puxar datas
+gpt_conv = db.query("""
+    SELECT project, created_at::DATE AS data
+    FROM conversations
+    WHERE source = 'chatgpt' AND project IS NOT NULL
+""")
+gpt_tag_to_group2 = dict(zip(gpt_exploded["project"], gpt_exploded["project_group"]))
+gpt_conv["project_group"] = gpt_conv["project"].map(gpt_tag_to_group2)
+gpt_conv["source"] = "chatgpt"
+
+# Combinar
+all_conv = pd.concat([
+    claude_conv[["project_group", "data", "source"]],
+    gpt_conv[["project_group", "data", "source"]],
+], ignore_index=True).dropna(subset=["project_group"])
+
+agg = all_conv.groupby("project_group").agg(
+    total=("data", "count"),
+    claude_ai=("source", lambda x: (x == "claude_ai").sum()),
+    chatgpt=("source", lambda x: (x == "chatgpt").sum()),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+
+agg["inicio"] = agg["inicio"].astype(str)
+agg["fim"] = agg["fim"].astype(str)
+agg = agg.sort_values("total", ascending=False).reset_index(drop=True)
+
+display(agg.style.hide(axis="index"))
+```
+
+```{python}
+#| label: agregado-gantt
+#| code-summary: "Timeline agregada — Claude.ai + ChatGPT"
+#| column: screen-inset
+
+agg_gantt = agg.copy()
+agg_gantt["inicio_dt"] = pd.to_datetime(agg_gantt["inicio"])
+agg_gantt["fim_dt"] = pd.to_datetime(agg_gantt["fim"])
+agg_gantt.loc[agg_gantt["inicio_dt"] == agg_gantt["fim_dt"], "fim_dt"] += pd.Timedelta(days=1)
+agg_gantt = agg_gantt.sort_values("inicio_dt", ascending=True).reset_index(drop=True)
+
+# Texto: total (claude | gpt)
+agg_gantt["label"] = agg_gantt.apply(
+    lambda r: f'{r["total"]} ({r["claude_ai"]}c + {r["chatgpt"]}g)', axis=1
+)
+
+fig3 = px.timeline(
+    agg_gantt,
+    x_start="inicio_dt",
+    x_end="fim_dt",
+    y="project_group",
+    text="label",
+    color="project_group",
+    title="Agregado — Duração dos project_groups (Claude.ai + ChatGPT)",
+)
+fig3.update_yaxes(autorange="reversed", title="")
+fig3.update_xaxes(title="")
+fig3.update_traces(textposition="outside")
+fig3.update_layout(
+    showlegend=False,
+    height=max(400, len(agg_gantt) * 35),
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig3.show()
+```
+
+## 8. CLIs — paths como project
+
+As fontes CLI gravam o path completo do diretorio de trabalho no campo `project`. O valor original e mantido — o `project_group` e que normaliza pra um nome legivel.
+
+### 8.1 Gemini CLI
+
+```{python}
+#| label: gcli-paths
+#| code-summary: "Gemini CLI — paths distintos"
+
+gcli_projects = db.query("""
+    SELECT project AS path,
+        COUNT(*) AS sessoes,
+        MIN(created_at)::DATE AS inicio,
+        MAX(created_at)::DATE AS fim
+    FROM conversations
+    WHERE source = 'gemini_cli' AND project IS NOT NULL
+    GROUP BY project
+    ORDER BY sessoes DESC
+""")
+
+gcli_projects["inicio"] = gcli_projects["inicio"].astype(str)
+gcli_projects["fim"] = gcli_projects["fim"].astype(str)
+
+display(Markdown(f"**{len(gcli_projects)}** paths distintos, **{gcli_projects['sessoes'].sum():,}** sessoes"))
+display(gcli_projects.style.hide(axis="index"))
+```
+
+### Mapeamento de/para
+
+```{python}
+#| label: gcli-depara
+#| code-summary: "Gemini CLI — mapeamento path → project_group"
+
+gcli_depara = [
+    # Obsidian Qualia Coding
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "2964ddf0a25cbdc09c48c04867749234edfc13aaeecdd997d79310a2f8bee4ba", "project_group": "Obsidian Qualia Coding"},
+    {"path": "afee4a93a229d79b89b500ed6c1c9e277d29ad352645e2b1a51696c54284247d", "project_group": "Obsidian Qualia Coding"},
+    # Whatsapp Interaction
+    {"path": "/Users/mosx/.claude-worktrees/whatsapp-ds-analytics/nostalgic-tharp", "project_group": "Whatsapp Interaction"},
+    # AI Interaction Analysis
+    {"path": "/Users/mosx/Desktop/AI Interaction Analysis", "project_group": "AI Interaction Analysis"},
+    # Observatorio
+    {"path": "cda840e0e720502a86547f3ef35c09ae4dd279fddf2c53e4f050e2f2abc53d26", "project_group": "Observatorio"},
+    # DeepVoC
+    {"path": "f84117b2810323f028d02b448768084e3d41532f6a70eadecc54f49e906d1860", "project_group": "DeepVoC"},
+]
+
+df_gcli_depara = pd.DataFrame(gcli_depara)
+
+n_gcli_mapped = df_gcli_depara["path"].nunique()
+n_gcli_total = gcli_projects["path"].nunique()
+
+display(Markdown(f"**Progresso:** {n_gcli_mapped} de {n_gcli_total} paths mapeados"))
+
+gcli_sorted = df_gcli_depara.copy()
+group_size = gcli_sorted.groupby("project_group")["path"].transform("count")
+gcli_sorted = gcli_sorted.assign(_size=group_size).sort_values(["_size", "project_group", "path"], ascending=[False, True, True]).drop(columns="_size").reset_index(drop=True)
+display(gcli_sorted.style.hide(axis="index"))
+```
+
+### Consolidado por project_group
+
+```{python}
+#| label: gcli-group-summary
+#| code-summary: "Gemini CLI — consolidado project_groups"
+
+gcli_tag_to_group = dict(zip(df_gcli_depara["path"], df_gcli_depara["project_group"]))
+
+gcli_conv_dates = db.query("""
+    SELECT project, created_at::DATE AS data
+    FROM conversations
+    WHERE source = 'gemini_cli' AND project IS NOT NULL
+""")
+
+gcli_conv_dates["project_group"] = gcli_conv_dates["project"].map(gcli_tag_to_group)
+
+gcli_group_summary = gcli_conv_dates.groupby("project_group").agg(
+    sessoes=("data", "count"),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+
+gcli_group_summary["inicio"] = gcli_group_summary["inicio"].astype(str)
+gcli_group_summary["fim"] = gcli_group_summary["fim"].astype(str)
+gcli_group_summary = gcli_group_summary.sort_values("sessoes", ascending=False).reset_index(drop=True)
+
+display(gcli_group_summary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: gcli-gantt
+#| code-summary: "Gemini CLI — timeline dos project_groups"
+#| column: page-inset
+
+gcli_gantt = gcli_group_summary.copy()
+gcli_gantt["inicio_dt"] = pd.to_datetime(gcli_gantt["inicio"])
+gcli_gantt["fim_dt"] = pd.to_datetime(gcli_gantt["fim"])
+gcli_gantt.loc[gcli_gantt["inicio_dt"] == gcli_gantt["fim_dt"], "fim_dt"] += pd.Timedelta(days=1)
+gcli_gantt = gcli_gantt.sort_values("inicio_dt", ascending=True).reset_index(drop=True)
+
+fig_gcli = px.timeline(
+    gcli_gantt,
+    x_start="inicio_dt",
+    x_end="fim_dt",
+    y="project_group",
+    text="sessoes",
+    color="project_group",
+    title="Gemini CLI — Duração dos project_groups",
+)
+fig_gcli.update_yaxes(autorange="reversed", title="")
+fig_gcli.update_xaxes(title="")
+fig_gcli.update_traces(textposition="outside")
+fig_gcli.update_layout(
+    showlegend=False,
+    height=max(300, len(gcli_gantt) * 40),
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_gcli.show()
+```
+
+### 8.2 Codex
+
+```{python}
+#| label: codex-paths
+#| code-summary: "Codex — paths distintos"
+
+codex_projects = db.query("""
+    SELECT project AS path,
+        COUNT(*) AS sessoes,
+        MIN(created_at)::DATE AS inicio,
+        MAX(created_at)::DATE AS fim
+    FROM conversations
+    WHERE source = 'codex' AND project IS NOT NULL
+    GROUP BY project
+    ORDER BY sessoes DESC
+""")
+
+codex_projects["inicio"] = codex_projects["inicio"].astype(str)
+codex_projects["fim"] = codex_projects["fim"].astype(str)
+
+display(Markdown(f"**{len(codex_projects)}** paths distintos, **{codex_projects['sessoes'].sum():,}** sessoes"))
+display(codex_projects.style.hide(axis="index"))
+```
+
+### Mapeamento de/para
+
+```{python}
+#| label: codex-depara
+#| code-summary: "Codex — mapeamento path → project_group"
+
+codex_depara = [
+    # Obsidian Qualia Coding
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    # Obsidian Mirror Plugin
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes", "project_group": "Obsidian Mirror Plugin"},
+    # Qualia Core (+transcript)
+    {"path": "/Users/mosx/Desktop/qualia", "project_group": "Qualia Core (+transcript)"},
+    # Club Smiles
+    {"path": "/Users/mosx/Desktop/CHURN-AUTO", "project_group": "Club Smiles"},
+    # Whatsapp Interaction
+    {"path": "/Users/mosx/.claude-worktrees/whatsapp-ds-analytics/nostalgic-tharp", "project_group": "Whatsapp Interaction"},
+    # My Projects
+    {"path": "/Users/mosx/Desktop/notion-projects", "project_group": "My Projects"},
+    # DeepVoC
+    {"path": "/Users/mosx/Desktop/DeepVoC", "project_group": "DeepVoC"},
+    # Observatorio
+    {"path": "/Users/mosx/Desktop/observatorio-voc", "project_group": "Observatorio"},
+    # AI Interaction Analysis
+    {"path": "/Users/mosx/Desktop/AI Interaction Analysis", "project_group": "AI Interaction Analysis"},
+    # Outros
+    {"path": "/Users/mosx/Desktop/local-workbench/obsidian", "project_group": "CLI Exploration"},
+    {"path": "/Users/mosx/Desktop", "project_group": "CLI Exploration"},
+]
+
+df_codex_depara = pd.DataFrame(codex_depara)
+
+n_codex_mapped = df_codex_depara["path"].nunique()
+n_codex_total = codex_projects["path"].nunique()
+
+display(Markdown(f"**Progresso:** {n_codex_mapped} de {n_codex_total} paths mapeados"))
+
+codex_sorted = df_codex_depara.copy()
+group_size = codex_sorted.groupby("project_group")["path"].transform("count")
+codex_sorted = codex_sorted.assign(_size=group_size).sort_values(["_size", "project_group", "path"], ascending=[False, True, True]).drop(columns="_size").reset_index(drop=True)
+display(codex_sorted.style.hide(axis="index"))
+```
+
+### Consolidado por project_group
+
+```{python}
+#| label: codex-group-summary
+#| code-summary: "Codex — consolidado project_groups"
+
+codex_tag_to_group = dict(zip(df_codex_depara["path"], df_codex_depara["project_group"]))
+
+codex_conv_dates = db.query("""
+    SELECT project, created_at::DATE AS data
+    FROM conversations
+    WHERE source = 'codex' AND project IS NOT NULL
+""")
+
+codex_conv_dates["project_group"] = codex_conv_dates["project"].map(codex_tag_to_group)
+
+codex_group_summary = codex_conv_dates.groupby("project_group").agg(
+    sessoes=("data", "count"),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+
+codex_group_summary["inicio"] = codex_group_summary["inicio"].astype(str)
+codex_group_summary["fim"] = codex_group_summary["fim"].astype(str)
+codex_group_summary = codex_group_summary.sort_values("sessoes", ascending=False).reset_index(drop=True)
+
+display(codex_group_summary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: codex-gantt
+#| code-summary: "Codex — timeline dos project_groups"
+#| column: page-inset
+
+codex_gantt = codex_group_summary.copy()
+codex_gantt["inicio_dt"] = pd.to_datetime(codex_gantt["inicio"])
+codex_gantt["fim_dt"] = pd.to_datetime(codex_gantt["fim"])
+codex_gantt.loc[codex_gantt["inicio_dt"] == codex_gantt["fim_dt"], "fim_dt"] += pd.Timedelta(days=1)
+codex_gantt = codex_gantt.sort_values("inicio_dt", ascending=True).reset_index(drop=True)
+
+fig_codex = px.timeline(
+    codex_gantt,
+    x_start="inicio_dt",
+    x_end="fim_dt",
+    y="project_group",
+    text="sessoes",
+    color="project_group",
+    title="Codex — Duração dos project_groups",
+)
+fig_codex.update_yaxes(autorange="reversed", title="")
+fig_codex.update_xaxes(title="")
+fig_codex.update_traces(textposition="outside")
+fig_codex.update_layout(
+    showlegend=False,
+    height=max(300, len(codex_gantt) * 40),
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_codex.show()
+```
+
+### 8.3 Claude Code
+
+```{python}
+#| label: cc-paths
+#| code-summary: "Claude Code — paths distintos"
+
+cc_projects = db.query("""
+    SELECT project AS path,
+        COUNT(*) AS sessoes,
+        MIN(created_at)::DATE AS inicio,
+        MAX(created_at)::DATE AS fim
+    FROM conversations
+    WHERE source = 'claude_code' AND project IS NOT NULL
+    GROUP BY project
+    ORDER BY sessoes DESC
+""")
+
+cc_projects["inicio"] = cc_projects["inicio"].astype(str)
+cc_projects["fim"] = cc_projects["fim"].astype(str)
+
+display(Markdown(f"**{len(cc_projects)}** paths distintos, **{cc_projects['sessoes'].sum():,}** sessoes"))
+display(cc_projects.style.hide(axis="index"))
+```
+
+### Mapeamento de/para
+
+```{python}
+#| label: cc-depara
+#| code-summary: "Claude Code — mapeamento path → project_group"
+
+cc_depara = [
+    # GAS + Datalab
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-resources-old", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/copy-of-uxr-resources", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/create-markdown-file", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-resources", "project_group": "DataLab GAS"},
+    # GAS
+    {"path": "/Users/mosx/Desktop/gas-workbench/gmail-tasks", "project_group": "DataLab GAS"},
+    # Whatsapp Interaction
+    {"path": "/Users/mosx/Desktop/local-workbench/whats-le", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/Desktop/local-workbench/REVIEW/Backup/whatsapp-ds-analytics", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/.claude-worktrees/whatsapp-ds-analytics/nostalgic-tharp", "project_group": "Whatsapp Interaction"},
+    # Youtube_Gemini Skill
+    {"path": "/Users/mosx/Desktop/yt-nblm-skill", "project_group": "Youtube_Gemini Skill"},
+    # Obsidian Mirror Plugin
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main/historico/mirror-ui", "project_group": "Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes/demo", "project_group": "Obsidian Mirror Plugin"},
+    # GT Mixed Analysis
+    {"path": "/Users/mosx/Desktop/local-workbench/My PROJECTS/Mixed methods", "project_group": "GT Mixed Analysis"},
+    # Datalab
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-utils", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-maze", "project_group": "DataLab GAS"},
+    # Whatsapp Interaction
+    {"path": "/Users/mosx/Desktop/whatsapp-interaction-analysis", "project_group": "Whatsapp Interaction"},
+    # AI Interaction Analysis
+    {"path": "/Users/mosx/Desktop/AI Interaction Analysis", "project_group": "AI Interaction Analysis"},
+    # obsidian-e2e-visual-test-kit
+    {"path": "/Users/mosx/Desktop/obsidian-e2e-visual-test-kit", "project_group": "obsidian-e2e-visual-test-kit"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugin-e2e", "project_group": "obsidian-e2e-visual-test-kit"},
+    # Qualia Core (+transcript)
+    {"path": "/Users/mosx/Downloads/qualia-workflow", "project_group": "Qualia Core (+transcript)"},
+    # DeepVoC
+    {"path": "/Users/mosx/Desktop/DeepVoC", "project_group": "DeepVoC"},
+    # Obsidian Mirror Plugin
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes/.worktrees/margin-panel-fix", "project_group": "Obsidian Mirror Plugin"},
+    # My Projects
+    {"path": "/Users/mosx/Desktop/notion-projects/projects", "project_group": "My Projects"},
+    {"path": "/Users/mosx/Desktop/notion-projects/.archaeologist", "project_group": "My Projects"},
+    {"path": "/Users/mosx/Desktop/notion-projects", "project_group": "My Projects"},
+    # Obsidian Mirror Plugin
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes", "project_group": "Obsidian Mirror Plugin"},
+    # Obsidian Qualia Coding
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding/.obsidian/plugins/qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/code-maker_v2", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding/.obsidian/plugins/qualia-coding/docs", "project_group": "Obsidian Qualia Coding"},
+    # Qualia Core (+transcript)
+    {"path": "/Users/mosx/Desktop/qualia", "project_group": "Qualia Core (+transcript)"},
+    # Obsidian Qualia Coding
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main/historico/qda/timeline", "project_group": "Obsidian Qualia Coding"},
+    # Observatorio
+    {"path": "/Users/mosx/Desktop/observatorio-voc", "project_group": "Observatorio"},
+    # GT Mixed Analysis
+    {"path": "/Users/mosx/Desktop/local-workbench/My PROJECTS/Mixed methods/2025-05-27 Mixed Methods - Data Transformation", "project_group": "GT Mixed Analysis"},
+    # Obsidian Mirror Plugin
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main/.obsidian/plugins/settingsPlugin", "project_group": "Obsidian Mirror Plugin"},
+    # Obsidian Qualia Coding
+    {"path": "/Users/mosx/.claude/plans", "project_group": "Obsidian Qualia Coding"},
+    # Obsidian Vault Exploration
+    {"path": "/Users/mosx/Desktop/local-workbench/obsidian/_my-vaults/Obsidian Local Vaults Exploration/MOsX", "project_group": "Obsidian Vault Exploration"},
+    # Obsidian Qualia Coding + Mirror Plugin
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench", "project_group": "Obsidian Qualia Coding, Obsidian Mirror Plugin"},
+    # Obsidian Qualia Coding
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main", "project_group": "Obsidian Qualia Coding"},
+]
+
+# Paths raiz (/Users/mosx e /Users/mosx/Desktop) — conteudo misto, separado por conversation_id
+cc_conv_overrides = [
+    # /Users/mosx
+    {"conversation_id": "659dbb33-b3d0-4aa9-a06f-bdf9e45e463b", "project_group": "Personal"},  # limpeza de disco
+    {"conversation_id": "c9e83ce1-904c-44d4-a6fe-2b5f60313422", "project_group": "CLI Exploration"},  # home sem contexto
+    # /Users/mosx/Desktop
+    {"conversation_id": "c0179616-3262-4b74-be41-3b17c472c81b", "project_group": "DataLab GAS"},  # clasp, UXR Resources
+    {"conversation_id": "1b9d509f-73ce-4eac-b34a-86d74f2b6c83", "project_group": "CLI Exploration"},  # backup perfil colado
+    {"conversation_id": "3460817a-b425-4a88-b926-54a89c368fd2", "project_group": "Personal"},  # backup perfil Claude
+    {"conversation_id": "cdb18fcc-015c-47f0-9ec0-8ff3ac6f9cbb", "project_group": "CLI Exploration"},  # telemetria
+    {"conversation_id": "71ed36ce-73eb-49a2-9ac1-fb4d1589eb0f", "project_group": "My Projects"},  # notion vault scaffold
+    {"conversation_id": "c7274f86-3de2-4ea1-bccd-42c1d12aa3d7", "project_group": "My Projects"},  # archaeologist
+    {"conversation_id": "b5ec8463-9caa-47f5-9633-ee9e9ccacaec", "project_group": "My Projects"},  # archaeologist sources
+    {"conversation_id": "849a2730-4130-4ffb-84d2-e5d058cf22e5", "project_group": "My Projects"},  # archaeologist dig
+    {"conversation_id": "0cc03359-004b-41a1-9f7d-f18ff6e21935", "project_group": "My Projects"},  # archaeologist sources
+    {"conversation_id": "5eef1203-dbbf-43c9-b2d9-1c5ea4438561", "project_group": "My Projects"},  # archaeologist discover
+    {"conversation_id": "30744752-ae5f-4c97-a563-3e9bb49e198d", "project_group": "CLI Exploration"},  # /insights
+    {"conversation_id": "81c4139f-880d-48c9-8e54-e4ffc6572cab", "project_group": "My Projects"},  # rewrite skill archaeologist
+    {"conversation_id": "f546f17c-912c-4248-a03b-61bb46e8c479", "project_group": "CLI Exploration"},  # /insights
+    {"conversation_id": "7cff13da-85e2-4beb-a288-7f0bf83368b8", "project_group": "CLI Exploration"},  # /insights
+    {"conversation_id": "f56e0ccc-9d72-4b69-943e-716d5b2a5c8d", "project_group": "CLI Exploration"},  # /insights erro
+    {"conversation_id": "ae690100-daec-4c6f-8a7f-2f620da54632", "project_group": "Obsidian Vault Exploration"},  # listar vaults
+    {"conversation_id": "b3b51b0d-0af7-4519-b289-b792ffb1c262", "project_group": "CLI Exploration"},  # /insights + PM
+    {"conversation_id": "19dd4c9e-98b8-4fab-8331-f688d398c6de", "project_group": "CLI Exploration"},  # scrapers/skills
+    {"conversation_id": "096f4512-5025-42fe-b255-54fd88849dca", "project_group": "Personal"},  # brainstorming transcricao
+    {"conversation_id": "566f7b1f-267f-450e-9258-8091d15dcadf", "project_group": "Obsidian Qualia Coding, Obsidian Mirror Plugin"},  # mirror+qualia plans
+    {"conversation_id": "095e6994-e5ea-4204-b481-08f4a5ed82e0", "project_group": "My Projects"},  # panorama projetos
+    {"conversation_id": "5125d746-121e-42f0-8c35-26722a6b2609", "project_group": "Personal"},  # pensamento sistemico PM
+    {"conversation_id": "cc8c5bdf-a918-4018-b5ee-557414f3bf12", "project_group": "CLI Exploration"},  # /insights
+]
+df_cc_conv_overrides = pd.DataFrame(cc_conv_overrides)
+
+# Paths genericos — as sessoes restantes (sem override) herdam do path
+cc_depara.append({"path": "/Users/mosx", "project_group": "Obsidian Qualia Coding, Obsidian Mirror Plugin"})  # perguntas rapidas Obsidian
+cc_depara.append({"path": "/Users/mosx/Desktop", "project_group": "CLI Exploration"})  # fallback subagents sem parent
+
+df_cc_depara = pd.DataFrame(cc_depara)
+
+n_cc_mapped = df_cc_depara["path"].nunique()
+n_cc_total = cc_projects["path"].nunique()
+
+display(Markdown(f"**Progresso:** {n_cc_mapped} de {n_cc_total} paths mapeados"))
+
+cc_sorted = df_cc_depara.copy()
+group_size = cc_sorted.groupby("project_group")["path"].transform("count")
+cc_sorted = cc_sorted.assign(_size=group_size).sort_values(["_size", "project_group", "path"], ascending=[False, True, True]).drop(columns="_size").reset_index(drop=True)
+display(cc_sorted.style.hide(axis="index"))
+```
+
+```{python}
+#| label: cc-pendentes
+#| code-summary: "Claude Code — paths ainda nao mapeados"
+
+cc_mapped_tags = set(df_cc_depara["path"])
+cc_pendentes = cc_projects[~cc_projects["path"].isin(cc_mapped_tags)][["path", "sessoes"]].copy()
+cc_pendentes = cc_pendentes.sort_values("sessoes", ascending=False)
+
+display(Markdown(f"**Pendentes:** {len(cc_pendentes)}"))
+if len(cc_pendentes) > 0:
+    display(cc_pendentes.style.hide(axis="index"))
+```
+
+### Consolidado por project_group
+
+```{python}
+#| label: cc-group-summary
+#| code-summary: "Claude Code — consolidado project_groups"
+
+# Puxar apenas human_ai do Claude Code (ai_ai distorce contagens)
+cc_all_conv = db.query("""
+    SELECT conversation_id, project, created_at::DATE AS data, parent_session_id
+    FROM conversations
+    WHERE source = 'claude_code' AND project IS NOT NULL
+      AND interaction_type = 'human_ai'
+""")
+
+# 1. Aplicar overrides por conversation_id
+override_map = dict(zip(df_cc_conv_overrides["conversation_id"], df_cc_conv_overrides["project_group"]))
+cc_all_conv["project_group"] = cc_all_conv["conversation_id"].map(override_map)
+
+# 2. Para ai_ai sem override, herdar do parent
+for idx, row in cc_all_conv[cc_all_conv["project_group"].isna()].iterrows():
+    parent = row["parent_session_id"]
+    if pd.notna(parent) and parent in override_map:
+        cc_all_conv.at[idx, "project_group"] = override_map[parent]
+
+# 3. Fallback: mapear por path
+cc_path_to_group = dict(zip(df_cc_depara["path"], df_cc_depara["project_group"]))
+mask = cc_all_conv["project_group"].isna()
+cc_all_conv.loc[mask, "project_group"] = cc_all_conv.loc[mask, "project"].map(cc_path_to_group)
+
+cc_group_summary = cc_all_conv.dropna(subset=["project_group"]).copy()
+
+# Explodir multi-groups
+cc_rows = []
+for _, row in cc_group_summary.iterrows():
+    for g in str(row["project_group"]).split(", "):
+        cc_rows.append({"project_group": g.strip(), "data": row["data"], "source": "claude_code"})
+cc_exploded_conv = pd.DataFrame(cc_rows)
+
+cc_gsummary = cc_exploded_conv.groupby("project_group").agg(
+    sessoes=("data", "count"),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+cc_gsummary["inicio"] = cc_gsummary["inicio"].astype(str)
+cc_gsummary["fim"] = cc_gsummary["fim"].astype(str)
+cc_gsummary = cc_gsummary.sort_values("sessoes", ascending=False).reset_index(drop=True)
+
+display(cc_gsummary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: cc-gantt
+#| code-summary: "Claude Code — timeline dos project_groups"
+#| column: page-inset
+
+cc_gantt = cc_gsummary.copy()
+cc_gantt["inicio_dt"] = pd.to_datetime(cc_gantt["inicio"])
+cc_gantt["fim_dt"] = pd.to_datetime(cc_gantt["fim"])
+cc_gantt.loc[cc_gantt["inicio_dt"] == cc_gantt["fim_dt"], "fim_dt"] += pd.Timedelta(days=1)
+cc_gantt = cc_gantt.sort_values("inicio_dt", ascending=True).reset_index(drop=True)
+
+fig_cc = px.timeline(
+    cc_gantt,
+    x_start="inicio_dt",
+    x_end="fim_dt",
+    y="project_group",
+    text="sessoes",
+    color="project_group",
+    title="Claude Code — Duração dos project_groups",
+)
+fig_cc.update_yaxes(autorange="reversed", title="")
+fig_cc.update_xaxes(title="")
+fig_cc.update_traces(textposition="outside")
+fig_cc.update_layout(
+    showlegend=False,
+    height=max(400, len(cc_gantt) * 35),
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_cc.show()
+```
+
+## 9. Agregado final — todas as fontes
+
+```{python}
+#| label: agregado-final-summary
+#| code-summary: "Consolidado agregado — 5 fontes"
+
+# Claude.ai
+claude_conv_agg = db.query("""
+    SELECT cp.project_tag, c.created_at::DATE AS data
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    WHERE c.source = 'claude_ai' AND cp.tagged_by = 'claude_ai_native'
+""")
+claude_tag_to_group_agg = dict(zip(claude_exploded["project_tag"], claude_exploded["project_group"]))
+claude_conv_agg["project_group"] = claude_conv_agg["project_tag"].map(claude_tag_to_group_agg)
+claude_conv_agg["source"] = "claude_ai"
+
+# ChatGPT
+gpt_conv_agg = db.query("""
+    SELECT project, created_at::DATE AS data
+    FROM conversations WHERE source = 'chatgpt' AND project IS NOT NULL
+""")
+gpt_tag_to_group_agg = dict(zip(gpt_exploded["project"], gpt_exploded["project_group"]))
+gpt_conv_agg["project_group"] = gpt_conv_agg["project"].map(gpt_tag_to_group_agg)
+gpt_conv_agg["source"] = "chatgpt"
+
+# CLIs — ja temos cc_exploded_conv
+# Gemini CLI
+gcli_conv_agg = db.query("""
+    SELECT project, created_at::DATE AS data
+    FROM conversations WHERE source = 'gemini_cli' AND project IS NOT NULL
+""")
+gcli_conv_agg["project_group"] = gcli_conv_agg["project"].map(gcli_tag_to_group)
+gcli_conv_agg["source"] = "gemini_cli"
+
+# Codex
+codex_conv_agg = db.query("""
+    SELECT project, created_at::DATE AS data
+    FROM conversations WHERE source = 'codex' AND project IS NOT NULL
+""")
+codex_conv_agg["project_group"] = codex_conv_agg["project"].map(codex_tag_to_group)
+codex_conv_agg["source"] = "codex"
+
+# Explodir multi-groups pra Claude.ai e ChatGPT
+def explode_conv(df, group_col="project_group"):
+    rows = []
+    for _, row in df.iterrows():
+        if pd.notna(row[group_col]):
+            for g in str(row[group_col]).split(", "):
+                rows.append({"project_group": g.strip(), "data": row["data"], "source": row["source"]})
+    return pd.DataFrame(rows)
+
+all_final = pd.concat([
+    explode_conv(claude_conv_agg),
+    explode_conv(gpt_conv_agg),
+    cc_exploded_conv,  # ja explodido
+    explode_conv(gcli_conv_agg),
+    explode_conv(codex_conv_agg),
+], ignore_index=True).dropna(subset=["project_group"])
+
+agg_final = all_final.groupby("project_group").agg(
+    total=("data", "count"),
+    claude_ai=("source", lambda x: (x == "claude_ai").sum()),
+    chatgpt=("source", lambda x: (x == "chatgpt").sum()),
+    claude_code=("source", lambda x: (x == "claude_code").sum()),
+    codex=("source", lambda x: (x == "codex").sum()),
+    gemini_cli=("source", lambda x: (x == "gemini_cli").sum()),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+
+agg_final["inicio"] = agg_final["inicio"].astype(str)
+agg_final["fim"] = agg_final["fim"].astype(str)
+agg_final = agg_final.sort_values("total", ascending=False).reset_index(drop=True)
+
+display(agg_final.style.hide(axis="index"))
+```
+
+```{python}
+#| label: agregado-final-gantt
+#| code-summary: "Timeline agregada — todas as fontes"
+#| column: screen-inset
+
+agg_final_gantt = agg_final.copy()
+agg_final_gantt["inicio_dt"] = pd.to_datetime(agg_final_gantt["inicio"])
+agg_final_gantt["fim_dt"] = pd.to_datetime(agg_final_gantt["fim"])
+agg_final_gantt.loc[agg_final_gantt["inicio_dt"] == agg_final_gantt["fim_dt"], "fim_dt"] += pd.Timedelta(days=1)
+agg_final_gantt = agg_final_gantt.sort_values("inicio_dt", ascending=True).reset_index(drop=True)
+
+agg_final_gantt["label"] = agg_final_gantt["total"].astype(str)
+
+fig_final = px.timeline(
+    agg_final_gantt,
+    x_start="inicio_dt",
+    x_end="fim_dt",
+    y="project_group",
+    text="label",
+    color="project_group",
+    title="Agregado final — Duração dos project_groups (5 fontes)",
+)
+fig_final.update_yaxes(autorange="reversed", title="")
+fig_final.update_xaxes(title="")
+fig_final.update_traces(textposition="outside")
+fig_final.update_layout(
+    showlegend=False,
+    height=max(500, len(agg_final_gantt) * 35),
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_final.show()
+```
+
+```{python}
+#| label: agregado-final-dots
+#| code-summary: "Timeline com pontos — atividade real por dia"
+#| column: screen-inset
+
+import plotly.graph_objects as go
+
+# Dados com data individual por project_group
+dots_data = all_final.copy()
+dots_data["data"] = pd.to_datetime(dots_data["data"])
+
+# Ordenar groups pela data de inicio
+group_order = agg_final_gantt.sort_values("inicio_dt")["project_group"].tolist()
+
+fig_dots = go.Figure()
+
+colors = px.colors.qualitative.Plotly + px.colors.qualitative.Set2 + px.colors.qualitative.Pastel
+for i, group in enumerate(group_order):
+    gdata = dots_data[dots_data["project_group"] == group]
+    dates = gdata["data"].sort_values()
+    color = colors[i % len(colors)]
+
+    # Linha fina do inicio ao fim
+    fig_dots.add_trace(go.Scatter(
+        x=[dates.min(), dates.max()],
+        y=[group, group],
+        mode="lines",
+        line=dict(color=color, width=3),
+        showlegend=False,
+        hoverinfo="skip",
+    ))
+
+    # Pontos por dia (agregar pra nao empilhar)
+    by_day = gdata.groupby("data").size().reset_index(name="n")
+    fig_dots.add_trace(go.Scatter(
+        x=by_day["data"],
+        y=[group] * len(by_day),
+        mode="markers",
+        marker=dict(color=color, size=by_day["n"].clip(upper=15) + 8, opacity=0.75),
+        name=group,
+        showlegend=False,
+        text=by_day["n"].apply(lambda n: f"{n} conversa{'s' if n > 1 else ''}"),
+        hovertemplate="%{x|%d/%b/%Y}<br>%{text}<extra></extra>",
+    ))
+
+fig_dots.update_yaxes(title="", categoryorder="array", categoryarray=list(reversed(group_order)))
+fig_dots.update_xaxes(title="")
+fig_dots.update_layout(
+    title="Agregado final — Atividade real por dia (5 fontes)",
+    height=max(600, len(group_order) * 45),
+    margin=dict(l=10, r=10, t=40, b=10),
+    plot_bgcolor="rgba(245,245,245,0.3)",
+)
+fig_dots.show()
+```
+
+## 10. Cobertura antes vs depois
+
+```{python}
+#| label: depara-cobertura
+#| code-summary: "Cobertura de project antes vs depois do enrichment"
+
+# Antes: campo project original
+antes = db.query("""
+    SELECT source,
+        COUNT(*) AS total,
+        COUNT(project) AS com_project
+    FROM conversations
+    WHERE interaction_type = 'human_ai' OR source NOT IN ('claude_code')
+    GROUP BY source
+    ORDER BY total DESC
+""")
+
+# Depois: project_group atribuido
+n_enriched_claude_ai = len(df_depara)  # conversation_projects linkadas
+n_enriched_cc = len(cc_all_conv.dropna(subset=["project_group"]))
+
+depois_extra = {
+    "claude_ai": 385,  # via conversation_projects
+    "claude_code": 3,  # 3 sem project que ganharam group
+}
+
+depara_rows = []
+for _, row in antes.iterrows():
+    src = row["source"]
+    extra = depois_extra.get(src, 0)
+    depois = row["com_project"] + extra
+    depara_rows.append({
+        "fonte": src,
+        "total": row["total"],
+        "antes": f'{row["com_project"]:,} ({row["com_project"]/row["total"]*100:.1f}%)',
+        "depois": f'{depois:,} ({depois/row["total"]*100:.1f}%)',
+        "delta": f'+{extra}' if extra > 0 else "—",
+    })
+
+df_depara_cov = pd.DataFrame(depara_rows)
+display(df_depara_cov.style.hide(axis="index"))
+```
+
+```{python}
+#| label: depara-nota
+#| code-summary: "Nota sobre proximas rodadas"
+#| output: asis
+
+display(Markdown("""
+::: {.callout-note}
+## Rodada 1 concluida — 34 project_groups
+
+Esta e a primeira rodada de atribuicao baseada nos projetos existentes nas plataformas. As **146 conversas orfas do ChatGPT**, **612 do Claude.ai** e **496 das fontes web** permanecem sem project_group.
+
+Proximas rodadas:
+
+- **Rodada 2:** esmiucar os chats dentro de cada group pra verificar heterogeneidade (ex: "Studies" com 154 conversas pode conter subgrupos distintos; paths CLI raiz que serviam a multiplos projetos)
+- **Rodada 3:** inferencia assistida pra conversas orfas usando `project_candidates.csv` e `project_suggestions.csv`
+:::
+"""))
+```
+
+## 11. Revisao dos project_groups
+
+```{python}
+#| label: review-groups
+#| code-summary: "Todos os project_groups — revisao"
+#| column: screen-inset
+
+# Reutilizar all_final (ja explodido, todas as fontes, human_ai)
+review = all_final.groupby("project_group").agg(
+    total=("data", "count"),
+    claude_ai=("source", lambda x: (x == "claude_ai").sum()),
+    chatgpt=("source", lambda x: (x == "chatgpt").sum()),
+    claude_code=("source", lambda x: (x == "claude_code").sum()),
+    codex=("source", lambda x: (x == "codex").sum()),
+    gemini_cli=("source", lambda x: (x == "gemini_cli").sum()),
+    fontes=("source", "nunique"),
+    inicio=("data", "min"),
+    fim=("data", "max"),
+).reset_index()
+
+review["inicio"] = review["inicio"].astype(str)
+review["fim"] = review["fim"].astype(str)
+review = review.sort_values("total", ascending=False).reset_index(drop=True)
+
+display(Markdown(f"**{len(review)} project_groups** — {review['total'].sum()} conversas mapeadas"))
+display(review.style.hide(axis="index"))
+```
+
+---
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```
