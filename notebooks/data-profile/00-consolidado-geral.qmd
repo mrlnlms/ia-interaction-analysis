@@ -9,7 +9,7 @@ format:
     css: _style.css
 execute:
   warning: false
-  echo: true
+  echo: false
 ---
 
 ```{python}

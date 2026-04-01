@@ -59,7 +59,7 @@ display(pd.DataFrame(coverage_rows).style.hide(axis="index"))
 ```{python}
 #| label: timeline
 #| code-summary: "Volume mensal, dia da semana, hora do dia"
-#| column: screen-inset
+#| column: page
 
 msgs_time = db.query(f"""
     SELECT
@@ -75,7 +75,7 @@ if msgs_time.empty:
     from IPython.display import Markdown
     display(Markdown("::: {.callout-note}\nSem dados temporais.\n:::"))
 else:
-    fig, axes = plt.subplots(2, 2, figsize=(7, 5.5))
+    fig, axes = plt.subplots(2, 2, figsize=(9, 6))
 
     # 2a. Volume mensal
     msgs_time = msgs_time.dropna(subset=["year", "month"])
@@ -160,6 +160,7 @@ else:
 ```{python}
 #| label: duration-turns
 #| code-summary: "Duracao das conversas e turnos por conversa"
+#| column: page
 
 convs = db.query(f"""
     SELECT
@@ -175,7 +176,7 @@ if convs.empty:
     from IPython.display import Markdown
     display(Markdown("::: {.callout-note}\nSem dados de conversas.\n:::"))
 else:
-    fig, axes = plt.subplots(1, 2, figsize=(7, 3.5))
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
 
     # Duracao
     valid_dur = convs["duration_hours"].dropna()
@@ -307,6 +308,7 @@ else:
 ```{python}
 #| label: message-size
 #| code-summary: "Distribuicao de word_count por role"
+#| column: page
 
 msg_sizes = db.query(f"""
     SELECT role, word_count
@@ -318,7 +320,7 @@ if msg_sizes.empty:
     from IPython.display import Markdown
     display(Markdown("::: {.callout-note}\nSem dados de word_count.\n:::"))
 else:
-    fig, ax = plt.subplots(figsize=(7, 3.5))
+    fig, ax = plt.subplots(figsize=(9, 3.5))
 
     user_wc = msg_sizes.loc[msg_sizes["role"] == "user", "word_count"]
     asst_wc = msg_sizes.loc[msg_sizes["role"] == "assistant", "word_count"]
@@ -371,9 +373,10 @@ has_tokens = not tokens.empty
 ```{python}
 #| label: tokens-plot
 #| code-summary: "Histograma de tokens"
+#| column: page
 
 if has_tokens:
-    fig, axes = plt.subplots(1, 2, figsize=(7, 3.5))
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
     for idx, role_name in enumerate(["user", "assistant"]):
         subset = tokens.loc[tokens["role"] == role_name, "token_count"]
         if not subset.empty:
