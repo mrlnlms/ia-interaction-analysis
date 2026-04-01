@@ -28,7 +28,7 @@ Estado em 01/abr/2026. Atualizar conforme itens forem concluidos.
 - [x] URLs em todas as conversas (2.649/2.651)
 - [x] word_count em todas as mensagens
 
-### EDA e analise (notebooks ativos: 08-11, 14)
+### EDA (notebooks/eda/: 08, 09, 14) e qualitizing (notebooks/qualitizing/: 10, 11)
 
 - [x] Streamgraph de atividade por fonte (14, atualizado com 10 fontes)
 - [x] EDA cross-plataforma: temporal, comparative prompting (863 pares) (08)
@@ -190,4 +190,5 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 | Periodo | dez/2022 - mar/2026 |
 | Testes | 153 (16 arquivos) |
 | Notebooks data-profile | 18 (1 template + 18 stubs) |
-| Notebooks analise | 5 (08, 09, 10, 11, 14) |
+| Notebooks EDA | 3 (08, 09, 14) |
+| Notebooks qualitizing | 2 (10, 11) |

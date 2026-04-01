@@ -7,7 +7,7 @@ Versao atualizada do notebook 00, usando dados do unified (10 fontes, incluindo 
 
 ```{python}
 import sys
-sys.path.insert(0, "..")
+sys.path.insert(0, "../..")
 
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -15,7 +15,7 @@ import matplotlib.dates as mdates
 import numpy as np
 from pathlib import Path
 
-conversations = pd.read_parquet("../data/unified/conversations.parquet")
+conversations = pd.read_parquet("../../data/unified/conversations.parquet")
 
 # Filtrar human_ai pra nao distorcer com subagents
 convs = conversations[conversations["interaction_type"] == "human_ai"].copy()

@@ -1,6 +1,6 @@
 # Como funciona o pipeline de dados
 
-Este documento descreve o processo completo de coleta, padronização e organização dos dados de interação com plataformas de inteligência artificial. O objetivo é transformar exportações brutas de 7 plataformas diferentes em uma base unificada que permita análise comparativa.
+Este documento descreve o processo completo de coleta, padronização e organização dos dados de interação com plataformas de inteligência artificial. O objetivo é transformar exportações brutas de 13 fontes diferentes em uma base unificada que permita análise comparativa.
 
 ## O problema
 
@@ -17,7 +17,7 @@ O processo tem três etapas:
 3. **Unificação** — juntar tudo em uma base única, pronta pra análise
 
 ```
-Dados brutos (7 formatos) → Parsers (7 tradutores) → Parquet padronizado → Base unificada
+Dados brutos (13 formatos) → Parsers (13 tradutores) → Parquet padronizado → Base unificada
 ```
 
 ## Etapa 1: Coleta
@@ -144,16 +144,20 @@ Enrichments sao algoritmicos (recalculaveis) e idempotentes. Devem rodar DEPOIS 
 | Codex | 104 | - | 2.407 | 5.889 | fev/2026 - mar/2026 |
 | Gemini CLI | 11 | - | 182 | 86 | mar/2026 |
 
+### Manual saves (conversas resgatadas do filesystem)
+
+Alem das plataformas web e CLIs, 3 parsers dedicados processam conversas salvas manualmente no filesystem (clippings Obsidian, copypaste de chats web, terminal Claude Code). Detalhes em `docs/research/inventario-txt-filesystem.md`.
+
 ### Totais
 
 | Metrica | Quantidade |
 |---|---|
-| Conversas (humano-AI) | 3.173 |
+| Conversas (humano-AI) | 3.202 |
 | Conversas (AI-AI / subagents) | 1.767 |
-| Total conversas | 4.940 |
-| Total mensagens | 160.501 |
-| Total tool events | 80.487 |
-| Fontes | 10 |
+| Total conversas | 4.969 |
+| Total mensagens | 161.307 |
+| Total tool events | 80.627 |
+| Fontes | 13 (10 originais + 3 manual saves) |
 
 Alem das conversas: 82 projetos Claude.ai, 48 projetos ChatGPT, 144 guides NotebookLM, 1.306 sources NotebookLM, 171 imagens Gemini, e 1.133 arquivos do export OpenAI.
 

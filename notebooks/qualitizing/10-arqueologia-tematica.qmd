@@ -8,13 +8,13 @@ Objetivo: reconstruir a trajetoria intelectual que levou a pesquisa atual.
 
 ```{python}
 import sys
-sys.path.insert(0, "..")
+sys.path.insert(0, "../..")
 
 import pandas as pd
 from pathlib import Path
 from src.db import DuckDBManager
 
-db = DuckDBManager(Path("../data/unified"))
+db = DuckDBManager(Path("../../data/unified"))
 
 LABELS = {
     "claude_ai": "Claude.ai",
@@ -290,7 +290,7 @@ if len(timeline_df) > 0:
 
 ```{python}
 # Reabrir conexão para seção narrativa
-db = DuckDBManager(Path("../data/unified"))
+db = DuckDBManager(Path("../../data/unified"))
 
 COLORS = {
     "claude_ai": "#7C3AED",

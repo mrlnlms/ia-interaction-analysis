@@ -110,15 +110,20 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 
 ## Notebooks (notebooks/)
 
-### Analises ativas
+### EDA (notebooks/eda/)
 
 | # | Notebook | Conteudo |
 |---|---|---|
 | 08 | eda-unified | EDA cross-plataforma: streamgraph, temporal, 863 pares comparative prompting |
 | 09 | eda-patterns | 10 padroes analiticos |
+| 14 | overview-streamgraph | Streamgraph 10 fontes, human_ai vs ai_ai |
+
+### Qualitizing (notebooks/qualitizing/)
+
+| # | Notebook | Conteudo |
+|---|---|---|
 | 10 | arqueologia-tematica | 14 temas intelectuais, genealogia 24/mai-3/jun |
 | 11 | grafo-genealogico | Grafo de evolucao conceitual |
-| 14 | overview-streamgraph | Streamgraph 10 fontes, human_ai vs ai_ai |
 
 ### Data-profile (data-profile/)
 
@@ -132,7 +137,7 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 | 03 | consolidado-cli | Profiling — 3 fontes CLI |
 | 04-13 | por ferramenta | Profiling individual por fonte + subcontas (Gemini 2, NotebookLM 3) |
 
-### Archive (archive/poc-exploration-data/)
+### Archive (notebooks/archive/poc-exploration-data/)
 
 Notebooks originais que liam JSON raw. Substituidos pelo data-profile. Preservados no git pra referencia.
 

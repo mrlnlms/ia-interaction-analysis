@@ -130,8 +130,8 @@ Referencias:
 | Dimensao | Literatura existente | Este projeto |
 |---|---|---|
 | **Design** | Experimental, controlado | Naturalistico, organico |
-| **Duracao** | 3-4 semanas | ~2 anos (2024-2026, possivelmente dados de 2023) |
-| **Plataformas** | Uma | Multiplas (Claude.ai, ChatGPT, Qwen, Claude Code) |
+| **Duracao** | 3-4 semanas | ~3.3 anos (dez/2022 — mar/2026) |
+| **Plataformas** | Uma | 13 fontes (7 web + 3 CLI + 3 manual saves) |
 | **Metodo** | Quantitativo (surveys) | Misto (data science + autoethnografia) |
 | **Participantes** | Dezenas/centenas | N=1 (profundidade sobre amplitude) |
 | **Dados** | Coletados pro estudo | Pre-existentes (uso real espontaneo) |
@@ -139,7 +139,7 @@ Referencias:
 
 ### 4.2 Perguntas-Guia Exploratorias (candidatas)
 
-1. *"Como minha relacao com assistentes de AI evoluiu ao longo de ~2 anos de uso, e o que isso revela sobre adaptacao humana a agentes conversacionais?"*
+1. *"Como minha relacao com assistentes de AI evoluiu ao longo de ~3 anos de uso, e o que isso revela sobre adaptacao humana a agentes conversacionais?"*
 2. *"De que formas meu estilo de comunicacao, escolha de ferramenta e nivel de confianca mudaram ao longo do tempo?"*
 3. *"Como a transicao de chat (Claude.ai) para ferramenta de trabalho (Claude Code) transformou a natureza da interacao?"*
 

@@ -5,7 +5,7 @@ format: html
 
 ```{python}
 import sys
-sys.path.insert(0, "..")
+sys.path.insert(0, "../..")
 
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -14,7 +14,7 @@ import numpy as np
 from pathlib import Path
 from src.db import DuckDBManager
 
-db = DuckDBManager(Path("../data/unified"))
+db = DuckDBManager(Path("../../data/unified"))
 
 COLORS = {
     "claude_ai": "#7C3AED",
