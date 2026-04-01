@@ -1,0 +1,997 @@
+---
+title: "Enrichment — Modelo de AI"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+```
+
+## Contexto
+
+O [data-profile](../data-profile/) identificou lacunas no campo `model` em varias fontes. O dado existe em tabelas diferentes dependendo da plataforma — algumas exportam modelo so nas mensagens, outras so nas conversas, algumas em nenhum lugar.
+
+A estrategia de enrichment tem duas etapas:
+
+1. **Lookup bidirecional** — quando o modelo existe numa tabela mas nao na outra, copiar entre elas
+2. **Tratamento dos irrecuperaveis** — fontes que simplesmente nao exportam modelo
+
+## 1. Estado atual
+
+```{python}
+#| label: current-state
+#| code-summary: "Cobertura de model — estado atual"
+
+state = db.query("""
+    SELECT
+        source,
+        COUNT(*) AS convs_total,
+        COUNT(model) AS convs_com_model,
+        COUNT(*) - COUNT(model) AS convs_sem_model,
+        ROUND(COUNT(model) * 100.0 / COUNT(*), 1) AS convs_pct
+    FROM conversations
+    GROUP BY source
+    ORDER BY convs_sem_model DESC
+""")
+display(state.style.hide(axis="index"))
+```
+
+```{python}
+#| label: current-state-msgs
+#| code-summary: "Cobertura de model — messages"
+
+state_msgs = db.query("""
+    SELECT
+        source,
+        COUNT(*) AS msgs_total,
+        COUNT(model) AS msgs_com_model,
+        COUNT(*) - COUNT(model) AS msgs_sem_model,
+        ROUND(COUNT(model) * 100.0 / COUNT(*), 1) AS msgs_pct
+    FROM messages
+    GROUP BY source
+    ORDER BY msgs_sem_model DESC
+""")
+display(state_msgs.style.hide(axis="index"))
+```
+
+## 2. Lookup bidirecional
+
+A logica e simples: **toda mensagem pertence a uma conversa**. Se a conversa nao tem modelo mas suas mensagens tem, podemos herdar o modelo mais frequente das mensagens. E vice-versa — se a mensagem nao tem modelo mas a conversa tem, herdamos da conversa.
+
+### 2.1 Messages → Conversations
+
+Conversas sem `model` que possuem mensagens com `model` preenchido. O modelo mais frequente nas mensagens da conversa e herdado.
+
+```{python}
+#| label: lookup-msg-to-conv
+#| code-summary: "Lookup: messages → conversations"
+#| column: screen-inset
+
+lookup_msg_conv = db.query("""
+    WITH convs_sem_model AS (
+        SELECT conversation_id, source
+        FROM conversations WHERE model IS NULL
+    ),
+    modelo_mais_frequente AS (
+        SELECT
+            m.conversation_id,
+            m.model,
+            COUNT(*) AS n,
+            ROW_NUMBER() OVER (PARTITION BY m.conversation_id ORDER BY COUNT(*) DESC) AS rn
+        FROM messages m
+        JOIN convs_sem_model cs ON m.conversation_id = cs.conversation_id
+        WHERE m.model IS NOT NULL
+        GROUP BY m.conversation_id, m.model
+    )
+    SELECT
+        cs.source,
+        cs.conversation_id,
+        mf.model AS model_herdado,
+        mf.n AS msgs_com_esse_model
+    FROM convs_sem_model cs
+    JOIN modelo_mais_frequente mf ON cs.conversation_id = mf.conversation_id
+    WHERE mf.rn = 1
+    ORDER BY cs.source, mf.n DESC
+""")
+
+if not lookup_msg_conv.empty:
+    # Resumo por fonte
+    resumo = lookup_msg_conv.groupby("source").agg(
+        conversas_cobertas=("conversation_id", "count"),
+        modelos_distintos=("model_herdado", "nunique"),
+    ).reset_index()
+    display(resumo.style.hide(axis="index"))
+
+    # Amostra dos dados
+    display(lookup_msg_conv.head(20).style.hide(axis="index"))
+else:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nNenhuma conversa sem model tem mensagens com model.\n:::"))
+```
+
+### 2.2 Conversations → Messages
+
+Mensagens sem `model` cuja conversa tem `model` preenchido. O modelo da conversa e herdado.
+
+```{python}
+#| label: lookup-conv-to-msg
+#| code-summary: "Lookup: conversations → messages"
+#| column: screen-inset
+
+lookup_conv_msg = db.query("""
+    SELECT
+        m.source,
+        m.conversation_id,
+        m.message_id,
+        m.role,
+        c.model AS model_herdado
+    FROM messages m
+    JOIN conversations c ON m.conversation_id = c.conversation_id
+    WHERE m.model IS NULL AND c.model IS NOT NULL
+    ORDER BY m.source, m.conversation_id, m.sequence
+""")
+
+if not lookup_conv_msg.empty:
+    # Resumo por fonte
+    resumo_msg = lookup_conv_msg.groupby("source").agg(
+        msgs_cobertas=("message_id", "count"),
+        convs_envolvidas=("conversation_id", "nunique"),
+        modelos_distintos=("model_herdado", "nunique"),
+    ).reset_index()
+    display(resumo_msg.style.hide(axis="index"))
+
+    # Amostra
+    display(lookup_conv_msg.head(20).style.hide(axis="index"))
+else:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nNenhuma mensagem sem model tem conversa com model.\n:::"))
+```
+
+### 2.3 Impacto do lookup
+
+```{python}
+#| label: lookup-impact
+#| code-summary: "Antes vs depois do lookup"
+
+# Conversations
+n_conv_antes = db.query("SELECT COUNT(*) - COUNT(model) AS n FROM conversations").iloc[0, 0]
+n_conv_lookup = len(lookup_msg_conv) if not lookup_msg_conv.empty else 0
+
+# Messages
+n_msg_antes = db.query("SELECT COUNT(*) - COUNT(model) AS n FROM messages").iloc[0, 0]
+n_msg_lookup = len(lookup_conv_msg) if not lookup_conv_msg.empty else 0
+
+impact = pd.DataFrame([
+    {"Tabela": "conversations", "Gap antes": f"{n_conv_antes:,}", "Resolvido por lookup": f"{n_conv_lookup:,}", "Gap restante": f"{n_conv_antes - n_conv_lookup:,}"},
+    {"Tabela": "messages", "Gap antes": f"{n_msg_antes:,}", "Resolvido por lookup": f"{n_msg_lookup:,}", "Gap restante": f"{n_msg_antes - n_msg_lookup:,}"},
+])
+display(impact.style.hide(axis="index"))
+```
+
+### 2.4 O que resta — por fonte
+
+```{python}
+#| label: remaining-gap
+#| code-summary: "Gap restante por fonte apos lookup"
+#| output: asis
+
+from IPython.display import Markdown
+
+# Conversations que continuam sem model mesmo apos lookup
+remaining_conv = db.query("""
+    WITH convs_sem_model AS (
+        SELECT conversation_id, source
+        FROM conversations WHERE model IS NULL
+    ),
+    tem_nas_msgs AS (
+        SELECT DISTINCT m.conversation_id
+        FROM messages m
+        JOIN convs_sem_model cs ON m.conversation_id = cs.conversation_id
+        WHERE m.model IS NOT NULL
+    )
+    SELECT
+        cs.source,
+        COUNT(*) AS convs_sem_model_restante
+    FROM convs_sem_model cs
+    LEFT JOIN tem_nas_msgs tn ON cs.conversation_id = tn.conversation_id
+    WHERE tn.conversation_id IS NULL
+    GROUP BY cs.source
+    ORDER BY convs_sem_model_restante DESC
+""")
+
+display(Markdown("""Conversas que **continuam sem modelo** mesmo apos o lookup — o export da plataforma simplesmente nao inclui essa informacao:"""))
+display(remaining_conv.style.hide(axis="index"))
+```
+
+## 3. Plataformas sem modelo no export
+
+Algumas plataformas simplesmente nao exportam o campo `model`. Nao ha como recuperar via lookup. O tratamento aqui e sinalizar com um placeholder padronizado.
+
+### 3.1 Nomenclatura
+
+Convenção: `{source}_default` — identifica a plataforma e sinaliza que o modelo especifico nao esta disponivel. Escala pra qualquer fonte futura.
+
+| Fonte | Placeholder | Justificativa |
+|---|---|---|
+| NotebookLM | `notebooklm_default` | Produto unico, nao expoe modelo interno |
+| Gemini (web) | `gemini_default` | Export nao inclui modelo |
+| Claude.ai | `claude_ai_default` | Export nao inclui modelo |
+| Perplexity | (ja tem parcial) | Poucos gaps, tratar caso a caso |
+
+```{python}
+#| label: platform-defaults
+#| code-summary: "Fontes que receberao placeholder"
+
+platform_defaults = db.query("""
+    WITH convs_sem_model AS (
+        SELECT conversation_id, source
+        FROM conversations WHERE model IS NULL
+    ),
+    sem_lookup AS (
+        SELECT cs.conversation_id, cs.source
+        FROM convs_sem_model cs
+        LEFT JOIN (
+            SELECT DISTINCT m.conversation_id
+            FROM messages m WHERE m.model IS NOT NULL
+        ) ml ON cs.conversation_id = ml.conversation_id
+        WHERE ml.conversation_id IS NULL
+    )
+    SELECT source, COUNT(*) AS n
+    FROM sem_lookup
+    GROUP BY source
+    ORDER BY n DESC
+""")
+
+display(platform_defaults.style.hide(axis="index"))
+```
+
+### 3.2 NotebookLM
+
+Caso mais simples. Produto unico do Google, nao expoe modelo. Todas as 149 conversas e 114 mensagens recebem `notebooklm_default`.
+
+```{python}
+#| label: notebooklm-model
+#| code-summary: "NotebookLM — verificacao"
+
+nlm = db.query("""
+    SELECT
+        conversation_id, title, message_count, created_at::DATE AS data
+    FROM conversations
+    WHERE source = 'notebooklm'
+    ORDER BY created_at
+    LIMIT 10
+""")
+display(nlm.style.hide(axis="index"))
+```
+
+## 4. Inferencia por vizinhanca — Qwen
+
+O Qwen tem 2 conversas sem modelo. A estrategia: olhar as conversas **antes e depois** por data — se o modelo e consistente na vizinhanca, inferimos que e o mesmo.
+
+```{python}
+#| label: qwen-neighbors
+#| code-summary: "Qwen — conversas sem model e vizinhas"
+#| column: screen-inset
+
+qwen_all = db.query("""
+    SELECT
+        conversation_id,
+        title,
+        model,
+        created_at,
+        message_count,
+        CASE WHEN model IS NULL THEN '>>> SEM MODEL <<<' ELSE '' END AS flag
+    FROM conversations
+    WHERE source = 'qwen'
+    ORDER BY created_at
+""")
+
+# Mostrar as sem model com 3 vizinhas antes e depois
+sem_model_idx = qwen_all[qwen_all["model"].isna()].index.tolist()
+
+rows_to_show = set()
+for idx in sem_model_idx:
+    for offset in range(-3, 4):
+        candidate = idx + offset
+        if 0 <= candidate < len(qwen_all):
+            rows_to_show.add(candidate)
+
+neighborhood = qwen_all.loc[sorted(rows_to_show)].copy()
+neighborhood["created_at"] = neighborhood["created_at"].dt.strftime("%Y-%m-%d %H:%M")
+
+display(neighborhood.style.hide(axis="index"))
+```
+
+```{python}
+#| label: qwen-inference
+#| code-summary: "Inferencia de modelo para Qwen"
+#| output: asis
+
+from IPython.display import Markdown
+
+# Caso 1: "New Chat" de 2025-04-20 — entre qwen-max-latest e qwen3-235b-a22b
+# Caso 2: manual_copypaste_qween — ultimo registro, apos qwen3.5-plus
+
+display(Markdown("""
+**Caso 1**: `New Chat` (2025-04-20, 1 msg) — vizinhas antes: todas `qwen-max-latest`, vizinhas depois: `qwen3-235b-a22b` (a partir de 2025-05-09, quase 3 semanas depois).
+A data esta muito mais proxima do bloco `qwen-max-latest`. Acao: inferir `qwen-max-latest`.
+
+**Caso 2**: `manual_copypaste_qween` (2026-03-31, 18 msgs) — e um copypaste manual (parser de Fase 3), nao veio do export oficial.
+Vizinhas: todas `qwen3.5-plus`. Acao: inferir `qwen3.5-plus`.
+"""))
+
+qwen_enrichment = pd.DataFrame([
+    {"conversation_id": "1ca0166d-9d8b-4894-9439-242f55adaabd", "model_enriched": "qwen-max-latest", "method": "inferred_from_neighbors"},
+    {"conversation_id": "manual_copypaste_qween", "model_enriched": "qwen3.5-plus", "method": "inferred_from_neighbors"},
+])
+display(qwen_enrichment.style.hide(axis="index"))
+```
+
+## 5. Inferencia por vizinhanca — Perplexity
+
+O Perplexity tem 1 conversa sem modelo.
+
+```{python}
+#| label: perplexity-neighbors
+#| code-summary: "Perplexity — conversa sem model e vizinhas"
+#| column: screen-inset
+
+pplx_all = db.query("""
+    SELECT
+        conversation_id,
+        LEFT(title, 60) AS title,
+        model,
+        created_at,
+        message_count,
+        CASE WHEN model IS NULL THEN '>>> SEM MODEL <<<' ELSE '' END AS flag
+    FROM conversations
+    WHERE source = 'perplexity'
+    ORDER BY created_at
+""")
+
+sem_model_idx = pplx_all[pplx_all["model"].isna()].index.tolist()
+
+rows_to_show = set()
+for idx in sem_model_idx:
+    for offset in range(-3, 4):
+        candidate = idx + offset
+        if 0 <= candidate < len(pplx_all):
+            rows_to_show.add(candidate)
+
+neighborhood = pplx_all.loc[sorted(rows_to_show)].copy()
+neighborhood["created_at"] = neighborhood["created_at"].dt.strftime("%Y-%m-%d %H:%M")
+
+display(neighborhood.style.hide(axis="index"))
+```
+
+```{python}
+#| label: perplexity-inference
+#| code-summary: "Inferencia de modelo para Perplexity"
+#| output: asis
+
+from IPython.display import Markdown
+
+display(Markdown("""
+**Caso**: `do Brasil.` (2025-04-12, 2 msgs) — vizinha imediatamente antes: `pplx_alpha`, vizinha depois (8 dias): `turbo`. A conversa anterior e do mesmo dia. Acao: inferir `pplx_alpha`.
+"""))
+
+pplx_enrichment = pd.DataFrame([
+    {"conversation_id": "924abbcf-f482-44fe-9d3a-4483ba14a7f1", "model_enriched": "pplx_alpha", "method": "inferred_from_neighbors"},
+])
+display(pplx_enrichment.style.hide(axis="index"))
+```
+
+## 6. Inferencia por vizinhanca — Gemini CLI
+
+O Gemini CLI tem 1 conversa sem modelo.
+
+```{python}
+#| label: gemini-cli-neighbors
+#| code-summary: "Gemini CLI — conversa sem model e vizinhas"
+#| column: screen-inset
+
+gcli_all = db.query("""
+    SELECT
+        conversation_id,
+        model,
+        created_at,
+        message_count,
+        CASE WHEN model IS NULL THEN '>>> SEM MODEL <<<' ELSE '' END AS flag
+    FROM conversations
+    WHERE source = 'gemini_cli'
+    ORDER BY created_at
+""")
+
+display(gcli_all.style.hide(axis="index"))
+```
+
+```{python}
+#| label: gemini-cli-inference
+#| code-summary: "Inferencia de modelo para Gemini CLI"
+#| output: asis
+
+from IPython.display import Markdown
+
+display(Markdown("""
+**Caso**: `bfd89b5f` (2026-02-11 17:46, 1 msg) — vizinha anterior: `gemini-2.5-flash` (03:32, ~14h antes). Vizinha seguinte: `gemini-3-flash-preview` (18:04, ~18min depois). A sessao mais proxima temporalmente e a seguinte. Acao: inferir `gemini-3-flash-preview`.
+"""))
+
+gcli_enrichment = pd.DataFrame([
+    {"conversation_id": "bfd89b5f-804b-4747-9e6a-3f5da5287666", "model_enriched": "gemini-3-flash-preview", "method": "inferred_from_neighbors"},
+])
+display(gcli_enrichment.style.hide(axis="index"))
+```
+
+## 7. ChatGPT — 99 conversas sem modelo
+
+O maior gap. Duas situacoes distintas:
+
+- **71 pre-fev/2023**: periodo inicial do ChatGPT, antes do export incluir modelo. So existiam 2 conversas com model nesse periodo, ambas `text-davinci-002-render-sha` — o modelo original do ChatGPT.
+- **28 pos-fev/2023**: conversas vindas da chrome-extension ou copypaste manual, que nao capturam model. Porem, as vizinhas com model permitem inferencia.
+
+### 7.1 Pre-fev/2023 — ChatGPT original
+
+```{python}
+#| label: chatgpt-early
+#| code-summary: "Conversas pre-fev/2023 sem model"
+#| column: screen-inset
+
+chatgpt_early = db.query("""
+    SELECT
+        conversation_id,
+        LEFT(title, 60) AS title,
+        model,
+        created_at::DATE AS data,
+        message_count
+    FROM conversations
+    WHERE source = 'chatgpt' AND created_at < '2023-02-01'
+    ORDER BY created_at
+""")
+
+display(chatgpt_early.style.hide(axis="index"))
+```
+
+```{python}
+#| label: chatgpt-early-decision
+#| code-summary: "Decisao — pre-fev/2023"
+#| output: asis
+
+from IPython.display import Markdown
+
+n_early = len(chatgpt_early[chatgpt_early["model"].isna()])
+display(Markdown(f"""
+As **{n_early}** conversas de dez/2022 a jan/2023 sao do periodo em que o ChatGPT usava exclusivamente `text-davinci-002-render-sha` (GPT-3.5 original). As 2 unicas conversas com model nesse periodo confirmam isso. Acao: inferir `text-davinci-002-render-sha` para todas.
+"""))
+```
+
+### 7.2 Pos-fev/2023 — inferencia por vizinhanca
+
+```{python}
+#| label: chatgpt-late
+#| code-summary: "Conversas pos-fev/2023 — vizinhas"
+#| column: screen-inset
+
+chatgpt_late = db.query("""
+    WITH sem_model AS (
+        SELECT conversation_id, title, created_at, message_count
+        FROM conversations
+        WHERE source = 'chatgpt' AND model IS NULL AND created_at >= '2023-02-01'
+    )
+    SELECT
+        sm.conversation_id,
+        LEFT(sm.title, 50) AS title,
+        sm.created_at::DATE AS data,
+        sm.message_count,
+        (SELECT c2.model FROM conversations c2
+         WHERE c2.source = 'chatgpt' AND c2.model IS NOT NULL AND c2.created_at < sm.created_at
+         ORDER BY c2.created_at DESC LIMIT 1) AS model_antes,
+        (SELECT c2.model FROM conversations c2
+         WHERE c2.source = 'chatgpt' AND c2.model IS NOT NULL AND c2.created_at > sm.created_at
+         ORDER BY c2.created_at ASC LIMIT 1) AS model_depois
+    FROM sem_model sm
+    ORDER BY sm.created_at
+""")
+
+display(chatgpt_late.style.hide(axis="index"))
+```
+
+```{python}
+#| label: chatgpt-late-decision
+#| code-summary: "Decisao — pos-fev/2023"
+#| output: asis
+
+from IPython.display import Markdown
+
+# Contar casos onde antes == depois (inferencia segura)
+same = chatgpt_late[chatgpt_late["model_antes"] == chatgpt_late["model_depois"]]
+diff = chatgpt_late[chatgpt_late["model_antes"] != chatgpt_late["model_depois"]]
+
+display(Markdown(f"""
+Das **{len(chatgpt_late)}** conversas pos-fev/2023:
+
+- **{len(same)}** tem vizinhas antes e depois com o **mesmo modelo** — inferencia segura
+- **{len(diff)}** tem vizinhas com **modelos diferentes** (periodo de transicao) — inferir pelo modelo mais proximo temporalmente
+
+Estrategia: para cada conversa, usar o modelo da vizinha mais proxima em tempo absoluto.
+"""))
+```
+
+```{python}
+#| label: chatgpt-generate
+#| code-summary: "Gerar enrichment para todas as 99"
+
+# Pre-fev/2023: todas text-davinci-002-render-sha
+early_ids = db.query("""
+    SELECT conversation_id
+    FROM conversations
+    WHERE source = 'chatgpt' AND model IS NULL AND created_at < '2023-02-01'
+""")
+
+chatgpt_enrichment_early = early_ids.copy()
+chatgpt_enrichment_early["model_enriched"] = "text-davinci-002-render-sha"
+chatgpt_enrichment_early["method"] = "inferred_period_model"
+
+# Pos-fev/2023: vizinha mais proxima
+chatgpt_late_full = db.query("""
+    WITH sem_model AS (
+        SELECT conversation_id, created_at
+        FROM conversations
+        WHERE source = 'chatgpt' AND model IS NULL AND created_at >= '2023-02-01'
+    ),
+    vizinha_antes AS (
+        SELECT DISTINCT ON (sm.conversation_id)
+            sm.conversation_id,
+            c2.model AS model_antes,
+            EXTRACT(EPOCH FROM sm.created_at - c2.created_at) AS dist_antes
+        FROM sem_model sm
+        JOIN conversations c2 ON c2.source = 'chatgpt' AND c2.model IS NOT NULL AND c2.created_at < sm.created_at
+        ORDER BY sm.conversation_id, c2.created_at DESC
+    ),
+    vizinha_depois AS (
+        SELECT DISTINCT ON (sm.conversation_id)
+            sm.conversation_id,
+            c2.model AS model_depois,
+            EXTRACT(EPOCH FROM c2.created_at - sm.created_at) AS dist_depois
+        FROM sem_model sm
+        JOIN conversations c2 ON c2.source = 'chatgpt' AND c2.model IS NOT NULL AND c2.created_at > sm.created_at
+        ORDER BY sm.conversation_id, c2.created_at ASC
+    )
+    SELECT
+        sm.conversation_id,
+        va.model_antes,
+        va.dist_antes,
+        vd.model_depois,
+        vd.dist_depois,
+        CASE
+            WHEN vd.model_depois IS NULL THEN va.model_antes
+            WHEN va.model_antes IS NULL THEN vd.model_depois
+            WHEN va.dist_antes <= vd.dist_depois THEN va.model_antes
+            ELSE vd.model_depois
+        END AS model_enriched
+    FROM sem_model sm
+    LEFT JOIN vizinha_antes va ON sm.conversation_id = va.conversation_id
+    LEFT JOIN vizinha_depois vd ON sm.conversation_id = vd.conversation_id
+    ORDER BY sm.created_at
+""")
+
+chatgpt_enrichment_late = chatgpt_late_full[["conversation_id", "model_enriched"]].copy()
+chatgpt_enrichment_late["method"] = "inferred_from_neighbors"
+
+# Consolidar
+chatgpt_enrichment = pd.concat([chatgpt_enrichment_early, chatgpt_enrichment_late], ignore_index=True)
+
+# Resumo
+resumo = chatgpt_enrichment.groupby(["model_enriched", "method"]).size().reset_index(name="N")
+display(resumo.style.hide(axis="index"))
+```
+
+## 8. Inferencia por data de lancamento — Claude.ai e Gemini
+
+Ambas as plataformas mudaram de modelo default ao longo do tempo. Cruzando a **data de criacao** de cada conversa com as **datas de lancamento** dos modelos, podemos inferir qual modelo estava ativo.
+
+### 8.1 Claude.ai — timeline de modelos
+
+Fontes: [Anthropic blog](https://anthropic.com/news), anuncios publicos. Datas de quando cada modelo se tornou o **default no claude.ai** (free e pro):
+
+```{python}
+#| label: claude-timeline
+#| code-summary: "Timeline de modelos Claude.ai"
+#| output: asis
+
+from IPython.display import Markdown
+
+display(Markdown("""
+| Periodo | Modelo default no claude.ai | Evento |
+|---|---|---|
+| mar/2024 — jun/2024 | `claude-3-sonnet` (free) / `claude-3-opus` (pro) | Lancamento Claude 3 |
+| 20/jun/2024 — 21/out/2024 | `claude-3.5-sonnet` | Substituiu Opus como default em todos os tiers |
+| 22/out/2024 — 24/jun/2025 | `claude-3.5-sonnet-v2` | Versao atualizada, mesmo nome |
+| 25/jun/2025 — 21/out/2025 | `claude-sonnet-4-5` | Lancamento familia Claude 4 |
+| 22/out/2025+ | `claude-opus-4-5` | Default pro tier |
+
+**Nota sobre o periodo pos-opus:** a partir de out/2025, o Opus se tornou o default, mas o usuario continuou usando o Sonnet em parte das conversas (estimativa: ~1/3 Sonnet, ~2/3 Opus). Como o export nao registra o modelo, a atribuicao e feita por split aleatorio com proporcao declarada pelo usuario e seed fixa pra reproducibilidade.
+"""))
+```
+
+```{python}
+#| label: claude-infer
+#| code-summary: "Inferir modelo por data — Claude.ai"
+
+claude_model_map = [
+    ("2024-06-20", "2024-10-21", "claude-3.5-sonnet"),
+    ("2024-10-22", "2025-06-24", "claude-3.5-sonnet-v2"),
+    ("2025-06-25", "2025-10-21", "claude-sonnet-4-5"),
+    # Pos-opus: ~2/3 opus, ~1/3 sonnet (preferencia declarada do usuario)
+    ("2025-10-22", "2026-12-31", "mixed_opus_sonnet"),
+]
+
+claude_convs = db.query("""
+    SELECT conversation_id, created_at
+    FROM conversations
+    WHERE source = 'claude_ai' AND model IS NULL
+    ORDER BY created_at
+""")
+
+import numpy as np
+np.random.seed(42)  # reproducibilidade
+
+def infer_claude_model(dt):
+    for start, end, model in claude_model_map:
+        if pd.Timestamp(start) <= dt <= pd.Timestamp(end):
+            return model
+    return "claude-3.5-sonnet-v2"  # fallback: modelo mais comum no periodo dos dados
+
+claude_convs["model_enriched"] = claude_convs["created_at"].apply(infer_claude_model)
+
+# Split do periodo mixed: ~2/3 opus, ~1/3 sonnet
+mixed_mask = claude_convs["model_enriched"] == "mixed_opus_sonnet"
+n_mixed = mixed_mask.sum()
+n_sonnet = round(n_mixed / 3)
+n_opus = n_mixed - n_sonnet
+
+mixed_idx = claude_convs[mixed_mask].index.tolist()
+sonnet_idx = np.random.choice(mixed_idx, size=n_sonnet, replace=False)
+claude_convs.loc[mixed_mask, "model_enriched"] = "claude-opus-4-5"
+claude_convs.loc[sonnet_idx, "model_enriched"] = "claude-sonnet-4-5"
+
+claude_convs["method"] = "inferred_from_release_date"
+
+# Resumo
+claude_summary = claude_convs["model_enriched"].value_counts().reset_index()
+claude_summary.columns = ["Modelo inferido", "N"]
+display(claude_summary.style.hide(axis="index"))
+
+from IPython.display import Markdown
+display(Markdown(f"""
+::: {{.callout-note}}
+Periodo pos-opus (out/2025+): **{n_mixed}** conversas divididas ~2/3 opus ({n_opus}) e ~1/3 sonnet ({n_sonnet}), por preferencia declarada do usuario. Atribuicao aleatoria com seed fixa (reproducivel).
+:::
+"""))
+```
+
+### 8.2 Gemini web — timeline de modelos
+
+Fontes: [Google blog](https://blog.google), anuncios Google I/O. Datas de quando cada modelo se tornou **default no gemini.google.com**:
+
+```{python}
+#| label: gemini-timeline
+#| code-summary: "Timeline de modelos Gemini web"
+#| output: asis
+
+from IPython.display import Markdown
+
+display(Markdown("""
+| Periodo | Modelo default no Gemini web | Evento |
+|---|---|---|
+| dez/2023 — mai/2024 | `gemini-pro-1.0` | Bard renomeado pra Gemini |
+| 14/mai/2024 — 20/jan/2025 | `gemini-1.5-flash` (free) / `gemini-1.5-pro` (Advanced) | Google I/O 2024 |
+| 21/jan/2025 — 24/mar/2025 | `gemini-2.0-flash` | Default pra todos os usuarios |
+| 25/mar/2025+ | `gemini-2.0-flash` (free) / `gemini-2.5-pro` (Advanced) | Preview do 2.5 Pro |
+
+**Nota sobre o periodo pos-2.5-pro:** a partir de mar/2025, o 2.5 Pro ficou disponivel para assinantes Advanced, mas o Flash continuou como default. O usuario estima ter usado ~1/4 Pro e ~3/4 Flash nesse periodo. Mesma logica de split aleatorio com seed fixa.
+"""))
+```
+
+```{python}
+#| label: gemini-infer
+#| code-summary: "Inferir modelo por data — Gemini web"
+
+gemini_model_map = [
+    ("2023-12-06", "2024-05-13", "gemini-pro-1.0"),
+    ("2024-05-14", "2025-01-20", "gemini-1.5-flash"),
+    ("2025-01-21", "2025-03-24", "gemini-2.0-flash"),
+    # Pos 2.5-pro: ~3/4 flash, ~1/4 pro (preferencia declarada do usuario)
+    ("2025-03-25", "2026-12-31", "mixed_flash_pro"),
+]
+
+gemini_convs = db.query("""
+    SELECT conversation_id, created_at
+    FROM conversations
+    WHERE source = 'gemini' AND model IS NULL
+    ORDER BY created_at
+""")
+
+def infer_gemini_model(dt):
+    if pd.isna(dt):
+        return "gemini-2.0-flash"  # default mais recente para conversas sem data
+    for start, end, model in gemini_model_map:
+        if pd.Timestamp(start) <= dt <= pd.Timestamp(end):
+            return model
+    return "gemini-2.0-flash"  # fallback para datas fora dos ranges conhecidos
+
+gemini_convs["model_enriched"] = gemini_convs["created_at"].apply(infer_gemini_model)
+
+# Split do periodo mixed: ~3/4 flash, ~1/4 pro
+mixed_mask_g = gemini_convs["model_enriched"] == "mixed_flash_pro"
+n_mixed_g = mixed_mask_g.sum()
+n_pro = round(n_mixed_g / 4)
+n_flash = n_mixed_g - n_pro
+
+mixed_idx_g = gemini_convs[mixed_mask_g].index.tolist()
+if n_pro > 0 and len(mixed_idx_g) > 0:
+    pro_idx = np.random.choice(mixed_idx_g, size=n_pro, replace=False)
+    gemini_convs.loc[mixed_mask_g, "model_enriched"] = "gemini-2.0-flash"
+    gemini_convs.loc[pro_idx, "model_enriched"] = "gemini-2.5-pro"
+
+gemini_convs["method"] = "inferred_from_release_date"
+
+# Resumo
+gemini_summary = gemini_convs["model_enriched"].value_counts().reset_index()
+gemini_summary.columns = ["Modelo inferido", "N"]
+display(gemini_summary.style.hide(axis="index"))
+
+from IPython.display import Markdown
+if n_mixed_g > 0:
+    display(Markdown(f"""
+::: {{.callout-note}}
+Periodo pos-2.5-pro (mar/2025+): **{n_mixed_g}** conversas divididas ~3/4 flash ({n_flash}) e ~1/4 pro ({n_pro}), por preferencia declarada do usuario. Atribuicao aleatoria com seed fixa.
+:::
+"""))
+```
+
+### 8.3 NotebookLM — placeholder
+
+O NotebookLM nao expoe modelo e nao tem historico de trocas publico. Todas as 149 conversas recebem `notebooklm_default`.
+
+```{python}
+#| label: notebooklm-placeholder
+#| code-summary: "NotebookLM — placeholder"
+
+nlm_convs = db.query("""
+    SELECT conversation_id, created_at
+    FROM conversations
+    WHERE source = 'notebooklm' AND model IS NULL
+""")
+
+nlm_convs["model_enriched"] = "notebooklm_default"
+nlm_convs["method"] = "platform_default"
+
+from IPython.display import Markdown
+display(Markdown(f"**{len(nlm_convs)}** conversas marcadas como `notebooklm_default`."))
+```
+
+### 8.4 Claude Code — 9 conversas restantes
+
+Apos o lookup (messages → conversations), restam 9 conversas do Claude Code sem model em nenhuma tabela. Sao sessoes compactadas, interrompidas ou parseadas manualmente.
+
+```{python}
+#| label: cc-remaining
+#| code-summary: "Claude Code — 9 restantes"
+#| column: screen-inset
+
+cc_remaining = db.query("""
+    WITH sem_model_conv AS (
+        SELECT conversation_id, created_at, message_count
+        FROM conversations
+        WHERE source = 'claude_code' AND model IS NULL
+    ),
+    tem_nas_msgs AS (
+        SELECT DISTINCT m.conversation_id
+        FROM messages m
+        JOIN sem_model_conv sc ON m.conversation_id = sc.conversation_id
+        WHERE m.model IS NOT NULL
+    )
+    SELECT
+        sc.conversation_id,
+        sc.created_at::DATE AS data,
+        sc.message_count
+    FROM sem_model_conv sc
+    LEFT JOIN tem_nas_msgs tn ON sc.conversation_id = tn.conversation_id
+    WHERE tn.conversation_id IS NULL
+    ORDER BY sc.created_at
+""")
+
+display(cc_remaining.style.hide(axis="index"))
+```
+
+```{python}
+#| label: cc-remaining-infer
+#| code-summary: "Inferir modelo — Claude Code restantes"
+#| output: asis
+
+from IPython.display import Markdown
+
+display(Markdown(f"""
+Todas as {len(cc_remaining)} conversas sao de fev-mar/2026, periodo em que o Claude Code usava `claude-opus-4-6` como default. Sao sessoes compactadas (`agent-acompact`), interrompidas, ou copypaste manual do terminal (Fase 3). Acao: inferir `claude-opus-4-6` para todas.
+"""))
+
+cc_remaining_enrichment = cc_remaining[["conversation_id"]].copy()
+cc_remaining_enrichment["model_enriched"] = "claude-opus-4-6"
+cc_remaining_enrichment["method"] = "inferred_from_release_date"
+
+display(cc_remaining_enrichment.style.hide(axis="index"))
+```
+
+## 9. Consolidacao
+
+```{python}
+#| label: consolidation
+#| code-summary: "De/para geral — todas as fontes"
+#| column: page
+
+from datetime import datetime
+
+# Estado original
+original = db.query("""
+    SELECT
+        source,
+        COUNT(*) AS total,
+        COUNT(model) AS com_model_antes,
+        COUNT(*) - COUNT(model) AS sem_model_antes
+    FROM conversations
+    GROUP BY source
+    ORDER BY source
+""")
+
+# Enrichment: lookup (messages→conversations)
+lookup_counts = lookup_msg_conv.groupby("source").size().reset_index(name="lookup") if not lookup_msg_conv.empty else pd.DataFrame(columns=["source", "lookup"])
+
+# Enrichment: inferencia por vizinhanca
+neighbor_counts = {"qwen": 2, "perplexity": 1, "gemini_cli": 1, "chatgpt": len(chatgpt_enrichment)}
+neighbors_df = pd.DataFrame([{"source": k, "neighbors": v} for k, v in neighbor_counts.items()])
+
+# Enrichment: inferencia por data de lancamento
+release_counts = {
+    "claude_ai": len(claude_convs),
+    "gemini": len(gemini_convs),
+    "claude_code": len(cc_remaining_enrichment),
+}
+release_df = pd.DataFrame([{"source": k, "release_date": v} for k, v in release_counts.items()])
+
+# Enrichment: platform_default (apenas notebooklm agora)
+defaults_df = pd.DataFrame([{"source": "notebooklm", "platform_default": len(nlm_convs)}])
+
+# Juntar tudo
+depara = original.merge(lookup_counts, on="source", how="left")
+depara = depara.merge(neighbors_df, on="source", how="left")
+depara = depara.merge(release_df, on="source", how="left")
+depara = depara.merge(defaults_df, on="source", how="left")
+depara = depara.fillna(0)
+
+for col in ["lookup", "neighbors", "release_date", "platform_default"]:
+    depara[col] = depara[col].astype(int)
+
+depara["total_enriched"] = depara["lookup"] + depara["neighbors"] + depara["release_date"] + depara["platform_default"]
+depara["sem_model_depois"] = depara["sem_model_antes"] - depara["total_enriched"]
+depara["cobertura_antes"] = (depara["com_model_antes"] / depara["total"] * 100).round(1).astype(str) + "%"
+depara["cobertura_depois"] = ((depara["com_model_antes"] + depara["total_enriched"]) / depara["total"] * 100).round(1).astype(str) + "%"
+
+display(depara[["source", "total", "sem_model_antes", "lookup", "neighbors", "release_date", "platform_default", "total_enriched", "sem_model_depois", "cobertura_antes", "cobertura_depois"]].style.hide(axis="index"))
+```
+
+```{python}
+#| label: conclusion
+#| code-summary: "Conclusao"
+#| output: asis
+
+from IPython.display import Markdown
+
+total_antes = depara["sem_model_antes"].sum()
+total_depois = depara["sem_model_depois"].sum()
+total_convs = depara["total"].sum()
+total_enriched = depara["total_enriched"].sum()
+
+display(Markdown(f"""
+## Conclusao
+
+Das **{int(total_antes):,}** conversas sem modelo no export original, **{int(total_enriched):,}** foram resolvidas por quatro estrategias complementares:
+
+| Estrategia | Descricao | N |
+|---|---|---|
+| **Lookup bidirecional** | Modelo herdado entre tabelas (messages → conversations) | {int(depara['lookup'].sum()):,} |
+| **Inferencia por vizinhanca** | Modelo da conversa mais proxima temporalmente | {int(depara['neighbors'].sum()):,} |
+| **Inferencia por data de lancamento** | Modelo default da plataforma na data da conversa (Claude.ai, Gemini) | {int(depara['release_date'].sum()):,} |
+| **Platform default** | Placeholder para plataformas sem historico publico (NotebookLM) | {int(depara['platform_default'].sum()):,} |
+
+**Resultado**: cobertura de modelo em conversations passa de **{(total_convs - total_antes) / total_convs * 100:.1f}%** para **{(total_convs - total_depois) / total_convs * 100:.1f}%**.
+
+Gap restante: **{int(total_depois):,}** conversas — sessoes do Claude Code sem model nas messages (abortadas ou sem resposta do modelo).
+
+"""))
+```
+
+```{python}
+#| label: save
+#| code-summary: "Salvar em data/curated/"
+
+from datetime import datetime
+
+all_models = []
+
+# Lookup messages → conversations
+if not lookup_msg_conv.empty:
+    lk = lookup_msg_conv[["conversation_id", "model_herdado"]].copy()
+    lk.columns = ["conversation_id", "model_enriched"]
+    lk["method"] = "lookup_from_messages"
+    all_models.append(lk)
+
+# Vizinhanca: Qwen
+all_models.append(qwen_enrichment)
+
+# Vizinhanca: Perplexity
+all_models.append(pplx_enrichment)
+
+# Vizinhanca: Gemini CLI
+all_models.append(gcli_enrichment)
+
+# Vizinhanca: ChatGPT
+all_models.append(chatgpt_enrichment.rename(columns={"model_enriched": "model_enriched"}))
+
+# Data de lancamento: Claude.ai
+all_models.append(claude_convs[["conversation_id", "model_enriched", "method"]])
+
+# Data de lancamento: Gemini
+all_models.append(gemini_convs[["conversation_id", "model_enriched", "method"]])
+
+# Platform default: NotebookLM
+all_models.append(nlm_convs[["conversation_id", "model_enriched", "method"]])
+
+# Data de lancamento: Claude Code restantes
+all_models.append(cc_remaining_enrichment)
+
+consolidated_models = pd.concat(all_models, ignore_index=True)
+consolidated_models["generated_at"] = datetime.now().isoformat()
+
+output_path = _project_root / "data" / "curated" / "enriched_models.parquet"
+consolidated_models.to_parquet(output_path, index=False)
+
+from IPython.display import Markdown
+display(Markdown(f"""
+::: {{.callout-tip}}
+## Salvo
+**{len(consolidated_models)}** modelos enriched salvos em `{output_path.relative_to(_project_root)}`.
+:::
+"""))
+```
+
+---
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```

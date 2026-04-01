@@ -2,6 +2,7 @@
 data/raw/
 data/processed/
 data/unified/
+data/curated/
 
 # Python
 __pycache__/

@@ -1,0 +1,840 @@
+## 1. Overview
+
+Visao geral dos dados disponiveis: volume, periodo de cobertura e completude dos campos do schema unificado.
+
+```{python}
+#| label: overview
+#| code-summary: "Contagens e cobertura"
+
+# Contagens
+n_convs = db.query(f"SELECT COUNT(*) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+n_msgs = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
+
+has_events = "events" in available_tables
+n_events = 0
+if has_events:
+    n_events = db.query(f"""
+        SELECT COUNT(*) AS n FROM events e
+        JOIN conversations c ON e.conversation_id = c.conversation_id
+        {SOURCE_FILTER.replace('WHERE', 'WHERE c.')}
+    """).iloc[0, 0] if SOURCE_FILTER else db.query("SELECT COUNT(*) AS n FROM events").iloc[0, 0]
+
+# Date range
+date_range = db.query(f"""
+    SELECT
+        MIN(created_at) AS min_date,
+        MAX(created_at) AS max_date
+    FROM conversations {SOURCE_FILTER}
+""")
+
+# Coverage
+coverage = db.query(f"""
+    SELECT
+        COUNT(*) AS total,
+        COUNT(title) AS has_title,
+        COUNT(url) AS has_url,
+        COUNT(model) AS has_model,
+        COUNT(mode) AS has_mode,
+        COUNT(project) AS has_project,
+        COUNT(account) AS has_account
+    FROM conversations {SOURCE_FILTER}
+""")
+
+total = coverage["total"].iloc[0]
+
+summary = pd.DataFrame({
+    "Metrica": ["Conversas", "Mensagens", "Tool events", "Periodo"],
+    "Descricao": [
+        "Sessoes de interacao (chats, threads, sessoes CLI)",
+        "Turnos individuais (user, assistant, system)",
+        "Acoes executadas pela AI (leitura de arquivo, comando, busca)",
+        "Intervalo entre a primeira e ultima interacao registrada"
+    ],
+    "Valor": [f"{n_convs:,}", f"{n_msgs:,}", f"{n_events:,}", f"{pd.Timestamp(date_range['min_date'].iloc[0]).strftime('%d/%m/%Y %H:%M')} — {pd.Timestamp(date_range['max_date'].iloc[0]).strftime('%d/%m/%Y %H:%M')}"]
+})
+display(summary.style.hide(axis="index"))
+
+coverage_fields = [
+    ("Identificacao", "title", "Titulo da conversa (gerado pela plataforma ou pelo usuario)"),
+    ("Identificacao", "url",   "Link original da conversa na plataforma de origem"),
+    ("Modelo e modo", "model", "Modelo de AI usado (ex: gpt-4o, claude-opus-4-6, deepseek-chat)"),
+    ("Modelo e modo", "mode",  "Modo de uso da conversa (chat, search, research, copilot)"),
+    ("Organizacao",   "project", "Projeto ou pasta ao qual a conversa esta associada"),
+    ("Organizacao",   "account", "Conta ou perfil do usuario na plataforma"),
+]
+
+coverage_rows = []
+for categoria, field, descricao in coverage_fields:
+    val = coverage[f"has_{field}"].iloc[0]
+    pct = val / total * 100 if total > 0 else 0
+    coverage_rows.append({"Categoria": categoria, "Campo": field, "Descricao": descricao, "Preenchido": f"{val:,} / {total:,}", "%": f"{pct:.1f}%"})
+
+cov_df = pd.DataFrame(coverage_rows)
+# Agrupar visualmente: so mostra categoria na primeira linha do grupo
+prev = None
+for i, row in cov_df.iterrows():
+    if row["Categoria"] == prev:
+        cov_df.at[i, "Categoria"] = ""
+    prev = row["Categoria"]
+display(cov_df.style.hide(axis="index"))
+```
+
+## 2. Timeline temporal
+
+Distribuicao das mensagens no tempo: volume mensal, padrao semanal e ritmo ao longo do dia. O heatmap cruza dia da semana com hora para revelar janelas de uso recorrente.
+
+```{python}
+#| label: timeline-prep
+#| code-summary: "Preparacao dos dados temporais"
+#| echo: false
+
+msgs_time = db.query(f"""
+    SELECT
+        created_at,
+        EXTRACT(YEAR FROM created_at) AS year,
+        EXTRACT(MONTH FROM created_at) AS month,
+        EXTRACT(DOW FROM created_at) AS dow,
+        EXTRACT(HOUR FROM created_at) AS hour
+    FROM messages {SOURCE_FILTER}
+""")
+
+has_time_data = not msgs_time.empty
+if has_time_data:
+    import plotly.graph_objects as go
+    msgs_time = msgs_time.dropna(subset=["year", "month"])
+    msgs_time["year_month"] = msgs_time["year"].astype(int).astype(str) + "-" + msgs_time["month"].astype(int).apply(lambda x: f"{x:02d}")
+    dow_labels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"]
+```
+
+```{python}
+#| label: timeline-monthly
+#| code-summary: "Volume mensal"
+
+if has_time_data:
+    monthly = msgs_time.groupby("year_month").size().sort_index()
+    fig = go.Figure(go.Bar(x=list(monthly.index), y=monthly.values, text=monthly.values, textposition="outside", marker_color=COLOR))
+    fig.update_xaxes(type="category")
+    fig.update_layout(title="Mensagens por mes", height=350, template="plotly_white", margin=dict(t=40, b=40))
+    fig.show()
+```
+
+```{python}
+#| label: timeline-dow
+#| code-summary: "Dia da semana"
+
+if has_time_data:
+    dow_vals = [int(msgs_time[msgs_time["dow"] == i].shape[0]) for i in range(7)]
+    dow_text = [str(v) if v > 0 else "" for v in dow_vals]
+    fig = go.Figure(go.Bar(x=dow_labels, y=dow_vals, text=dow_text, textposition="outside", marker_color=COLOR))
+    fig.update_xaxes(type="category", categoryorder="array", categoryarray=dow_labels)
+    fig.update_layout(title="Mensagens por dia da semana", height=350, template="plotly_white", margin=dict(t=40, b=40))
+    fig.show()
+```
+
+```{python}
+#| label: timeline-hour
+#| code-summary: "Hora do dia"
+
+if has_time_data:
+    hour_counts = msgs_time["hour"].value_counts().sort_index()
+    all_hours = list(range(24))
+    hour_vals = [int(hour_counts.get(h, 0)) for h in all_hours]
+    hour_text = [str(v) if v > 0 else "" for v in hour_vals]
+    fig = go.Figure(go.Bar(x=[str(h) for h in all_hours], y=hour_vals, text=hour_text, textposition="outside", marker_color=COLOR))
+    fig.update_xaxes(type="category", dtick=1)
+    fig.update_layout(title="Mensagens por hora do dia", height=350, template="plotly_white", margin=dict(t=40, b=40))
+    fig.show()
+```
+
+```{python}
+#| label: timeline-heatmap
+#| code-summary: "Heatmap dia x hora"
+
+if has_time_data:
+    all_hours_range = list(range(24))
+    all_dows = list(range(7))
+    heatmap_full = msgs_time.groupby(["dow", "hour"]).size().reindex(
+        pd.MultiIndex.from_product([all_dows, all_hours_range], names=["dow", "hour"]), fill_value=0
+    ).unstack()
+    heatmap_full.index = [dow_labels[int(i)] for i in heatmap_full.index]
+    heatmap_full.columns = heatmap_full.columns.astype(int)
+
+    fig = go.Figure(go.Heatmap(
+        z=heatmap_full.values, x=[str(h) for h in heatmap_full.columns], y=heatmap_full.index,
+        colorscale="Blues", showscale=True, xgap=1, ygap=1
+    ))
+    fig.update_yaxes(categoryorder="array", categoryarray=list(reversed(dow_labels)))
+    fig.update_xaxes(dtick=1)
+    fig.update_layout(plot_bgcolor="white", paper_bgcolor="white")
+    fig.add_shape(type="rect", x0=-0.5, x1=23.5, y0=-0.5, y1=6.5, fillcolor="#E5E7EB", line_width=0, layer="below")
+
+    z_max = heatmap_full.values.max() if heatmap_full.values.max() > 0 else 1
+    for i, day in enumerate(heatmap_full.index):
+        for j, hour in enumerate(heatmap_full.columns):
+            val = heatmap_full.values[i][j]
+            if val > 0:
+                fig.add_annotation(
+                    x=str(hour), y=day, text=str(int(val)),
+                    showarrow=False, font=dict(size=10, color="white" if val > z_max * 0.5 else "#333")
+                )
+
+    fig.update_layout(title="Heatmap: dia da semana x hora", height=350, template="plotly_white", margin=dict(t=40, b=40))
+    fig.show()
+```
+
+```{python}
+#| label: timeline-callout
+#| code-summary: "Callout timeline"
+#| output: asis
+
+if not has_time_data:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados temporais.\n:::"))
+```
+
+## 3. Duracao e turnos
+
+Duas medidas complementares do tamanho de uma conversa: **duracao** (tempo entre primeira e ultima mensagem) e **turnos** (quantidade de mensagens). Uma conversa longa em duracao mas curta em turnos sugere uso esporadico ao longo de horas/dias; muitos turnos em pouca duracao indica sessao intensiva.
+
+```{python}
+#| label: duration-turns
+#| code-summary: "Duracao das conversas e turnos por conversa"
+#| column: page
+
+convs = db.query(f"""
+    SELECT
+        conversation_id,
+        created_at,
+        updated_at,
+        message_count,
+        EXTRACT(EPOCH FROM (updated_at - created_at)) / 3600.0 AS duration_hours
+    FROM conversations {SOURCE_FILTER}
+""")
+
+if convs.empty:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de conversas.\n:::"))
+else:
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
+
+    # Duracao
+    valid_dur = convs["duration_hours"].dropna()
+    valid_dur = valid_dur[valid_dur >= 0]
+    if not valid_dur.empty:
+        axes[0].hist(valid_dur, bins=30, color=COLOR, edgecolor="white")
+        axes[0].set_title("Duracao das conversas (horas)")
+        axes[0].set_xlabel("Horas")
+        axes[0].set_ylabel("Conversas")
+    else:
+        axes[0].text(0.5, 0.5, "Sem dados de duracao", ha="center", va="center", transform=axes[0].transAxes)
+
+    # Turnos
+    axes[1].hist(convs["message_count"], bins=30, color=COLOR, edgecolor="white")
+    axes[1].set_title("Mensagens por conversa")
+    axes[1].set_xlabel("Mensagens")
+    axes[1].set_ylabel("Conversas")
+
+    fig.suptitle("Duracao e turnos", fontsize=14, fontweight="bold")
+    plt.tight_layout()
+    plt.show()
+
+    # Descritivas
+    stats_rows = []
+    if not valid_dur.empty:
+        stats_rows.append({"Grupo": "Duracao (h)", "Media": f"{valid_dur.mean():.2f}", "Mediana": f"{valid_dur.median():.2f}", "Max": f"{valid_dur.max():.2f}"})
+    stats_rows.append({"Grupo": "Msgs/conversa", "Media": f"{convs['message_count'].mean():.1f}", "Mediana": f"{convs['message_count'].median():.1f}", "Max": f"{convs['message_count'].max()}"})
+    display(pd.DataFrame(stats_rows).style.hide(axis="index"))
+```
+
+## 4. Roles
+
+Cada mensagem tem um papel (`role`): **user** (prompt do usuario), **assistant** (resposta da AI) ou **system** (instrucoes de contexto, briefs). A proporcao user:assistant indica o estilo de interacao — valores proximos de 1:1 sugerem dialogo curto; ratios maiores indicam respostas longas ou multi-parte.
+
+```{python}
+#| label: roles
+#| code-summary: "Distribuicao por role"
+
+roles = db.query(f"""
+    SELECT role, COUNT(*) AS n
+    FROM messages {SOURCE_FILTER}
+    GROUP BY role
+    ORDER BY n DESC
+""")
+
+if roles.empty:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de role.\n:::"))
+else:
+    display(roles.style.hide(axis="index"))
+
+    user_n = roles.loc[roles["role"] == "user", "n"].values
+    asst_n = roles.loc[roles["role"] == "assistant", "n"].values
+    if len(user_n) > 0 and len(asst_n) > 0 and user_n[0] > 0:
+        ratio_df = pd.DataFrame({"Metrica": ["Ratio user:assistant"], "Valor": [f"1:{asst_n[0] / user_n[0]:.2f}"]})
+        display(ratio_df.style.hide(axis="index"))
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    role_colors = {"user": "#3B82F6", "assistant": "#10B981", "system": "#F59E0B"}
+    colors = [role_colors.get(r, "#999") for r in roles["role"]]
+    ax.barh(roles["role"], roles["n"], color=colors)
+    ax.set_xlabel("Mensagens")
+    ax.set_title("Mensagens por role")
+    plt.tight_layout()
+    plt.show()
+```
+
+## 5. Tamanho de mensagens
+
+Distribuicao de `word_count` (contagem de palavras por split simples) separada por role. Revela a assimetria tipica da interacao: prompts curtos do usuario vs. respostas longas do assistente. Outliers indicam mensagens com codigo, logs ou conteudo colado.
+
+```{python}
+#| label: message-size
+#| code-summary: "Distribuicao de word_count por role"
+
+msg_sizes = db.query(f"""
+    SELECT role, word_count
+    FROM messages
+    {where_and("role IN ('user', 'assistant') AND word_count IS NOT NULL")}
+""")
+
+if msg_sizes.empty:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de word_count.\n:::"))
+else:
+    fig, ax = plt.subplots(figsize=(8, 4))
+
+    user_wc = msg_sizes.loc[msg_sizes["role"] == "user", "word_count"]
+    asst_wc = msg_sizes.loc[msg_sizes["role"] == "assistant", "word_count"]
+
+    data_to_plot = []
+    labels = []
+    if not user_wc.empty:
+        data_to_plot.append(user_wc)
+        labels.append("user")
+    if not asst_wc.empty:
+        data_to_plot.append(asst_wc)
+        labels.append("assistant")
+
+    bp = ax.boxplot(data_to_plot, labels=labels, patch_artist=True, vert=True)
+    box_colors = {"user": "#3B82F6", "assistant": "#10B981"}
+    for patch, label in zip(bp["boxes"], labels):
+        patch.set_facecolor(box_colors.get(label, "#999"))
+        patch.set_alpha(0.7)
+
+    ax.set_ylabel("Palavras")
+    ax.set_title("Distribuicao de word_count por role")
+    plt.tight_layout()
+    plt.show()
+
+    # Descritivas
+    wc_rows = []
+    for role_name in ["user", "assistant"]:
+        subset = msg_sizes.loc[msg_sizes["role"] == role_name, "word_count"]
+        if not subset.empty:
+            wc_rows.append({"Role": role_name, "Media": f"{subset.mean():.1f}", "Mediana": f"{subset.median():.1f}", "Max": f"{subset.max()}", "N": f"{len(subset):,}"})
+    if wc_rows:
+        display(pd.DataFrame(wc_rows).style.hide(axis="index"))
+```
+
+## 6. Modelos
+
+Qual modelo de AI gerou cada resposta. Nem todas as plataformas exportam esse campo — quando ausente, aparece como `(sem modelo)`. A distribuicao mostra se o usuario trocou de modelo ao longo do tempo ou se manteve um padrao.
+
+```{python}
+#| label: models
+#| code-summary: "Mensagens por modelo"
+#| output: asis
+
+models = db.query(f"""
+    SELECT COALESCE(model, '(sem modelo)') AS model, COUNT(*) AS n
+    FROM messages {SOURCE_FILTER}
+    GROUP BY model
+    ORDER BY n DESC
+""")
+
+if models.empty or (len(models) == 1 and models.iloc[0]["model"] == "(sem modelo)"):
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Sem dados de modelo para {NOTEBOOK_TITLE} no export atual.
+:::
+"""))
+else:
+    n_models = len(models)
+    fig, ax = plt.subplots(figsize=(8, max(3, n_models * 0.4)))
+    ax.barh(models["model"], models["n"], color=COLOR)
+    ax.set_xlabel("Mensagens")
+    ax.set_title("Mensagens por modelo")
+    ax.invert_yaxis()
+    plt.tight_layout()
+    plt.show()
+
+    display(models.style.hide(axis="index"))
+```
+
+## 7. Modo de uso
+
+Como a conversa foi iniciada: **chat** (dialogo livre), **search/research** (busca com fontes), **copilot** (assistencia inline). Nem todas as plataformas distinguem modos — quando nao ha distincao, aparece como `(sem modo)`.
+
+```{python}
+#| label: mode
+#| code-summary: "Conversas por modo"
+#| output: asis
+
+modes = db.query(f"""
+    SELECT COALESCE(mode, '(sem modo)') AS mode, COUNT(*) AS n
+    FROM conversations {SOURCE_FILTER}
+    GROUP BY mode
+    ORDER BY n DESC
+""")
+
+if modes.empty or (len(modes) == 1 and modes.iloc[0]["mode"] == "(sem modo)"):
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Sem dados de modo para {NOTEBOOK_TITLE} no export atual.
+:::
+"""))
+else:
+    fig, ax = plt.subplots(figsize=(8, max(3, len(modes) * 0.4)))
+    ax.barh(modes["mode"], modes["n"], color=COLOR)
+    ax.set_xlabel("Conversas")
+    ax.set_title("Conversas por modo")
+    ax.invert_yaxis()
+    plt.tight_layout()
+    plt.show()
+
+    display(modes.style.hide(axis="index"))
+```
+
+## 8. Tipos de conteudo
+
+Classificacao do formato de cada mensagem: **text** (texto puro), **tool_use/tool_result** (chamadas de ferramenta), **brief** (resumo de audio do NotebookLM), entre outros. Indica a complexidade da interacao — conversas puramente textuais vs. sessoes com uso de ferramentas.
+
+```{python}
+#| label: content-types
+#| code-summary: "Mensagens por content_type"
+
+ctypes = db.query(f"""
+    SELECT COALESCE(content_types, '(sem tipo)') AS content_type, COUNT(*) AS n
+    FROM messages {SOURCE_FILTER}
+    GROUP BY content_type
+    ORDER BY n DESC
+""")
+
+if ctypes.empty:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nSem dados de content_types.\n:::"))
+else:
+    n_types = len(ctypes)
+    fig, ax = plt.subplots(figsize=(8, max(3, n_types * 0.4)))
+    ax.barh(ctypes["content_type"], ctypes["n"], color=COLOR)
+    ax.set_xlabel("Mensagens")
+    ax.set_title("Mensagens por tipo de conteudo")
+    ax.invert_yaxis()
+    plt.tight_layout()
+    plt.show()
+
+    display(ctypes.style.hide(axis="index"))
+```
+
+## 9. Attachments
+
+Arquivos enviados pelo usuario junto com a mensagem: imagens, PDFs, codigo, planilhas. O campo `attachment_names` registra os nomes dos arquivos. A presenca de attachments indica interacoes que vao alem do texto — analise de documentos, debug com screenshots, upload de dados.
+
+```{python}
+#| label: attachments
+#| code-summary: "Mensagens com attachments"
+
+attachments = db.query(f"""
+    SELECT attachment_names, COUNT(*) AS n
+    FROM messages
+    {where_and("attachment_names IS NOT NULL")}
+    GROUP BY attachment_names
+    ORDER BY n DESC
+    LIMIT 20
+""")
+
+n_with_attach = db.query(f"""
+    SELECT COUNT(*) AS n FROM messages
+    {where_and("attachment_names IS NOT NULL")}
+""").iloc[0, 0]
+
+has_attachments = n_with_attach > 0
+```
+
+```{python}
+#| label: attachments-detail
+#| code-summary: "Detalhes de attachments"
+
+if has_attachments:
+    total_msgs = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
+    pct_attach = n_with_attach / total_msgs * 100 if total_msgs > 0 else 0
+    attach_summary = pd.DataFrame({
+        "Metrica": ["Mensagens com attachment"],
+        "Valor": [f"{n_with_attach:,} / {total_msgs:,} ({pct_attach:.1f}%)"]
+    })
+    display(attach_summary.style.hide(axis="index"))
+    display(attachments.style.hide(axis="index"))
+```
+
+```{python}
+#| label: attachments-callout
+#| code-summary: "Callout attachments"
+#| output: asis
+
+if not has_attachments:
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Sem attachments para {NOTEBOOK_TITLE} no export atual.
+:::
+"""))
+```
+
+## 10. Projetos
+
+Agrupamento tematico das conversas. Algumas plataformas (Claude.ai, ChatGPT) permitem organizar conversas em projetos/pastas. O campo `project` vem da tabela de conversas; a tabela `conversation_projects` contem linkagens mais detalhadas (incluindo tagging por NLP).
+
+```{python}
+#| label: projects
+#| code-summary: "Conversas por projeto"
+
+# Campo project na tabela conversations
+projects_field = db.query(f"""
+    SELECT COALESCE(project, '(sem projeto)') AS project, COUNT(*) AS n
+    FROM conversations {SOURCE_FILTER}
+    GROUP BY project
+    ORDER BY n DESC
+""")
+
+has_project_field = not (len(projects_field) == 1 and projects_field.iloc[0]["project"] == "(sem projeto)")
+
+# Tabela conversation_projects (pode nao existir)
+has_cp_table = "conversation_projects" in available_tables
+cp_data = None
+if has_cp_table:
+    try:
+        cp_data = db.query(f"""
+            SELECT cp.project_tag, COUNT(*) AS n
+            FROM conversation_projects cp
+            JOIN conversations c ON cp.conversation_id = c.conversation_id
+            {"" if not SOURCE_FILTER else SOURCE_FILTER.replace("WHERE", "WHERE c.")}
+            GROUP BY cp.project_tag
+            ORDER BY n DESC
+            LIMIT 20
+        """)
+        if cp_data.empty:
+            cp_data = None
+    except Exception:
+        cp_data = None
+```
+
+```{python}
+#| label: projects-detail
+#| code-summary: "Detalhes de projetos"
+
+if has_project_field:
+    display(projects_field.style.hide(axis="index"))
+
+if cp_data is not None:
+    display(cp_data.style.hide(axis="index"))
+```
+
+```{python}
+#| label: projects-callout
+#| code-summary: "Callout projetos"
+#| output: asis
+
+if not has_project_field and cp_data is None:
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Sem dados de projeto para {NOTEBOOK_TITLE}.
+:::
+"""))
+```
+
+## 11. Tokens
+
+Contagem de tokens (unidades de processamento do modelo) por mensagem. Disponivel apenas em fontes CLI que reportam uso detalhado. Mais preciso que `word_count` para estimar custo e carga cognitiva do modelo.
+
+```{python}
+#| label: tokens
+#| code-summary: "Distribuicao de token_count por role"
+
+tokens = db.query(f"""
+    SELECT role, token_count
+    FROM messages
+    {where_and("token_count IS NOT NULL AND role IN ('user', 'assistant')")}
+""")
+
+has_tokens = not tokens.empty
+```
+
+```{python}
+#| label: tokens-plot
+#| code-summary: "Histograma de tokens"
+#| column: page
+
+if has_tokens:
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
+    for idx, role_name in enumerate(["user", "assistant"]):
+        subset = tokens.loc[tokens["role"] == role_name, "token_count"]
+        if not subset.empty:
+            axes[idx].hist(subset, bins=30, color=COLOR, edgecolor="white")
+            axes[idx].set_title(f"token_count — {role_name}")
+            axes[idx].set_xlabel("Tokens")
+            axes[idx].set_ylabel("Mensagens")
+        else:
+            axes[idx].text(0.5, 0.5, f"Sem tokens para {role_name}", ha="center", va="center", transform=axes[idx].transAxes)
+    fig.suptitle("Distribuicao de tokens", fontsize=14, fontweight="bold")
+    plt.tight_layout()
+    plt.show()
+```
+
+```{python}
+#| label: tokens-callout
+#| code-summary: "Callout tokens"
+#| output: asis
+
+if not has_tokens:
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Campo `token_count` nao disponivel para {NOTEBOOK_TITLE} no export atual.
+:::
+"""))
+```
+
+## 12. Tool events
+
+Acoes executadas pela AI durante a conversa: leitura de arquivos, execucao de comandos, buscas na web, edicao de codigo. Cada evento registra a ferramenta usada, duracao, sucesso/falha e metadados. Exclusivo de fontes CLI (Claude Code, Codex, Gemini CLI) — plataformas web nao exportam tool calls detalhados.
+
+```{python}
+#| label: tool-events
+#| code-summary: "Eventos de ferramenta"
+
+has_events_data = False
+if has_events:
+    events_summary = db.query(f"""
+        SELECT e.tool_name, COUNT(*) AS n,
+               AVG(e.duration_ms) AS avg_duration_ms,
+               SUM(CASE WHEN e.success THEN 1 ELSE 0 END) * 100.0 / COUNT(*) AS success_pct,
+               SUM(CASE WHEN e.metadata_json IS NOT NULL THEN 1 ELSE 0 END) * 100.0 / COUNT(*) AS metadata_pct
+        FROM events e
+        JOIN conversations c ON e.conversation_id = c.conversation_id
+        {"" if not SOURCE_FILTER else SOURCE_FILTER.replace("WHERE", "WHERE c.")}
+        GROUP BY e.tool_name
+        ORDER BY n DESC
+    """)
+    has_events_data = not events_summary.empty
+```
+
+```{python}
+#| label: tool-events-plot
+#| code-summary: "Grafico de tool events"
+
+if has_events_data:
+    n_tools = len(events_summary)
+    fig, ax = plt.subplots(figsize=(8, max(3, n_tools * 0.4)))
+    ax.barh(events_summary["tool_name"].fillna("(sem nome)"), events_summary["n"], color=COLOR)
+    ax.set_xlabel("Eventos")
+    ax.set_title("Eventos por ferramenta")
+    ax.invert_yaxis()
+    plt.tight_layout()
+    plt.show()
+
+    events_display = events_summary.copy()
+    events_display["tool_name"] = events_display["tool_name"].fillna("(sem nome)")
+    events_display["avg_duration_ms"] = events_display["avg_duration_ms"].apply(lambda x: f"{x:.0f}" if pd.notna(x) else "—")
+    events_display["success_pct"] = events_display["success_pct"].apply(lambda x: f"{x:.1f}%")
+    events_display["metadata_pct"] = events_display["metadata_pct"].apply(lambda x: f"{x:.1f}%")
+    display(events_display.style.hide(axis="index"))
+```
+
+```{python}
+#| label: tool-events-callout
+#| code-summary: "Callout tool events"
+#| output: asis
+
+if not has_events_data:
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Sem tool events para {NOTEBOOK_TITLE}.
+:::
+"""))
+```
+
+## 13. Tool results
+
+Resultados de ferramentas embutidos diretamente no corpo da mensagem (campo `tool_results`). Diferente dos tool events (tabela separada), aqui o resultado aparece inline no texto da resposta. Presente em plataformas web (Claude.ai) onde artifacts e tool_use ficam nos content blocks.
+
+```{python}
+#| label: tool-results
+#| code-summary: "Mensagens com tool_results"
+
+n_tool_results = db.query(f"""
+    SELECT COUNT(*) AS n FROM messages
+    {where_and("tool_results IS NOT NULL")}
+""").iloc[0, 0]
+
+total_msgs = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
+has_tool_results = n_tool_results > 0
+```
+
+```{python}
+#| label: tool-results-detail
+#| code-summary: "Detalhes de tool_results"
+
+if has_tool_results:
+    pct = n_tool_results / total_msgs * 100 if total_msgs > 0 else 0
+    tr_summary = pd.DataFrame({
+        "Metrica": ["Mensagens com tool_results"],
+        "Valor": [f"{n_tool_results:,} / {total_msgs:,} ({pct:.1f}%)"]
+    })
+    display(tr_summary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: tool-results-callout
+#| code-summary: "Callout tool_results"
+#| output: asis
+
+if not has_tool_results:
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Sem `tool_results` para {NOTEBOOK_TITLE} no export atual.
+:::
+"""))
+```
+
+## 14. Thinking
+
+Raciocinio interno do modelo antes de responder (chain-of-thought). Presente em fontes CLI onde o modelo "pensa em voz alta" — Claude Code (thinking blocks com signature), Codex (agent_reasoning), Gemini CLI (thoughts). O tamanho do thinking em caracteres indica a complexidade do raciocinio que o modelo precisou fazer.
+
+```{python}
+#| label: thinking
+#| code-summary: "Mensagens com thinking"
+
+thinking = db.query(f"""
+    SELECT LENGTH(thinking) AS thinking_len
+    FROM messages
+    {where_and("thinking IS NOT NULL")}
+""")
+
+n_thinking = len(thinking)
+has_thinking = n_thinking > 0
+```
+
+```{python}
+#| label: thinking-detail
+#| code-summary: "Distribuicao de thinking"
+
+if has_thinking:
+    total_msgs_t = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
+    pct = n_thinking / total_msgs_t * 100 if total_msgs_t > 0 else 0
+    thinking_stats = pd.DataFrame({
+        "Metrica": ["Mensagens com thinking", "Media (chars)", "Mediana (chars)", "Max (chars)"],
+        "Valor": [
+            f"{n_thinking:,} / {total_msgs_t:,} ({pct:.1f}%)",
+            f"{thinking['thinking_len'].mean():.0f}",
+            f"{thinking['thinking_len'].median():.0f}",
+            f"{thinking['thinking_len'].max():,}"
+        ]
+    })
+    display(thinking_stats.style.hide(axis="index"))
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.hist(thinking["thinking_len"], bins=30, color=COLOR, edgecolor="white")
+    ax.set_xlabel("Caracteres")
+    ax.set_ylabel("Mensagens")
+    ax.set_title("Distribuicao do tamanho de thinking")
+    plt.tight_layout()
+    plt.show()
+```
+
+```{python}
+#| label: thinking-callout
+#| code-summary: "Callout thinking"
+#| output: asis
+
+if not has_thinking:
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+Campo `thinking` nao disponivel para {NOTEBOOK_TITLE} no export atual.
+:::
+"""))
+```
+
+## 15. Subagents
+
+Conversas delegadas de AI para AI. O Claude Code pode despachar subagents — agentes autonomos que executam tarefas especificas (pesquisa, testes, revisao). Essas sessoes tem `interaction_type=ai_ai` e um `parent_session_id` apontando pra sessao que as criou. Exclusivo do Claude Code.
+
+```{python}
+#| label: subagents
+#| code-summary: "Tipos de interacao"
+
+interaction_types = db.query(f"""
+    SELECT interaction_type, COUNT(*) AS n
+    FROM conversations {SOURCE_FILTER}
+    GROUP BY interaction_type
+    ORDER BY n DESC
+""")
+
+has_ai_ai = "ai_ai" in interaction_types["interaction_type"].values if not interaction_types.empty else False
+```
+
+```{python}
+#| label: subagents-detail
+#| code-summary: "Detalhes de subagents"
+
+if has_ai_ai:
+    total_convs = interaction_types["n"].sum()
+    it_display = interaction_types.copy()
+    it_display["%"] = it_display["n"].apply(lambda x: f"{x / total_convs * 100:.1f}%")
+    display(it_display.style.hide(axis="index"))
+
+    # parent_session_id coverage
+    parent_cov = db.query(f"""
+        SELECT
+            COUNT(*) AS total_ai_ai,
+            COUNT(parent_session_id) AS has_parent
+        FROM conversations
+        {where_and("interaction_type = 'ai_ai'")}
+    """)
+    if not parent_cov.empty:
+        t = parent_cov.iloc[0]
+        pct_p = t["has_parent"] / t["total_ai_ai"] * 100 if t["total_ai_ai"] > 0 else 0
+        parent_df = pd.DataFrame({
+            "Metrica": ["parent_session_id coverage (ai_ai)"],
+            "Valor": [f"{t['has_parent']} / {t['total_ai_ai']} ({pct_p:.1f}%)"]
+        })
+        display(parent_df.style.hide(axis="index"))
+```
+
+```{python}
+#| label: subagents-callout
+#| code-summary: "Callout subagents"
+#| output: asis
+
+if not has_ai_ai:
+    from IPython.display import Markdown, display
+    display(Markdown(f"""
+::: {{.callout-note}}
+{NOTEBOOK_TITLE} possui apenas interacoes `human_ai` — sem subagents.
+:::
+"""))
+```
+
+---
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```

@@ -1,0 +1,1039 @@
+---
+title: "Enrichment — Geracao de titulos via LLM"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+```
+
+## Contexto
+
+O [data-profile](../data-profile/) identificou conversas sem titulo em 4 fontes:
+
+- **Codex** e **Gemini CLI**: 100% sem titulo — CLIs nao geram titulo nativo
+- **Claude.ai**: 18% sem titulo — provavelmente conversas iniciadas com attachment ou conteudo nao preservado no export
+- **Claude Code**: 8% sem titulo
+
+O titulo e essencial para navegacao, busca e analise tematica. Este notebook investiga o escopo real do problema e gera titulos sinteticos via LLM, salvando em `data/curated/` (nunca sobrescrevendo dados do pipeline).
+
+## 1. Escopo
+
+Quantas conversas precisam de titulo?
+
+```{python}
+#| label: scope
+#| code-summary: "Conversas sem titulo por fonte"
+
+scope = db.query("""
+    SELECT
+        source,
+        COUNT(*) AS total,
+        COUNT(*) - COUNT(title) AS sem_titulo,
+        ROUND((COUNT(*) - COUNT(title)) * 100.0 / COUNT(*), 1) AS pct
+    FROM conversations
+    GROUP BY source
+    HAVING COUNT(*) - COUNT(title) > 0
+    ORDER BY sem_titulo DESC
+""")
+
+scope_total = db.query("""
+    SELECT
+        'TOTAL' AS source,
+        COUNT(*) AS total,
+        COUNT(*) - COUNT(title) AS sem_titulo,
+        ROUND((COUNT(*) - COUNT(title)) * 100.0 / COUNT(*), 1) AS pct
+    FROM conversations
+    WHERE title IS NULL
+""")
+
+display(pd.concat([scope, scope_total], ignore_index=True).style.hide(axis="index"))
+```
+
+## 2. Viabilidade — tem conteudo pra gerar titulo?
+
+Nem toda conversa sem titulo tem conteudo textual. Antes de chamar uma LLM, precisamos saber: **quantas conversas tem texto suficiente nas primeiras mensagens pra gerar um titulo?**
+
+A estrategia: pegar as 2 primeiras mensagens de cada conversa sem titulo e classificar em:
+
+- **Com conteudo**: pelo menos uma mensagem com `word_count > 0` OU `thinking` preenchido
+- **Sem conteudo**: todas as mensagens sem texto e sem thinking
+
+```{python}
+#| label: feasibility
+#| code-summary: "Classificacao por disponibilidade de conteudo"
+
+feasibility = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id, source
+        FROM conversations
+        WHERE title IS NULL
+    ),
+    por_conversa AS (
+        SELECT
+            m.conversation_id,
+            MAX(COALESCE(m.word_count, 0)) AS max_wc,
+            MAX(LENGTH(COALESCE(m.thinking, ''))) AS max_thinking_len
+        FROM messages m
+        JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        GROUP BY m.conversation_id
+    )
+    SELECT
+        st.source,
+        COUNT(*) AS sem_titulo,
+        COUNT(*) FILTER (WHERE COALESCE(pc.max_wc, 0) > 0 OR COALESCE(pc.max_thinking_len, 0) > 0) AS com_conteudo,
+        COUNT(*) FILTER (WHERE COALESCE(pc.max_wc, 0) = 0 AND COALESCE(pc.max_thinking_len, 0) = 0) AS sem_conteudo
+    FROM sem_titulo st
+    LEFT JOIN por_conversa pc ON st.conversation_id = pc.conversation_id
+    GROUP BY st.source
+    ORDER BY sem_titulo DESC
+""")
+
+# Adicionar total
+total_row = pd.DataFrame([{
+    "source": "TOTAL",
+    "sem_titulo": feasibility["sem_titulo"].sum(),
+    "com_conteudo": feasibility["com_conteudo"].sum(),
+    "sem_conteudo": feasibility["sem_conteudo"].sum(),
+}])
+feasibility_full = pd.concat([feasibility, total_row], ignore_index=True)
+feasibility_full["% geravel"] = (feasibility_full["com_conteudo"] / feasibility_full["sem_titulo"] * 100).round(1).astype(str) + "%"
+
+display(feasibility_full.style.hide(axis="index"))
+```
+
+### 2.1 Amostra — conversas com conteudo
+
+Como e o conteudo disponivel nas conversas que *tem* texto? Qual o tamanho tipico das primeiras mensagens?
+
+```{python}
+#| label: sample-with-content
+#| code-summary: "Amostra de conversas geraveis"
+#| column: screen-inset
+
+sample_geravel = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id, source
+        FROM conversations WHERE title IS NULL
+    ),
+    primeiras AS (
+        SELECT
+            m.conversation_id,
+            st.source,
+            m.sequence,
+            m.role,
+            m.word_count,
+            LEFT(m.content, 200) AS content_preview
+        FROM messages m
+        JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        WHERE m.sequence <= 2 AND m.word_count > 0
+    )
+    SELECT * FROM primeiras
+    ORDER BY source, conversation_id, sequence
+    LIMIT 20
+""")
+
+if not sample_geravel.empty:
+    display(sample_geravel.style.hide(axis="index"))
+else:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-warning}\nNenhuma conversa sem titulo tem conteudo textual.\n:::"))
+```
+
+### 2.2 Conversas sem conteudo — inventario completo
+
+Conversas onde **todas as mensagens tem conteudo vazio** no export. O JSON raw da plataforma veio com `text: ""` em todos os turnos — nao e bug do parser, e dado perdido no export. Os links permitem verificar se o conteudo ainda existe na plataforma.
+
+```{python}
+#| label: empty-inventory
+#| code-summary: "Inventario completo — conversas sem conteudo"
+#| column: screen-inset
+
+from IPython.display import HTML
+
+empty_convs = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id, source, message_count, created_at, url, project
+        FROM conversations WHERE title IS NULL
+    ),
+    por_conversa AS (
+        SELECT
+            m.conversation_id,
+            MAX(COALESCE(m.word_count, 0)) AS max_wc
+        FROM messages m
+        JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        GROUP BY m.conversation_id
+    )
+    SELECT
+        st.source,
+        st.conversation_id,
+        st.message_count,
+        st.created_at::DATE AS data,
+        st.project,
+        st.url
+    FROM sem_titulo st
+    JOIN por_conversa pc ON st.conversation_id = pc.conversation_id
+    WHERE pc.max_wc = 0
+    ORDER BY st.source, st.message_count DESC
+""")
+
+if not empty_convs.empty:
+    # Transformar url em link clicavel
+    empty_display = empty_convs.copy()
+    empty_display["link"] = empty_display["url"].apply(
+        lambda u: f'<a href="{u}" target="_blank">abrir</a>' if pd.notna(u) else "—"
+    )
+    empty_display = empty_display.drop(columns=["url"])
+
+    display(HTML(
+        f"<p><strong>{len(empty_display)}</strong> conversas com conteudo vazio no export.</p>"
+        + empty_display.to_html(index=False, escape=False)
+    ))
+else:
+    from IPython.display import Markdown
+    display(Markdown("::: {.callout-note}\nTodas as conversas sem titulo possuem conteudo textual — escopo completo para geracao.\n:::"))
+```
+
+## 3. Claude.ai — conversas deletadas
+
+O inventario da secao 2.2 revelou um padrao especifico do Claude.ai: conversas onde **o export preservou o registro mas o conteudo foi apagado pelo usuario**. Todos os links levam a paginas inexistentes — sao tombstones, vestigios de conversas deletadas na plataforma.
+
+Nao ha como gerar titulo via LLM para essas conversas. O tratamento adequado e **flag + titulo sintetico** (`[deleted-NNN]`) e extrair o que for possivel dos metadados que sobreviveram.
+
+### 3.1 Perfil temporal — quando foram criadas?
+
+```{python}
+#| label: deleted-temporal
+#| code-summary: "Distribuicao temporal das conversas deletadas"
+
+deleted = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id, source, message_count, created_at, updated_at
+        FROM conversations
+        WHERE source = 'claude_ai' AND title IS NULL
+    ),
+    por_conversa AS (
+        SELECT m.conversation_id, MAX(COALESCE(m.word_count, 0)) AS max_wc
+        FROM messages m
+        JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        GROUP BY m.conversation_id
+    )
+    SELECT
+        st.conversation_id,
+        st.message_count,
+        st.created_at,
+        st.updated_at,
+        EXTRACT(EPOCH FROM (st.updated_at - st.created_at)) / 60.0 AS duration_min
+    FROM sem_titulo st
+    JOIN por_conversa pc ON st.conversation_id = pc.conversation_id
+    WHERE pc.max_wc = 0
+    ORDER BY st.created_at
+""")
+
+import plotly.graph_objects as go
+
+deleted["mes"] = deleted["created_at"].dt.strftime("%Y-%m")
+by_month = deleted.groupby("mes").size().reset_index(name="n")
+
+fig = go.Figure(go.Bar(x=by_month["mes"], y=by_month["n"], marker_color="#EF4444"))
+fig.update_layout(
+    title=f"Conversas deletadas por mes ({len(deleted)} total)",
+    height=350, template="plotly_white", margin=dict(t=40, b=40),
+    xaxis=dict(type="category"),
+)
+fig.show()
+```
+
+### 3.2 Metadados derivaveis
+
+Mesmo sem conteudo, os timestamps de cada mensagem sobreviveram. Isso permite inferir:
+
+- **Duracao da sessao**: tempo entre primeira e ultima mensagem
+- **Ritmo dos turnos**: cadencia da interacao (intensiva vs esporadica)
+- **Tamanho**: `message_count` como proxy do volume de interacao
+
+```{python}
+#| label: deleted-metadata
+#| code-summary: "Metadados das conversas deletadas"
+
+# Estatisticas descritivas
+stats = pd.DataFrame([
+    {"Metrica": "Total de conversas", "Valor": f"{len(deleted)}"},
+    {"Metrica": "Mensagens (media)", "Valor": f"{deleted['message_count'].mean():.1f}"},
+    {"Metrica": "Mensagens (mediana)", "Valor": f"{deleted['message_count'].median():.0f}"},
+    {"Metrica": "Mensagens (max)", "Valor": f"{deleted['message_count'].max()}"},
+    {"Metrica": "Duracao media (min)", "Valor": f"{deleted['duration_min'].mean():.1f}"},
+    {"Metrica": "Duracao mediana (min)", "Valor": f"{deleted['duration_min'].median():.1f}"},
+])
+display(stats.style.hide(axis="index"))
+```
+
+```{python}
+#| label: deleted-cadence
+#| code-summary: "Cadencia entre turnos"
+
+# Tempo medio entre mensagens consecutivas por conversa
+cadence = db.query("""
+    WITH deleted_ids AS (
+        SELECT c.conversation_id
+        FROM conversations c
+        WHERE c.source = 'claude_ai' AND c.title IS NULL
+        AND c.conversation_id IN (
+            SELECT m2.conversation_id
+            FROM messages m2
+            GROUP BY m2.conversation_id
+            HAVING MAX(COALESCE(m2.word_count, 0)) = 0
+        )
+    ),
+    msg_times AS (
+        SELECT
+            m.conversation_id,
+            m.sequence,
+            m.created_at,
+            m.created_at - LAG(m.created_at) OVER (
+                PARTITION BY m.conversation_id ORDER BY m.sequence
+            ) AS gap
+        FROM messages m
+        JOIN deleted_ids d ON m.conversation_id = d.conversation_id
+    )
+    SELECT
+        conversation_id,
+        COUNT(*) AS n_msgs,
+        AVG(EXTRACT(EPOCH FROM gap) / 60.0) AS avg_gap_min,
+        MAX(EXTRACT(EPOCH FROM gap) / 60.0) AS max_gap_min
+    FROM msg_times
+    WHERE gap IS NOT NULL
+    GROUP BY conversation_id
+    ORDER BY n_msgs DESC
+""")
+
+if not cadence.empty:
+    fig = go.Figure(go.Histogram(x=cadence["avg_gap_min"], nbinsx=30, marker_color="#EF4444"))
+    fig.update_layout(
+        title="Cadencia media entre turnos (minutos)",
+        xaxis_title="Minutos entre turnos",
+        yaxis_title="Conversas",
+        height=350, template="plotly_white", margin=dict(t=40, b=40),
+    )
+    fig.show()
+```
+
+### 3.3 Flag e titulo sintetico
+
+```{python}
+#| label: deleted-flag
+#| code-summary: "Gerar flag e titulos sinteticos"
+#| output: asis
+
+from IPython.display import Markdown
+
+deleted_sorted = deleted.sort_values("created_at").reset_index(drop=True)
+deleted_sorted["generated_title"] = [f"[deleted-{i+1:03d}]" for i in range(len(deleted_sorted))]
+deleted_sorted["method"] = "flag_deleted"
+
+display(Markdown(f"""
+**{len(deleted_sorted)}** conversas do Claude.ai serao marcadas como deletadas:
+
+- Titulo sintetico: `[deleted-001]` a `[deleted-{len(deleted_sorted):03d}]` (ordenado por data de criacao)
+- Flag: `method = flag_deleted`
+- Conteudo: irrecuperavel via export — registro preservado apenas como tombstone
+
+Amostra:
+"""))
+
+display(deleted_sorted[["conversation_id", "message_count", "created_at", "generated_title", "method"]].head(10).style.hide(axis="index"))
+```
+
+## 4. Gemini CLI — 9 sessoes
+
+Todas as 9 conversas do Gemini CLI tem conteudo real nas primeiras mensagens. Volume pequeno — o primeiro prompt do usuario ja e suficiente pra derivar um titulo.
+
+```{python}
+#| label: gemini-cli-overview
+#| code-summary: "Conversas Gemini CLI — primeiro prompt"
+#| column: screen-inset
+
+gemini_cli = db.query("""
+    WITH first_user_msg AS (
+        SELECT DISTINCT ON (m.conversation_id)
+            m.conversation_id,
+            m.word_count,
+            LEFT(m.content, 200) AS primeiro_prompt
+        FROM messages m
+        JOIN conversations c ON m.conversation_id = c.conversation_id
+        WHERE c.source = 'gemini_cli' AND m.role = 'user' AND LENGTH(TRIM(m.content)) > 0
+        ORDER BY m.conversation_id, m.sequence
+    )
+    SELECT
+        c.conversation_id,
+        c.message_count,
+        c.model,
+        c.project,
+        c.created_at::DATE AS data,
+        f.word_count AS prompt_words,
+        f.primeiro_prompt
+    FROM conversations c
+    LEFT JOIN first_user_msg f ON c.conversation_id = f.conversation_id
+    WHERE c.source = 'gemini_cli'
+    ORDER BY c.created_at
+""")
+
+display(gemini_cli.style.hide(axis="index"))
+```
+
+Os prompts do usuario sao genericos — "olha meu projeto", "o que acha dele?". Nao descrevem o assunto. Mas a **resposta do assistant** identifica o projeto pelo nome (DeepVoC, Observatorio VoC, Qualia Coding, AI Interaction Analysis). O contexto pra gerar um titulo esta no par user+assistant, nao no prompt isolado.
+
+Com 9 conversas, o volume e pequeno, mas o titulo precisa ser gerado via LLM porque depende de **compreensao do conteudo combinado** das primeiras mensagens. Uma heuristica simples nao captura isso.
+
+```{python}
+#| label: gemini-cli-context
+#| code-summary: "User + Assistant — contexto pra geracao"
+#| column: screen-inset
+
+# Mostrar os primeiros turnos com conteudo de cada conversa
+gemini_context = db.query("""
+    WITH first_msgs AS (
+        SELECT
+            m.conversation_id,
+            m.sequence,
+            m.role,
+            LEFT(m.content, 200) AS content_preview
+        FROM messages m
+        JOIN conversations c ON m.conversation_id = c.conversation_id
+        WHERE c.source = 'gemini_cli'
+          AND LENGTH(TRIM(m.content)) > 0
+          AND m.sequence <= 3
+    )
+    SELECT
+        c.conversation_id,
+        c.created_at::DATE AS data,
+        c.message_count,
+        c.project,
+        f.sequence,
+        f.role,
+        f.content_preview
+    FROM conversations c
+    JOIN first_msgs f ON c.conversation_id = f.conversation_id
+    WHERE c.source = 'gemini_cli'
+    ORDER BY c.created_at, f.sequence
+""")
+
+display(gemini_context.style.hide(axis="index"))
+```
+
+### 4.1 Titulos gerados
+
+A partir do contexto user+assistant dos primeiros turnos, os titulos foram gerados manualmente com apoio de LLM (Claude Code nesta sessao). O criterio: identificar o **projeto** e a **intencao** do usuario em cada sessao.
+
+```{python}
+#| label: gemini-cli-titles
+#| code-summary: "Titulos gerados — Gemini CLI"
+
+gemini_titles = pd.DataFrame([
+    {"conversation_id": "8b11fc41-5bcd-4662-a611-ed235463dda7", "generated_title": "DeepVoC — avaliacao analitica do projeto", "method": "llm_assisted"},
+    {"conversation_id": "8d285099-3c69-4ac2-ba5f-b2f835997c30", "generated_title": "Observatorio VoC — analise geral do projeto", "method": "llm_assisted"},
+    {"conversation_id": "bfd89b5f-804b-4747-9e6a-3f5da5287666", "generated_title": "Obsidian CLI — oportunidades para o plugin", "method": "llm_assisted"},
+    {"conversation_id": "1d69e516-4d97-4d03-bcb8-a4ce84da1aec", "generated_title": "Obsidian CLI — oportunidades para o plugin (2)", "method": "llm_assisted"},
+    {"conversation_id": "633aa64f-5e8d-464d-b7fd-205688733ad6", "generated_title": "Qualia Coding — conhecer o plugin", "method": "llm_assisted"},
+    {"conversation_id": "cbe1c08f-65f6-4114-be7d-1cf020d2faeb", "generated_title": "Qualia Coding — analise do projeto", "method": "llm_assisted"},
+    {"conversation_id": "e2a78e15-8725-4b85-83ca-ce2013475b0e", "generated_title": "AI Interaction Analysis — primeiro contato", "method": "llm_assisted"},
+    {"conversation_id": "c2e550e4-2c1c-4c53-a477-5ab6e069bad9", "generated_title": "AI Interaction Analysis — analise tecnica e conceitual", "method": "llm_assisted"},
+    {"conversation_id": "a5f3a52b-008f-43b4-bc0c-f1d03ba8ea7d", "generated_title": "AI Interaction Analysis — leitura e avaliacao", "method": "llm_assisted"},
+])
+
+# Juntar com metadados
+gemini_final = gemini_titles.merge(
+    gemini_cli[["conversation_id", "data", "message_count"]],
+    on="conversation_id", how="left"
+)
+
+display(gemini_final[["conversation_id", "data", "message_count", "generated_title", "method"]].style.hide(axis="index"))
+```
+
+## 5. Codex — 104 sessoes
+
+Todas as 104 conversas do Codex tem conteudo e `project` preenchido (path do diretorio). O padrao e claro: a grande maioria sao variacoes de "faca uma analise do projeto" / "code review" / "avaliacao tecnica". O titulo pode ser derivado programaticamente: **nome do projeto** (extraido do path) + **intencao** (classificada a partir do prompt).
+
+```{python}
+#| label: codex-data
+#| code-summary: "Dados do Codex"
+
+codex = db.query("""
+    WITH first_user AS (
+        SELECT DISTINCT ON (m.conversation_id)
+            m.conversation_id,
+            m.content AS primeiro_prompt
+        FROM messages m
+        JOIN conversations c ON m.conversation_id = c.conversation_id
+        WHERE c.source = 'codex' AND m.role = 'user' AND LENGTH(TRIM(m.content)) > 0
+        ORDER BY m.conversation_id, m.sequence
+    )
+    SELECT
+        c.conversation_id,
+        c.message_count,
+        c.created_at,
+        c.project,
+        f.primeiro_prompt
+    FROM conversations c
+    LEFT JOIN first_user f ON c.conversation_id = f.conversation_id
+    WHERE c.source = 'codex'
+    ORDER BY c.created_at
+""")
+
+codex["proj_name"] = codex["project"].apply(
+    lambda p: p.split("/")[-1] if pd.notna(p) else "unknown"
+)
+```
+
+### 5.1 Classificacao de intencao
+
+O primeiro prompt do usuario revela a intencao da sessao. Vamos classificar em categorias:
+
+```{python}
+#| label: codex-classify
+#| code-summary: "Classificar intencao por prompt"
+
+import re
+
+def classify_intent(prompt):
+    """Classifica a intencao do usuario a partir do primeiro prompt."""
+    if not prompt or pd.isna(prompt):
+        return "unknown"
+    p = str(prompt).lower()
+
+    # Code review / hardening
+    if any(k in p for k in ["code review", "revisão", "revisao", "hardening", "rodada"]):
+        return "code review"
+    # Avaliacao tecnica
+    if any(k in p for k in ["avaliação técnica", "avaliacao tecnica", "avaliação técnica"]):
+        return "avaliacao tecnica"
+    # Analise geral
+    if any(k in p for k in ["analise", "análise", "analice", "avaliação", "avaliacao", "avalie"]):
+        return "analise do projeto"
+    # Conhecer o projeto
+    if any(k in p for k in ["conhece", "conhecesse", "olha meu", "olha esse", "o que acha"]):
+        return "conhecer o projeto"
+    # Backup
+    if "backup" in p:
+        return "backup"
+    # Configuracao
+    if any(k in p for k in ["configurar", "queria criar"]):
+        return "configuracao"
+    # Explicacao
+    if any(k in p for k in ["explique", "arquitetura"]):
+        return "arquitetura"
+
+    return "outro"
+
+codex["intent"] = codex["primeiro_prompt"].apply(classify_intent)
+
+intent_counts = codex["intent"].value_counts().reset_index()
+intent_counts.columns = ["Intencao", "N"]
+display(intent_counts.style.hide(axis="index"))
+```
+
+### 5.2 Titulos gerados
+
+Formato: `{Projeto} — {intencao}`. Quando ha multiplas sessoes com mesmo projeto e intencao, numeramos sequencialmente.
+
+```{python}
+#| label: codex-titles
+#| code-summary: "Gerar titulos — Codex"
+#| column: screen-inset
+
+# Mapear nomes de projeto mais legiveis
+proj_labels = {
+    "obsidian-qualia-coding": "Qualia Coding",
+    "qualia-coding": "Qualia Coding",
+    "qualia": "Qualia Core",
+    "obsidian-mirror-notes": "Mirror Notes",
+    "CHURN-AUTO": "Churn Auto",
+    "DeepVoC": "DeepVoC",
+    "observatorio-voc": "Observatorio VoC",
+    "obsidian": "Obsidian",
+    "Desktop": "Desktop",
+    "notion-projects": "Notion Projects",
+    "nostalgic-tharp": "AI Interaction Analysis",
+    "AI Interaction Analysis": "AI Interaction Analysis",
+}
+
+codex["proj_label"] = codex["proj_name"].map(proj_labels).fillna(codex["proj_name"])
+
+# Gerar titulo base
+codex["title_base"] = codex["proj_label"] + " — " + codex["intent"]
+
+# Numerar duplicatas
+codex["generated_title"] = ""
+for base, group in codex.groupby("title_base"):
+    if len(group) == 1:
+        codex.loc[group.index, "generated_title"] = base
+    else:
+        for i, idx in enumerate(group.index, 1):
+            codex.loc[idx, "generated_title"] = f"{base} ({i})"
+
+codex["method"] = "derived_project_intent"
+
+codex_titles = codex[["conversation_id", "created_at", "message_count", "proj_label", "intent", "generated_title", "method"]].copy()
+codex_titles["created_at"] = codex_titles["created_at"].dt.date
+
+display(codex_titles.style.hide(axis="index"))
+```
+
+## 6. Claude Code — 183 sessoes
+
+O Claude Code tem dois cenarios distintos entre as sessoes sem titulo:
+
+- **147 sessoes com 1 mensagem e conteudo vazio** — sessoes iniciadas e abortadas imediatamente (abriu o terminal e fechou)
+- **36 sessoes com conteudo real** — mix de `/insights`, perguntas tecnicas, pushes, brainstorming
+
+### 6.1 Panorama
+
+```{python}
+#| label: cc-panorama
+#| code-summary: "Panorama — Claude Code sem titulo"
+
+cc_panorama = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id, message_count, project, created_at
+        FROM conversations WHERE source = 'claude_code' AND title IS NULL
+    ),
+    com_texto AS (
+        SELECT m.conversation_id,
+            MAX(COALESCE(m.word_count, 0)) AS max_wc,
+            MAX(LENGTH(COALESCE(m.thinking, ''))) AS max_thinking_len
+        FROM messages m
+        JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        GROUP BY m.conversation_id
+    )
+    SELECT
+        CASE WHEN ct.max_wc > 0 OR ct.max_thinking_len > 0 THEN 'Com conteudo (content ou thinking)' ELSE 'Sem conteudo' END AS grupo,
+        COUNT(*) AS n,
+        ROUND(AVG(st.message_count), 1) AS media_msgs,
+        MEDIAN(st.message_count)::INT AS mediana_msgs,
+        MIN(st.message_count) AS min_msgs,
+        MAX(st.message_count) AS max_msgs
+    FROM sem_titulo st
+    JOIN com_texto ct ON st.conversation_id = ct.conversation_id
+    GROUP BY grupo
+""")
+
+display(cc_panorama.style.hide(axis="index"))
+```
+
+### 6.2 Sessoes com content vazio (147)
+
+Todas tem exatamente 1 mensagem com `content` vazio. Mas o que tem nessa mensagem de fato?
+
+```{python}
+#| label: cc-empty-inspect
+#| code-summary: "Inspecao das 147 sessoes — todos os campos"
+#| column: screen-inset
+
+cc_empty_msgs = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id FROM conversations
+        WHERE source = 'claude_code' AND title IS NULL
+    ),
+    sem_texto AS (
+        SELECT m.conversation_id
+        FROM messages m JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        GROUP BY m.conversation_id
+        HAVING MAX(COALESCE(m.word_count, 0)) = 0
+    )
+    SELECT
+        m.conversation_id,
+        m.sequence,
+        m.role,
+        m.content_types,
+        LENGTH(m.content) AS content_len,
+        LENGTH(m.thinking) AS thinking_len,
+        LEFT(m.thinking, 200) AS thinking_preview,
+        m.model,
+        m.created_at
+    FROM messages m
+    JOIN sem_texto stx ON m.conversation_id = stx.conversation_id
+    ORDER BY m.created_at
+""")
+
+display(cc_empty_msgs.head(20).style.hide(axis="index"))
+```
+
+```{python}
+#| label: cc-empty-discovery
+#| code-summary: "Descoberta: thinking tem conteudo"
+#| output: asis
+
+from IPython.display import Markdown
+
+n_with_thinking = (cc_empty_msgs["thinking_len"] > 0).sum()
+n_total_empty = len(cc_empty_msgs)
+
+display(Markdown(f"""
+::: {{.callout-important}}
+## O conteudo esta no campo `thinking`
+
+Das {n_total_empty} sessoes com `content` vazio, **{n_with_thinking}** tem o campo `thinking` preenchido. O `content` e vazio porque a sessao foi cancelada antes do assistant produzir resposta — mas o **thinking block** capturou a intencao do usuario.
+
+Exemplos do que o thinking registra:
+
+> "The user wants to add colored highlights on top of text in the Obsidian editor"
+> "The user is asking about configuring resolve.extensions in Vitest"
+
+Isso significa que **da pra gerar titulo a partir do thinking**, nao sao sessoes vazias.
+:::
+"""))
+```
+
+```{python}
+#| label: cc-empty-temporal
+#| code-summary: "Distribuicao temporal"
+
+import plotly.graph_objects as go
+
+cc_empty_msgs["mes"] = cc_empty_msgs["created_at"].dt.strftime("%Y-%m")
+by_month = cc_empty_msgs.groupby("mes").size().reset_index(name="n")
+
+fig = go.Figure(go.Bar(x=by_month["mes"], y=by_month["n"], marker_color="#C084FC"))
+fig.update_layout(
+    title=f"Sessoes com content vazio por mes ({len(cc_empty_msgs)} total)",
+    height=350, template="plotly_white", margin=dict(t=40, b=40),
+    xaxis=dict(type="category"),
+)
+fig.show()
+```
+
+```{python}
+#| label: cc-empty-split
+#| code-summary: "Com thinking vs sem thinking"
+
+split = pd.DataFrame([
+    {"Grupo": "Com thinking (geravel)", "N": n_with_thinking},
+    {"Grupo": "Sem thinking (abortada)", "N": n_total_empty - n_with_thinking},
+    {"Grupo": "Total", "N": n_total_empty},
+])
+display(split.style.hide(axis="index"))
+```
+
+### 6.3 Sessoes com conteudo (36)
+
+```{python}
+#| label: cc-with-content
+#| code-summary: "Sessoes com conteudo"
+#| column: screen-inset
+
+cc_content = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id, message_count, project, created_at
+        FROM conversations WHERE source = 'claude_code' AND title IS NULL
+    ),
+    com_texto AS (
+        SELECT m.conversation_id
+        FROM messages m
+        JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        GROUP BY m.conversation_id
+        HAVING MAX(COALESCE(m.word_count, 0)) > 0
+    ),
+    first_msg AS (
+        SELECT DISTINCT ON (m.conversation_id)
+            m.conversation_id,
+            LEFT(m.content, 200) AS primeiro_conteudo
+        FROM messages m
+        JOIN com_texto ct ON m.conversation_id = ct.conversation_id
+        WHERE LENGTH(TRIM(m.content)) > 0
+        ORDER BY m.conversation_id, m.sequence
+    )
+    SELECT
+        st.conversation_id,
+        st.message_count,
+        st.created_at::DATE AS data,
+        st.project,
+        f.primeiro_conteudo
+    FROM sem_titulo st
+    JOIN com_texto ct ON st.conversation_id = ct.conversation_id
+    LEFT JOIN first_msg f ON st.conversation_id = f.conversation_id
+    ORDER BY st.created_at
+""")
+
+cc_content["proj_name"] = cc_content["project"].apply(
+    lambda p: p.split("/")[-1] if pd.notna(p) else "?"
+)
+
+display(cc_content[["conversation_id", "data", "message_count", "proj_name", "primeiro_conteudo"]].style.hide(axis="index"))
+```
+
+```{python}
+#| label: cc-classify
+#| code-summary: "Classificar e gerar titulos"
+
+import re
+
+proj_labels = {
+    "obsidian-qualia-coding": "Qualia Coding",
+    "qualia-coding": "Qualia Coding",
+    "qualia": "Qualia Core",
+    "obsidian-mirror-notes": "Mirror Notes",
+    "notion-projects": "Notion Projects",
+    "AI Interaction Analysis": "AI Interaction Analysis",
+    "code-maker_v2": "Code Maker v2",
+    "Desktop": "Desktop",
+    "Main": "Obsidian Plugins Workbench",
+    "mosx": "Home",
+    "nostalgic-tharp": "AI Interaction Analysis (worktree)",
+}
+
+def classify_cc_intent(row):
+    prompt = str(row.get("primeiro_conteudo", "")) if pd.notna(row.get("primeiro_conteudo")) else ""
+    p = prompt.lower()
+    if "/insights" in prompt or "insights data" in p:
+        return "insights report"
+    if any(k in p for k in ["push", "commit"]):
+        return "git push"
+    if any(k in p for k in ["brainstorming", "brainstorm"]):
+        return "brainstorming"
+    if any(k in p for k in ["marketing", "strategy"]):
+        return "skill invocation"
+    if any(k in p for k in ["streak", "challenge"]):
+        return "skill invocation"
+    if any(k in p for k in ["porta", "erro", "bug", "problem"]):
+        return "troubleshooting"
+    if any(k in p for k in ["cm6", "codemirror", "obsidian", "plugin", "decoration", "widget", "requesturl", "file-menu", "file-open", "settings"]):
+        return "obsidian dev Q&A"
+    if any(k in p for k in ["analise", "análise", "conhece", "o que acha", "leitura"]):
+        return "analise do projeto"
+    if any(k in p for k in ["archaeologist", "vault"]):
+        return "archaeologist"
+    if any(k in p for k in ["pensamento", "sistêmico", "disciplina"]):
+        return "reflexao conceitual"
+    if "tool loaded" in p:
+        return "tool loading"
+    return "outro"
+
+cc_content["intent"] = cc_content.apply(classify_cc_intent, axis=1)
+cc_content["proj_label"] = cc_content["proj_name"].map(proj_labels).fillna(cc_content["proj_name"])
+cc_content["title_base"] = cc_content["proj_label"] + " — " + cc_content["intent"]
+
+# Numerar duplicatas
+cc_content["generated_title"] = ""
+for base, group in cc_content.groupby("title_base"):
+    if len(group) == 1:
+        cc_content.loc[group.index, "generated_title"] = base
+    else:
+        for i, idx in enumerate(group.index, 1):
+            cc_content.loc[idx, "generated_title"] = f"{base} ({i})"
+
+cc_content["method"] = "derived_project_intent"
+
+display(cc_content[["conversation_id", "data", "message_count", "proj_label", "intent", "generated_title"]].style.hide(axis="index"))
+```
+
+### 6.4 Sessoes com thinking (147) — titulos derivados
+
+O campo `thinking` descreve a intencao do usuario em linguagem natural. Vamos classificar por tema e gerar titulo a partir dele.
+
+```{python}
+#| label: cc-thinking-data
+#| code-summary: "Dados do thinking"
+#| column: screen-inset
+
+cc_thinking = db.query("""
+    WITH sem_titulo AS (
+        SELECT conversation_id, project, created_at
+        FROM conversations WHERE source = 'claude_code' AND title IS NULL
+    ),
+    sem_texto AS (
+        SELECT m.conversation_id, m.thinking, m.model, m.created_at AS msg_at
+        FROM messages m JOIN sem_titulo st ON m.conversation_id = st.conversation_id
+        WHERE COALESCE(m.word_count, 0) = 0 AND LENGTH(COALESCE(m.thinking, '')) > 0
+    )
+    SELECT
+        st.conversation_id,
+        st.created_at::DATE AS data,
+        st.project,
+        stx.model,
+        LEFT(stx.thinking, 300) AS thinking_preview
+    FROM sem_titulo st
+    JOIN sem_texto stx ON st.conversation_id = stx.conversation_id
+    ORDER BY st.created_at
+""")
+
+cc_thinking["proj_name"] = cc_thinking["project"].apply(
+    lambda p: p.split("/")[-1] if pd.notna(p) else "?"
+)
+
+display(cc_thinking[["conversation_id", "data", "proj_name", "thinking_preview"]].head(20).style.hide(axis="index"))
+```
+
+```{python}
+#| label: cc-thinking-classify
+#| code-summary: "Classificar e gerar titulos a partir do thinking"
+#| column: screen-inset
+
+import re
+
+def classify_thinking(thinking):
+    """Classifica tema a partir do thinking block."""
+    if not thinking or pd.isna(thinking):
+        return "unknown"
+    t = thinking.lower()
+
+    if any(k in t for k in ["codemirror", "cm6", "decoration", "statefield", "viewplugin", "widget decoration", "mark decoration"]):
+        return "CM6 decorations"
+    if any(k in t for k in ["overlay", "margin", "readable line", "panel", "sidebar"]):
+        return "CM6 layout/overlay"
+    if any(k in t for k in ["hover", "elementfrompoint", "pointer", "click", "mouse"]):
+        return "CM6 event handling"
+    if any(k in t for k in ["requesturl", "fetch", "cors", "api"]):
+        return "Obsidian network/API"
+    if any(k in t for k in ["file-open", "file-menu", "active-leaf", "workspace.on", "event"]):
+        return "Obsidian events"
+    if any(k in t for k in ["setting", "toggle", "dropdown"]):
+        return "Obsidian settings"
+    if any(k in t for k in ["vitest", "test", "mock", "jest"]):
+        return "testing"
+    if any(k in t for k in ["highlight", "color", "background"]):
+        return "CM6 highlighting"
+    if any(k in t for k in ["performance", "optimiz", "slow", "keystroke"]):
+        return "CM6 performance"
+    if any(k in t for k in ["plugin", "obsidian"]):
+        return "Obsidian plugin dev"
+    return "outro"
+
+cc_thinking["intent"] = cc_thinking["thinking_preview"].apply(classify_thinking)
+
+# Distribuicao
+intent_dist = cc_thinking["intent"].value_counts().reset_index()
+intent_dist.columns = ["Tema", "N"]
+display(intent_dist.style.hide(axis="index"))
+```
+
+```{python}
+#| label: cc-thinking-titles
+#| code-summary: "Titulos gerados a partir do thinking"
+#| column: screen-inset
+
+# Gerar titulo: tema + numeracao
+cc_thinking["title_base"] = cc_thinking["intent"]
+
+cc_thinking["generated_title"] = ""
+for base, group in cc_thinking.groupby("title_base"):
+    if len(group) == 1:
+        cc_thinking.loc[group.index, "generated_title"] = base
+    else:
+        for i, idx in enumerate(group.index, 1):
+            cc_thinking.loc[idx, "generated_title"] = f"{base} ({i})"
+
+cc_thinking["method"] = "derived_from_thinking"
+
+display(cc_thinking[["conversation_id", "data", "intent", "generated_title", "thinking_preview"]].style.hide(axis="index"))
+```
+
+## 7. Consolidacao e export
+
+Todos os titulos gerados, reunidos num unico DataFrame e salvos em `data/curated/`.
+
+```{python}
+#| label: consolidate
+#| code-summary: "Consolidar todos os titulos"
+
+from datetime import datetime
+
+all_titles = []
+
+# 1. Claude.ai — deletadas
+all_titles.append(
+    deleted_sorted[["conversation_id", "generated_title", "method"]].copy()
+)
+
+# 2. Gemini CLI
+all_titles.append(
+    gemini_titles[["conversation_id", "generated_title", "method"]].copy()
+)
+
+# 3. Codex
+all_titles.append(
+    codex[["conversation_id", "generated_title", "method"]].copy()
+)
+
+# 4. Claude Code — com content
+all_titles.append(
+    cc_content[["conversation_id", "generated_title", "method"]].copy()
+)
+
+# 5. Claude Code — com thinking
+all_titles.append(
+    cc_thinking[["conversation_id", "generated_title", "method"]].copy()
+)
+
+consolidated = pd.concat(all_titles, ignore_index=True)
+consolidated["generated_at"] = datetime.now().isoformat()
+
+# Resumo por method
+summary = consolidated["method"].value_counts().reset_index()
+summary.columns = ["method", "N"]
+display(summary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: consolidate-preview
+#| code-summary: "Preview do consolidado"
+#| column: screen-inset
+
+display(consolidated.style.hide(axis="index"))
+```
+
+```{python}
+#| label: save
+#| code-summary: "Salvar em data/curated/"
+
+output_path = _project_root / "data" / "curated" / "generated_titles.parquet"
+output_path.parent.mkdir(parents=True, exist_ok=True)
+consolidated.to_parquet(output_path, index=False)
+
+from IPython.display import Markdown
+display(Markdown(f"""
+::: {{.callout-tip}}
+## Salvo
+**{len(consolidated)}** titulos salvos em `{output_path.relative_to(_project_root)}`.
+
+| Method | N |
+|---|---|
+| `flag_deleted` | {len(consolidated[consolidated['method'] == 'flag_deleted'])} |
+| `llm_assisted` | {len(consolidated[consolidated['method'] == 'llm_assisted'])} |
+| `derived_project_intent` | {len(consolidated[consolidated['method'] == 'derived_project_intent'])} |
+| `derived_from_thinking` | {len(consolidated[consolidated['method'] == 'derived_from_thinking'])} |
+| **Total** | **{len(consolidated)}** |
+:::
+"""))
+```
+
+---
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```

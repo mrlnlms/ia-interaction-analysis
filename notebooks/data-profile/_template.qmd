@@ -1,735 +1,391 @@
-## 1. Overview
+## 1. Dados disponiveis
+
+Este notebook apresenta o dataset de **{{< meta title >}}** no schema unificado do estudo. Antes de qualquer analise, vale conhecer a estrutura dos dados: quais campos existem, o que cada um significa, e como se manifestam nesta fonte especifica.
+
+### 1.1 Conversas
+
+Uma **conversa** e a unidade basica de interacao: um chat na web, uma thread, uma sessao CLI. O schema unificado captura 13 campos por conversa — alguns universais (id, datas, contagem), outros dependentes da plataforma (modelo, projeto, modo de uso). Campos opcionais aparecem como `None` quando a fonte nao os exporta.
+
+A tabela abaixo descreve cada campo e seu tipo:
 
 ```{python}
-#| label: overview
-#| code-summary: "Contagens e cobertura"
+#| label: conversations-schema
+#| code-summary: "Dicionario de campos — conversations"
+#| column: page
 
-# Contagens
-n_convs = db.query(f"SELECT COUNT(*) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
-n_msgs = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
-
-has_events = "events" in available_tables
-n_events = 0
-if has_events:
-    n_events = db.query(f"""
-        SELECT COUNT(*) AS n FROM events e
-        JOIN conversations c ON e.conversation_id = c.conversation_id
-        {SOURCE_FILTER.replace('WHERE', 'WHERE c.')}
-    """).iloc[0, 0] if SOURCE_FILTER else db.query("SELECT COUNT(*) AS n FROM events").iloc[0, 0]
-
-# Date range
-date_range = db.query(f"""
-    SELECT
-        MIN(created_at) AS min_date,
-        MAX(created_at) AS max_date
-    FROM conversations {SOURCE_FILTER}
-""")
-
-# Coverage
+# Cobertura real dos campos nesta fonte
 coverage = db.query(f"""
     SELECT
         COUNT(*) AS total,
-        COUNT(title) AS has_title,
-        COUNT(url) AS has_url,
-        COUNT(model) AS has_model,
-        COUNT(mode) AS has_mode,
-        COUNT(project) AS has_project,
-        COUNT(account) AS has_account
+        COUNT(conversation_id) AS conversation_id,
+        COUNT(source) AS source,
+        COUNT(title) AS title,
+        COUNT(created_at) AS created_at,
+        COUNT(updated_at) AS updated_at,
+        COUNT(message_count) AS message_count,
+        COUNT(model) AS model,
+        COUNT(account) AS account,
+        COUNT(mode) AS mode,
+        COUNT(project) AS project,
+        COUNT(url) AS url,
+        COUNT(interaction_type) AS interaction_type,
+        COUNT(parent_session_id) AS parent_session_id
     FROM conversations {SOURCE_FILTER}
 """)
-
 total = coverage["total"].iloc[0]
 
-summary = pd.DataFrame({
-    "Metrica": ["Conversas", "Mensagens", "Tool events", "Periodo"],
-    "Valor": [f"{n_convs:,}", f"{n_msgs:,}", f"{n_events:,}", f"{date_range['min_date'].iloc[0]} — {date_range['max_date'].iloc[0]}"]
-})
-display(summary.style.hide(axis="index"))
+def _cov(field):
+    n = coverage[field].iloc[0]
+    pct = n / total * 100 if total > 0 else 0
+    return f"{n:,}/{total:,} ({pct:.0f}%)"
 
-coverage_rows = []
-for col in ["has_title", "has_url", "has_model", "has_mode", "has_project", "has_account"]:
-    val = coverage[col].iloc[0]
-    pct = val / total * 100 if total > 0 else 0
-    coverage_rows.append({"Campo": col.replace("has_", ""), "Preenchido": val, "Total": total, "%": f"{pct:.1f}%"})
-display(pd.DataFrame(coverage_rows).style.hide(axis="index"))
+conv_schema = pd.DataFrame([
+    {"Campo": "conversation_id", "Tipo": "str", "Descricao": "Identificador unico da conversa (hash ou UUID da plataforma)", "Cobertura": _cov("conversation_id")},
+    {"Campo": "source", "Tipo": "str", "Descricao": "Plataforma de origem (claude_ai, chatgpt, qwen, deepseek, perplexity, gemini, notebooklm, claude_code, codex, gemini_cli)", "Cobertura": _cov("source")},
+    {"Campo": "title", "Tipo": "str?", "Descricao": "Titulo da conversa — gerado pela plataforma ou pelo usuario. Pode ser nulo", "Cobertura": _cov("title")},
+    {"Campo": "created_at", "Tipo": "timestamp", "Descricao": "Data/hora de criacao da conversa", "Cobertura": _cov("created_at")},
+    {"Campo": "updated_at", "Tipo": "timestamp", "Descricao": "Data/hora da ultima mensagem na conversa", "Cobertura": _cov("updated_at")},
+    {"Campo": "message_count", "Tipo": "int", "Descricao": "Total de mensagens na conversa (user + assistant + system)", "Cobertura": _cov("message_count")},
+    {"Campo": "model", "Tipo": "str?", "Descricao": "Modelo de AI predominante (ex: gpt-4o, claude-opus-4-6). Nulo se a plataforma nao exporta", "Cobertura": _cov("model")},
+    {"Campo": "account", "Tipo": "str?", "Descricao": "Conta/perfil do usuario na plataforma (util quando ha multiplas contas)", "Cobertura": _cov("account")},
+    {"Campo": "mode", "Tipo": "str?", "Descricao": "Modo de uso: chat, search, research, copilot, concise, dalle, cli", "Cobertura": _cov("mode")},
+    {"Campo": "project", "Tipo": "str?", "Descricao": "Projeto/pasta ao qual a conversa foi associada na plataforma", "Cobertura": _cov("project")},
+    {"Campo": "url", "Tipo": "str?", "Descricao": "Link original da conversa na plataforma de origem", "Cobertura": _cov("url")},
+    {"Campo": "interaction_type", "Tipo": "str", "Descricao": "human_ai (usuario-AI) ou ai_ai (subagent, AI delegando pra AI). Default: human_ai", "Cobertura": _cov("interaction_type")},
+    {"Campo": "parent_session_id", "Tipo": "str?", "Descricao": "ID da sessao pai, quando interaction_type=ai_ai (subagent do Claude Code)", "Cobertura": _cov("parent_session_id")},
+])
+
+display(conv_schema.style.hide(axis="index").set_table_styles([
+    {"selector": "th:last-child, td:last-child", "props": [("min-width", "150px")]},
+]))
 ```
 
-## 2. Timeline temporal
+Para ver como esses campos se materializam na pratica, a amostra abaixo seleciona registros que maximizam a **cobertura de variaveis** — em vez de 5 linhas recentes (que tendem a ser homogeneas), buscamos casos que ilustrem a diversidade: conversas com e sem projeto, com e sem modelo, diferentes modos de uso, diferentes tipos de interacao.
 
 ```{python}
-#| label: timeline
-#| code-summary: "Volume mensal, dia da semana, hora do dia"
-#| column: page
+#| label: conversations-sample
+#| code-summary: "Amostra diversificada de conversas"
+#| column: screen-inset
 
-msgs_time = db.query(f"""
-    SELECT
-        created_at,
-        EXTRACT(YEAR FROM created_at) AS year,
-        EXTRACT(MONTH FROM created_at) AS month,
-        EXTRACT(DOW FROM created_at) AS dow,
-        EXTRACT(HOUR FROM created_at) AS hour
-    FROM messages {SOURCE_FILTER}
+# Estrategia: selecionar registros que maximizem cobertura dos campos opcionais.
+# Cada CTE busca 1 caso representativo de uma variacao relevante.
+sample_convs = db.query(f"""
+    WITH
+    -- Caso com projeto preenchido
+    with_project AS (
+        SELECT * FROM conversations {SOURCE_FILTER}
+        {"AND" if SOURCE_FILTER else "WHERE"} project IS NOT NULL
+        ORDER BY created_at DESC LIMIT 1
+    ),
+    -- Caso sem projeto
+    without_project AS (
+        SELECT * FROM conversations {SOURCE_FILTER}
+        {"AND" if SOURCE_FILTER else "WHERE"} project IS NULL
+        ORDER BY created_at DESC LIMIT 1
+    ),
+    -- Caso com modelo preenchido
+    with_model AS (
+        SELECT * FROM conversations {SOURCE_FILTER}
+        {"AND" if SOURCE_FILTER else "WHERE"} model IS NOT NULL
+        ORDER BY created_at DESC LIMIT 1
+    ),
+    -- Caso com modo preenchido
+    with_mode AS (
+        SELECT * FROM conversations {SOURCE_FILTER}
+        {"AND" if SOURCE_FILTER else "WHERE"} mode IS NOT NULL
+        ORDER BY created_at DESC LIMIT 1
+    ),
+    -- Caso com mais mensagens (conversa longa)
+    longest AS (
+        SELECT * FROM conversations {SOURCE_FILTER}
+        ORDER BY message_count DESC LIMIT 1
+    ),
+    -- Caso com menos mensagens (conversa curta)
+    shortest AS (
+        SELECT * FROM conversations {SOURCE_FILTER}
+        {"AND" if SOURCE_FILTER else "WHERE"} message_count > 0
+        ORDER BY message_count ASC LIMIT 1
+    ),
+    -- Caso ai_ai (subagent), se existir
+    ai_ai AS (
+        SELECT * FROM conversations {SOURCE_FILTER}
+        {"AND" if SOURCE_FILTER else "WHERE"} interaction_type = 'ai_ai'
+        ORDER BY created_at DESC LIMIT 1
+    )
+    SELECT DISTINCT ON (conversation_id) *
+    FROM (
+        SELECT * FROM with_project
+        UNION ALL SELECT * FROM without_project
+        UNION ALL SELECT * FROM with_model
+        UNION ALL SELECT * FROM with_mode
+        UNION ALL SELECT * FROM longest
+        UNION ALL SELECT * FROM shortest
+        UNION ALL SELECT * FROM ai_ai
+    )
+    ORDER BY created_at DESC
 """)
 
-if msgs_time.empty:
-    from IPython.display import Markdown
-    display(Markdown("::: {.callout-note}\nSem dados temporais.\n:::"))
-else:
-    fig, axes = plt.subplots(2, 2, figsize=(9, 6))
-
-    # 2a. Volume mensal
-    msgs_time = msgs_time.dropna(subset=["year", "month"])
-    msgs_time["year_month"] = msgs_time["year"].astype(int).astype(str) + "-" + msgs_time["month"].astype(int).apply(lambda x: f"{x:02d}")
-    monthly = msgs_time.groupby("year_month").size().sort_index()
-    axes[0, 0].bar(range(len(monthly)), monthly.values, color=COLOR)
-    axes[0, 0].set_xticks(range(len(monthly)))
-    axes[0, 0].set_xticklabels(monthly.index, rotation=45, ha="right", fontsize=8)
-    axes[0, 0].set_title("Mensagens por mes")
-    axes[0, 0].set_ylabel("Mensagens")
-
-    # 2b. Dia da semana
-    dow_labels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"]
-    dow_counts = msgs_time["dow"].value_counts().sort_index()
-    dow_counts.index = dow_counts.index.astype(int)
-    axes[0, 1].bar([dow_labels[int(i)] for i in dow_counts.index], dow_counts.values, color=COLOR)
-    axes[0, 1].set_title("Mensagens por dia da semana")
-    axes[0, 1].set_ylabel("Mensagens")
-
-    # 2c. Hora do dia
-    hour_counts = msgs_time["hour"].value_counts().sort_index()
-    axes[1, 0].bar(hour_counts.index.astype(int), hour_counts.values, color=COLOR)
-    axes[1, 0].set_title("Mensagens por hora do dia")
-    axes[1, 0].set_xlabel("Hora")
-    axes[1, 0].set_ylabel("Mensagens")
-
-    # 2d. Heatmap dia x hora
-    heatmap_data = msgs_time.groupby(["dow", "hour"]).size().unstack(fill_value=0)
-    heatmap_data.index = [dow_labels[int(i)] for i in heatmap_data.index]
-    heatmap_data.columns = heatmap_data.columns.astype(int)
-    im = axes[1, 1].imshow(heatmap_data.values, aspect="auto", cmap="Blues")
-    axes[1, 1].set_yticks(range(len(heatmap_data.index)))
-    axes[1, 1].set_yticklabels(heatmap_data.index)
-    axes[1, 1].set_xticks(range(0, len(heatmap_data.columns), 3))
-    axes[1, 1].set_xticklabels([heatmap_data.columns[i] for i in range(0, len(heatmap_data.columns), 3)])
-    axes[1, 1].set_title("Heatmap: dia da semana x hora")
-    axes[1, 1].set_xlabel("Hora")
-    fig.colorbar(im, ax=axes[1, 1], shrink=0.7)
-
-    fig.suptitle(f"{NOTEBOOK_TITLE} — Timeline temporal", fontsize=14, fontweight="bold")
-    plt.tight_layout()
-    plt.show()
+display(sample_convs.style.hide(axis="index"))
 ```
 
-## 3. Roles
+## 2. Diagnostico de cobertura
+
+Nem todos os campos estao preenchidos em todas as conversas. Esta secao investiga **onde existem lacunas** e o que elas revelam sobre o export da plataforma.
 
 ```{python}
-#| label: roles
-#| code-summary: "Distribuicao por role"
+#| label: title-check
+#| code-summary: "Verificar cobertura de title"
+#| echo: false
 
-roles = db.query(f"""
-    SELECT role, COUNT(*) AS n
-    FROM messages {SOURCE_FILTER}
-    GROUP BY role
-    ORDER BY n DESC
-""")
-
-if roles.empty:
-    from IPython.display import Markdown
-    display(Markdown("::: {.callout-note}\nSem dados de role.\n:::"))
-else:
-    display(roles.style.hide(axis="index"))
-
-    user_n = roles.loc[roles["role"] == "user", "n"].values
-    asst_n = roles.loc[roles["role"] == "assistant", "n"].values
-    if len(user_n) > 0 and len(asst_n) > 0 and user_n[0] > 0:
-        ratio_df = pd.DataFrame({"Metrica": ["Ratio user:assistant"], "Valor": [f"1:{asst_n[0] / user_n[0]:.2f}"]})
-        display(ratio_df.style.hide(axis="index"))
-
-    fig, ax = plt.subplots(figsize=(8, 4))
-    role_colors = {"user": "#3B82F6", "assistant": "#10B981", "system": "#F59E0B"}
-    colors = [role_colors.get(r, "#999") for r in roles["role"]]
-    ax.barh(roles["role"], roles["n"], color=colors)
-    ax.set_xlabel("Mensagens")
-    ax.set_title(f"{NOTEBOOK_TITLE} — Mensagens por role")
-    plt.tight_layout()
-    plt.show()
-```
-
-## 4. Duracao e turnos
-
-```{python}
-#| label: duration-turns
-#| code-summary: "Duracao das conversas e turnos por conversa"
-#| column: page
-
-convs = db.query(f"""
-    SELECT
-        conversation_id,
-        created_at,
-        updated_at,
-        message_count,
-        EXTRACT(EPOCH FROM (updated_at - created_at)) / 3600.0 AS duration_hours
-    FROM conversations {SOURCE_FILTER}
-""")
-
-if convs.empty:
-    from IPython.display import Markdown
-    display(Markdown("::: {.callout-note}\nSem dados de conversas.\n:::"))
-else:
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
-
-    # Duracao
-    valid_dur = convs["duration_hours"].dropna()
-    valid_dur = valid_dur[valid_dur >= 0]
-    if not valid_dur.empty:
-        axes[0].hist(valid_dur, bins=30, color=COLOR, edgecolor="white")
-        axes[0].set_title("Duracao das conversas (horas)")
-        axes[0].set_xlabel("Horas")
-        axes[0].set_ylabel("Conversas")
-    else:
-        axes[0].text(0.5, 0.5, "Sem dados de duracao", ha="center", va="center", transform=axes[0].transAxes)
-
-    # Turnos
-    axes[1].hist(convs["message_count"], bins=30, color=COLOR, edgecolor="white")
-    axes[1].set_title("Mensagens por conversa")
-    axes[1].set_xlabel("Mensagens")
-    axes[1].set_ylabel("Conversas")
-
-    fig.suptitle(f"{NOTEBOOK_TITLE} — Duracao e turnos", fontsize=14, fontweight="bold")
-    plt.tight_layout()
-    plt.show()
-
-    # Descritivas
-    stats_rows = []
-    if not valid_dur.empty:
-        stats_rows.append({"Grupo": "Duracao (h)", "Media": f"{valid_dur.mean():.2f}", "Mediana": f"{valid_dur.median():.2f}", "Max": f"{valid_dur.max():.2f}"})
-    stats_rows.append({"Grupo": "Msgs/conversa", "Media": f"{convs['message_count'].mean():.1f}", "Mediana": f"{convs['message_count'].median():.1f}", "Max": f"{convs['message_count'].max()}"})
-    display(pd.DataFrame(stats_rows).style.hide(axis="index"))
-```
-
-## 5. Modelos
-
-```{python}
-#| label: models
-#| code-summary: "Mensagens por modelo"
-#| output: asis
-
-models = db.query(f"""
-    SELECT COALESCE(model, '(sem modelo)') AS model, COUNT(*) AS n
-    FROM messages {SOURCE_FILTER}
-    GROUP BY model
-    ORDER BY n DESC
-""")
-
-if models.empty or (len(models) == 1 and models.iloc[0]["model"] == "(sem modelo)"):
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Sem dados de modelo para {NOTEBOOK_TITLE} no export atual.
-:::
-"""))
-else:
-    n_models = len(models)
-    fig, ax = plt.subplots(figsize=(8, max(3, n_models * 0.4)))
-    ax.barh(models["model"], models["n"], color=COLOR)
-    ax.set_xlabel("Mensagens")
-    ax.set_title(f"{NOTEBOOK_TITLE} — Mensagens por modelo")
-    ax.invert_yaxis()
-    plt.tight_layout()
-    plt.show()
-
-    display(models.style.hide(axis="index"))
-```
-
-## 6. Modo
-
-```{python}
-#| label: mode
-#| code-summary: "Conversas por modo"
-#| output: asis
-
-modes = db.query(f"""
-    SELECT COALESCE(mode, '(sem modo)') AS mode, COUNT(*) AS n
-    FROM conversations {SOURCE_FILTER}
-    GROUP BY mode
-    ORDER BY n DESC
-""")
-
-if modes.empty or (len(modes) == 1 and modes.iloc[0]["mode"] == "(sem modo)"):
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Sem dados de modo para {NOTEBOOK_TITLE} no export atual.
-:::
-"""))
-else:
-    fig, ax = plt.subplots(figsize=(8, max(3, len(modes) * 0.4)))
-    ax.barh(modes["mode"], modes["n"], color=COLOR)
-    ax.set_xlabel("Conversas")
-    ax.set_title(f"{NOTEBOOK_TITLE} — Conversas por modo")
-    ax.invert_yaxis()
-    plt.tight_layout()
-    plt.show()
-
-    display(modes.style.hide(axis="index"))
-```
-
-## 7. Content types
-
-```{python}
-#| label: content-types
-#| code-summary: "Mensagens por content_type"
-
-ctypes = db.query(f"""
-    SELECT COALESCE(content_types, '(sem tipo)') AS content_type, COUNT(*) AS n
-    FROM messages {SOURCE_FILTER}
-    GROUP BY content_type
-    ORDER BY n DESC
-""")
-
-if ctypes.empty:
-    from IPython.display import Markdown
-    display(Markdown("::: {.callout-note}\nSem dados de content_types.\n:::"))
-else:
-    n_types = len(ctypes)
-    fig, ax = plt.subplots(figsize=(8, max(3, n_types * 0.4)))
-    ax.barh(ctypes["content_type"], ctypes["n"], color=COLOR)
-    ax.set_xlabel("Mensagens")
-    ax.set_title(f"{NOTEBOOK_TITLE} — Mensagens por content_type")
-    ax.invert_yaxis()
-    plt.tight_layout()
-    plt.show()
-
-    display(ctypes.style.hide(axis="index"))
-```
-
-## 8. Tamanho de mensagens
-
-```{python}
-#| label: message-size
-#| code-summary: "Distribuicao de word_count por role"
-
-msg_sizes = db.query(f"""
-    SELECT role, word_count
-    FROM messages
-    {where_and("role IN ('user', 'assistant') AND word_count IS NOT NULL")}
-""")
-
-if msg_sizes.empty:
-    from IPython.display import Markdown
-    display(Markdown("::: {.callout-note}\nSem dados de word_count.\n:::"))
-else:
-    fig, ax = plt.subplots(figsize=(8, 4))
-
-    user_wc = msg_sizes.loc[msg_sizes["role"] == "user", "word_count"]
-    asst_wc = msg_sizes.loc[msg_sizes["role"] == "assistant", "word_count"]
-
-    data_to_plot = []
-    labels = []
-    if not user_wc.empty:
-        data_to_plot.append(user_wc)
-        labels.append("user")
-    if not asst_wc.empty:
-        data_to_plot.append(asst_wc)
-        labels.append("assistant")
-
-    bp = ax.boxplot(data_to_plot, labels=labels, patch_artist=True, vert=True)
-    box_colors = {"user": "#3B82F6", "assistant": "#10B981"}
-    for patch, label in zip(bp["boxes"], labels):
-        patch.set_facecolor(box_colors.get(label, "#999"))
-        patch.set_alpha(0.7)
-
-    ax.set_ylabel("Palavras")
-    ax.set_title(f"{NOTEBOOK_TITLE} — Distribuicao de word_count por role")
-    plt.tight_layout()
-    plt.show()
-
-    # Descritivas
-    wc_rows = []
-    for role_name in ["user", "assistant"]:
-        subset = msg_sizes.loc[msg_sizes["role"] == role_name, "word_count"]
-        if not subset.empty:
-            wc_rows.append({"Role": role_name, "Media": f"{subset.mean():.1f}", "Mediana": f"{subset.median():.1f}", "Max": f"{subset.max()}", "N": f"{len(subset):,}"})
-    if wc_rows:
-        display(pd.DataFrame(wc_rows).style.hide(axis="index"))
-```
-
-## 9. Tokens
-
-```{python}
-#| label: tokens
-#| code-summary: "Distribuicao de token_count por role"
-
-tokens = db.query(f"""
-    SELECT role, token_count
-    FROM messages
-    {where_and("token_count IS NOT NULL AND role IN ('user', 'assistant')")}
-""")
-
-has_tokens = not tokens.empty
-```
-
-```{python}
-#| label: tokens-plot
-#| code-summary: "Histograma de tokens"
-#| column: page
-
-if has_tokens:
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.5))
-    for idx, role_name in enumerate(["user", "assistant"]):
-        subset = tokens.loc[tokens["role"] == role_name, "token_count"]
-        if not subset.empty:
-            axes[idx].hist(subset, bins=30, color=COLOR, edgecolor="white")
-            axes[idx].set_title(f"token_count — {role_name}")
-            axes[idx].set_xlabel("Tokens")
-            axes[idx].set_ylabel("Mensagens")
-        else:
-            axes[idx].text(0.5, 0.5, f"Sem tokens para {role_name}", ha="center", va="center", transform=axes[idx].transAxes)
-    fig.suptitle(f"{NOTEBOOK_TITLE} — Distribuicao de tokens", fontsize=14, fontweight="bold")
-    plt.tight_layout()
-    plt.show()
-```
-
-```{python}
-#| label: tokens-callout
-#| code-summary: "Callout tokens"
-#| output: asis
-
-if not has_tokens:
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Campo `token_count` nao disponivel para {NOTEBOOK_TITLE} no export atual.
-:::
-"""))
-```
-
-## 10. Attachments
-
-```{python}
-#| label: attachments
-#| code-summary: "Mensagens com attachments"
-
-attachments = db.query(f"""
-    SELECT attachment_names, COUNT(*) AS n
-    FROM messages
-    {where_and("attachment_names IS NOT NULL")}
-    GROUP BY attachment_names
-    ORDER BY n DESC
-    LIMIT 20
-""")
-
-n_with_attach = db.query(f"""
-    SELECT COUNT(*) AS n FROM messages
-    {where_and("attachment_names IS NOT NULL")}
+n_total = db.query(f"SELECT COUNT(*) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+n_sem_title = db.query(f"""
+    SELECT COUNT(*) AS n FROM conversations
+    {where_and("title IS NULL")}
 """).iloc[0, 0]
-
-has_attachments = n_with_attach > 0
+_has_title_gap = n_sem_title > 0
 ```
 
 ```{python}
-#| label: attachments-detail
-#| code-summary: "Detalhes de attachments"
-
-if has_attachments:
-    total_msgs = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
-    pct_attach = n_with_attach / total_msgs * 100 if total_msgs > 0 else 0
-    attach_summary = pd.DataFrame({
-        "Metrica": ["Mensagens com attachment"],
-        "Valor": [f"{n_with_attach:,} / {total_msgs:,} ({pct_attach:.1f}%)"]
-    })
-    display(attach_summary.style.hide(axis="index"))
-    display(attachments.style.hide(axis="index"))
-```
-
-```{python}
-#| label: attachments-callout
-#| code-summary: "Callout attachments"
+#| label: title-section
+#| code-summary: "Diagnostico — conversas sem titulo"
 #| output: asis
 
-if not has_attachments:
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Sem attachments para {NOTEBOOK_TITLE} no export atual.
+if _has_title_gap:
+    from IPython.display import Markdown
+    n_com_title = n_total - n_sem_title
+    display(Markdown(f"""### 2.1 Conversas sem titulo
+
+O titulo e gerado automaticamente pela plataforma a partir do primeiro prompt de texto. Quando o campo `title` esta vazio, isso pode indicar conversas iniciadas com attachment puro (imagem, PDF), conteudo nao preservado no export, ou sessoes abandonadas antes da geracao do titulo.
+"""))
+
+    title_cov = pd.DataFrame([
+        {"Grupo": "Com titulo", "N": f"{n_com_title:,}", "%": f"{n_com_title / n_total * 100:.1f}%"},
+        {"Grupo": "Sem titulo", "N": f"{n_sem_title:,}", "%": f"{n_sem_title / n_total * 100:.1f}%"},
+        {"Grupo": "Total", "N": f"{n_total:,}", "%": "100%"},
+    ])
+    display(title_cov.style.hide(axis="index"))
+```
+
+```{python}
+#| label: title-temporal
+#| code-summary: "Distribuicao temporal e perfil — conversas sem titulo"
+#| output: asis
+
+if _has_title_gap:
+    from IPython.display import Markdown
+    display(Markdown("""
+As conversas sem titulo se distribuem de forma uniforme ao longo do tempo, ou se concentram em algum periodo? E qual o perfil delas — sao conversas curtas (abandonadas) ou longas (com conteudo real)?
+"""))
+
+    title_temporal = db.query(f"""
+        SELECT
+            STRFTIME(created_at, '%Y-%m') AS mes,
+            COUNT(*) FILTER (WHERE title IS NULL) AS sem_titulo,
+            COUNT(*) FILTER (WHERE title IS NOT NULL) AS com_titulo
+        FROM conversations {SOURCE_FILTER}
+        GROUP BY mes ORDER BY mes
+    """)
+
+    import plotly.graph_objects as go
+    fig = go.Figure()
+    fig.add_trace(go.Bar(x=title_temporal["mes"], y=title_temporal["com_titulo"], name="Com titulo", marker_color=COLOR))
+    fig.add_trace(go.Bar(x=title_temporal["mes"], y=title_temporal["sem_titulo"], name="Sem titulo", marker_color="#D1D5DB"))
+    fig.update_layout(
+        barmode="stack", title="Conversas por mes — com e sem titulo",
+        height=350, template="plotly_white", margin=dict(t=40, b=40),
+        xaxis=dict(type="category"),
+        legend=dict(orientation="h", yanchor="top", y=-0.15, xanchor="center", x=0.5),
+    )
+    fig.show()
+
+    perfil = db.query(f"""
+        SELECT
+            CASE WHEN title IS NULL THEN 'Sem titulo' ELSE 'Com titulo' END AS grupo,
+            COUNT(*) AS n,
+            ROUND(AVG(message_count), 1) AS media_msgs,
+            MEDIAN(message_count)::INT AS mediana_msgs,
+            MAX(message_count) AS max_msgs
+        FROM conversations {SOURCE_FILTER}
+        GROUP BY grupo
+    """)
+    display(perfil.style.hide(axis="index"))
+
+    display(Markdown("""
+::: {.callout-tip}
+## Enrichment disponivel
+Este gap e tratado em [Geracao de titulos via LLM](../enrichment/01-title-generation.qmd) — titulos sinteticos gerados a partir do conteudo das primeiras mensagens, salvos em `data/curated/`.
 :::
 """))
 ```
 
-## 11. Projetos
+```{python}
+#| label: title-enriched
+#| code-summary: "Cobertura pos-enrichment"
+#| output: asis
+
+if _has_title_gap:
+    from IPython.display import Markdown
+    from pathlib import Path
+
+    curated_path = _project_root / "data" / "curated" / "generated_titles.parquet"
+    if curated_path.exists():
+        gen_titles = pd.read_parquet(curated_path)
+
+        # Filtrar pelo source atual (se houver)
+        if SOURCE_FILTER:
+            conv_ids = db.query(f"SELECT conversation_id FROM conversations {SOURCE_FILTER}")
+            gen_this_source = gen_titles[gen_titles["conversation_id"].isin(conv_ids["conversation_id"])]
+        else:
+            gen_this_source = gen_titles
+
+        n_enriched = len(gen_this_source)
+
+        if n_enriched > 0:
+            display(Markdown(f"""### Cobertura pos-enrichment"""))
+
+            # De/para
+            depara = pd.DataFrame([
+                {"": "Antes (export original)", "Com titulo": f"{n_com_title:,}", "Sem titulo": f"{n_sem_title:,}", "Cobertura": f"{n_com_title / n_total * 100:.1f}%"},
+                {"": "Depois (+ curated)", "Com titulo": f"{n_com_title + n_enriched:,}", "Sem titulo": f"{n_sem_title - n_enriched:,}", "Cobertura": f"{(n_com_title + n_enriched) / n_total * 100:.1f}%"},
+            ])
+            display(depara.style.hide(axis="index"))
+
+            # Breakdown por method
+            by_method = gen_this_source["method"].value_counts().reset_index()
+            by_method.columns = ["Method", "N"]
+            display(by_method.style.hide(axis="index"))
+```
 
 ```{python}
-#| label: projects
-#| code-summary: "Conversas por projeto"
+#| label: model-check
+#| code-summary: "Verificar cobertura de model"
+#| echo: false
 
-# Campo project na tabela conversations
-projects_field = db.query(f"""
-    SELECT COALESCE(project, '(sem projeto)') AS project, COUNT(*) AS n
+# Cobertura em conversations
+model_conv = db.query(f"""
+    SELECT
+        COUNT(*) AS total,
+        COUNT(model) AS com_model
     FROM conversations {SOURCE_FILTER}
-    GROUP BY project
-    ORDER BY n DESC
 """)
+_n_total_conv = model_conv["total"].iloc[0]
+_n_com_model_conv = model_conv["com_model"].iloc[0]
+_n_sem_model_conv = _n_total_conv - _n_com_model_conv
 
-has_project_field = not (len(projects_field) == 1 and projects_field.iloc[0]["project"] == "(sem projeto)")
+# Cobertura em messages
+model_msg = db.query(f"""
+    SELECT
+        COUNT(*) AS total,
+        COUNT(model) AS com_model
+    FROM messages {SOURCE_FILTER}
+""")
+_n_total_msg = model_msg["total"].iloc[0]
+_n_com_model_msg = model_msg["com_model"].iloc[0]
+_n_sem_model_msg = _n_total_msg - _n_com_model_msg
 
-# Tabela conversation_projects (pode nao existir)
-has_cp_table = "conversation_projects" in available_tables
-cp_data = None
-if has_cp_table:
-    try:
-        cp_data = db.query(f"""
-            SELECT cp.project_tag, COUNT(*) AS n
-            FROM conversation_projects cp
-            JOIN conversations c ON cp.conversation_id = c.conversation_id
-            {"" if not SOURCE_FILTER else SOURCE_FILTER.replace("WHERE", "WHERE c.")}
-            GROUP BY cp.project_tag
-            ORDER BY n DESC
-            LIMIT 20
-        """)
-        if cp_data.empty:
-            cp_data = None
-    except Exception:
-        cp_data = None
+_has_model_gap = _n_sem_model_conv > 0 or _n_sem_model_msg > 0
 ```
 
 ```{python}
-#| label: projects-detail
-#| code-summary: "Detalhes de projetos"
-
-if has_project_field:
-    display(projects_field.style.hide(axis="index"))
-
-if cp_data is not None:
-    display(cp_data.style.hide(axis="index"))
-```
-
-```{python}
-#| label: projects-callout
-#| code-summary: "Callout projetos"
+#| label: model-section
+#| code-summary: "Diagnostico — cobertura de model"
 #| output: asis
 
-if not has_project_field and cp_data is None:
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Sem dados de projeto para {NOTEBOOK_TITLE}.
-:::
+if _has_model_gap:
+    from IPython.display import Markdown
+
+    display(Markdown(f"""### 2.2 Cobertura de modelo
+
+O campo `model` identifica qual modelo de AI gerou cada resposta. Nem todas as plataformas exportam esse dado — e quando exportam, a cobertura pode variar entre a tabela de conversas e a de mensagens.
 """))
+
+    model_cov = pd.DataFrame([
+        {"Tabela": "conversations", "Com model": f"{_n_com_model_conv:,}", "Sem model": f"{_n_sem_model_conv:,}", "Cobertura": f"{_n_com_model_conv / _n_total_conv * 100:.1f}%" if _n_total_conv > 0 else "—"},
+        {"Tabela": "messages", "Com model": f"{_n_com_model_msg:,}", "Sem model": f"{_n_sem_model_msg:,}", "Cobertura": f"{_n_com_model_msg / _n_total_msg * 100:.1f}%" if _n_total_msg > 0 else "—"},
+    ])
+    display(model_cov.style.hide(axis="index"))
 ```
 
-## 12. Tool events
-
 ```{python}
-#| label: tool-events
-#| code-summary: "Eventos de ferramenta"
+#| label: model-detail
+#| code-summary: "Modelos disponiveis"
+#| output: asis
 
-has_events_data = False
-if has_events:
-    events_summary = db.query(f"""
-        SELECT e.tool_name, COUNT(*) AS n,
-               AVG(e.duration_ms) AS avg_duration_ms,
-               SUM(CASE WHEN e.success THEN 1 ELSE 0 END) * 100.0 / COUNT(*) AS success_pct,
-               SUM(CASE WHEN e.metadata_json IS NOT NULL THEN 1 ELSE 0 END) * 100.0 / COUNT(*) AS metadata_pct
-        FROM events e
-        JOIN conversations c ON e.conversation_id = c.conversation_id
-        {"" if not SOURCE_FILTER else SOURCE_FILTER.replace("WHERE", "WHERE c.")}
-        GROUP BY e.tool_name
+if _has_model_gap:
+    # Mostrar modelos que existem (se houver algum)
+    models_found = db.query(f"""
+        SELECT model, COUNT(*) AS n
+        FROM messages
+        {where_and("model IS NOT NULL")}
+        GROUP BY model
         ORDER BY n DESC
     """)
-    has_events_data = not events_summary.empty
-```
 
-```{python}
-#| label: tool-events-plot
-#| code-summary: "Grafico de tool events"
+    if not models_found.empty:
+        from IPython.display import Markdown
+        display(Markdown("Modelos encontrados nas mensagens:"))
+        display(models_found.style.hide(axis="index"))
+    else:
+        # Talvez so tem em conversations
+        models_conv = db.query(f"""
+            SELECT model, COUNT(*) AS n
+            FROM conversations
+            {where_and("model IS NOT NULL")}
+            GROUP BY model
+            ORDER BY n DESC
+        """)
+        if not models_conv.empty:
+            from IPython.display import Markdown
+            display(Markdown("Modelos encontrados nas conversas (nao disponivel por mensagem):"))
+            display(models_conv.style.hide(axis="index"))
+        else:
+            from IPython.display import Markdown
+            display(Markdown(f"""::: {{.callout-warning}}
+O export de {NOTEBOOK_TITLE} nao inclui informacao de modelo em nenhuma tabela.
+:::"""))
 
-if has_events_data:
-    n_tools = len(events_summary)
-    fig, ax = plt.subplots(figsize=(8, max(3, n_tools * 0.4)))
-    ax.barh(events_summary["tool_name"].fillna("(sem nome)"), events_summary["n"], color=COLOR)
-    ax.set_xlabel("Eventos")
-    ax.set_title(f"{NOTEBOOK_TITLE} — Eventos por ferramenta")
-    ax.invert_yaxis()
-    plt.tight_layout()
-    plt.show()
-
-    events_display = events_summary.copy()
-    events_display["tool_name"] = events_display["tool_name"].fillna("(sem nome)")
-    events_display["avg_duration_ms"] = events_display["avg_duration_ms"].apply(lambda x: f"{x:.0f}" if pd.notna(x) else "—")
-    events_display["success_pct"] = events_display["success_pct"].apply(lambda x: f"{x:.1f}%")
-    events_display["metadata_pct"] = events_display["metadata_pct"].apply(lambda x: f"{x:.1f}%")
-    display(events_display.style.hide(axis="index"))
-```
-
-```{python}
-#| label: tool-events-callout
-#| code-summary: "Callout tool events"
-#| output: asis
-
-if not has_events_data:
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Sem tool events para {NOTEBOOK_TITLE}.
+    display(Markdown("""
+::: {.callout-tip}
+## Enrichment disponivel
+Este gap e tratado em [Enrichment — Modelo de AI](../enrichment/02-model-enrichment.qmd) — modelos inferidos por lookup, vizinhanca temporal e data de lancamento, salvos em `data/curated/`.
 :::
 """))
 ```
 
-## 13. Tool results
-
 ```{python}
-#| label: tool-results
-#| code-summary: "Mensagens com tool_results"
-
-n_tool_results = db.query(f"""
-    SELECT COUNT(*) AS n FROM messages
-    {where_and("tool_results IS NOT NULL")}
-""").iloc[0, 0]
-
-total_msgs = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
-has_tool_results = n_tool_results > 0
-```
-
-```{python}
-#| label: tool-results-detail
-#| code-summary: "Detalhes de tool_results"
-
-if has_tool_results:
-    pct = n_tool_results / total_msgs * 100 if total_msgs > 0 else 0
-    tr_summary = pd.DataFrame({
-        "Metrica": ["Mensagens com tool_results"],
-        "Valor": [f"{n_tool_results:,} / {total_msgs:,} ({pct:.1f}%)"]
-    })
-    display(tr_summary.style.hide(axis="index"))
-```
-
-```{python}
-#| label: tool-results-callout
-#| code-summary: "Callout tool_results"
+#| label: model-enriched
+#| code-summary: "Cobertura pos-enrichment — model"
 #| output: asis
 
-if not has_tool_results:
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Sem `tool_results` para {NOTEBOOK_TITLE} no export atual.
-:::
-"""))
-```
+if _has_model_gap:
+    from IPython.display import Markdown
+    from pathlib import Path
 
-## 14. Thinking
+    curated_path = _project_root / "data" / "curated" / "enriched_models.parquet"
+    if curated_path.exists():
+        gen_models = pd.read_parquet(curated_path)
 
-```{python}
-#| label: thinking
-#| code-summary: "Mensagens com thinking"
+        # Filtrar pelo source atual (se houver)
+        if SOURCE_FILTER:
+            conv_ids = db.query(f"SELECT conversation_id FROM conversations {SOURCE_FILTER}")
+            gen_this_source = gen_models[gen_models["conversation_id"].isin(conv_ids["conversation_id"])]
+        else:
+            gen_this_source = gen_models
 
-thinking = db.query(f"""
-    SELECT LENGTH(thinking) AS thinking_len
-    FROM messages
-    {where_and("thinking IS NOT NULL")}
-""")
+        n_enriched = len(gen_this_source)
 
-n_thinking = len(thinking)
-has_thinking = n_thinking > 0
-```
+        if n_enriched > 0:
+            display(Markdown("### Cobertura pos-enrichment — model"))
 
-```{python}
-#| label: thinking-detail
-#| code-summary: "Distribuicao de thinking"
+            depara = pd.DataFrame([
+                {"": "Antes (export original)", "Com model": f"{_n_com_model_conv:,}", "Sem model": f"{_n_sem_model_conv:,}", "Cobertura": f"{_n_com_model_conv / _n_total_conv * 100:.1f}%"},
+                {"": "Depois (+ curated)", "Com model": f"{_n_com_model_conv + n_enriched:,}", "Sem model": f"{_n_sem_model_conv - n_enriched:,}", "Cobertura": f"{(_n_com_model_conv + n_enriched) / _n_total_conv * 100:.1f}%"},
+            ])
+            display(depara.style.hide(axis="index"))
 
-if has_thinking:
-    total_msgs_t = db.query(f"SELECT COUNT(*) AS n FROM messages {SOURCE_FILTER}").iloc[0, 0]
-    pct = n_thinking / total_msgs_t * 100 if total_msgs_t > 0 else 0
-    thinking_stats = pd.DataFrame({
-        "Metrica": ["Mensagens com thinking", "Media (chars)", "Mediana (chars)", "Max (chars)"],
-        "Valor": [
-            f"{n_thinking:,} / {total_msgs_t:,} ({pct:.1f}%)",
-            f"{thinking['thinking_len'].mean():.0f}",
-            f"{thinking['thinking_len'].median():.0f}",
-            f"{thinking['thinking_len'].max():,}"
-        ]
-    })
-    display(thinking_stats.style.hide(axis="index"))
-
-    fig, ax = plt.subplots(figsize=(8, 4))
-    ax.hist(thinking["thinking_len"], bins=30, color=COLOR, edgecolor="white")
-    ax.set_xlabel("Caracteres")
-    ax.set_ylabel("Mensagens")
-    ax.set_title(f"{NOTEBOOK_TITLE} — Distribuicao do tamanho de thinking")
-    plt.tight_layout()
-    plt.show()
-```
-
-```{python}
-#| label: thinking-callout
-#| code-summary: "Callout thinking"
-#| output: asis
-
-if not has_thinking:
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-Campo `thinking` nao disponivel para {NOTEBOOK_TITLE} no export atual.
-:::
-"""))
-```
-
-## 15. Subagents
-
-```{python}
-#| label: subagents
-#| code-summary: "Tipos de interacao"
-
-interaction_types = db.query(f"""
-    SELECT interaction_type, COUNT(*) AS n
-    FROM conversations {SOURCE_FILTER}
-    GROUP BY interaction_type
-    ORDER BY n DESC
-""")
-
-has_ai_ai = "ai_ai" in interaction_types["interaction_type"].values if not interaction_types.empty else False
-```
-
-```{python}
-#| label: subagents-detail
-#| code-summary: "Detalhes de subagents"
-
-if has_ai_ai:
-    total_convs = interaction_types["n"].sum()
-    it_display = interaction_types.copy()
-    it_display["%"] = it_display["n"].apply(lambda x: f"{x / total_convs * 100:.1f}%")
-    display(it_display.style.hide(axis="index"))
-
-    # parent_session_id coverage
-    parent_cov = db.query(f"""
-        SELECT
-            COUNT(*) AS total_ai_ai,
-            COUNT(parent_session_id) AS has_parent
-        FROM conversations
-        {where_and("interaction_type = 'ai_ai'")}
-    """)
-    if not parent_cov.empty:
-        t = parent_cov.iloc[0]
-        pct_p = t["has_parent"] / t["total_ai_ai"] * 100 if t["total_ai_ai"] > 0 else 0
-        parent_df = pd.DataFrame({
-            "Metrica": ["parent_session_id coverage (ai_ai)"],
-            "Valor": [f"{t['has_parent']} / {t['total_ai_ai']} ({pct_p:.1f}%)"]
-        })
-        display(parent_df.style.hide(axis="index"))
-```
-
-```{python}
-#| label: subagents-callout
-#| code-summary: "Callout subagents"
-#| output: asis
-
-if not has_ai_ai:
-    from IPython.display import Markdown, display
-    display(Markdown(f"""
-::: {{.callout-note}}
-{NOTEBOOK_TITLE} possui apenas interacoes `human_ai` — sem subagents.
-:::
-"""))
+            by_method = gen_this_source["method"].value_counts().reset_index()
+            by_method.columns = ["Method", "N"]
+            display(by_method.style.hide(axis="index"))
 ```
 
 ---

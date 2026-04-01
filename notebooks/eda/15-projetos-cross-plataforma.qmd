@@ -1,0 +1,400 @@
+---
+title: "Projetos — mapeamento cross-plataforma"
+format: html
+---
+
+Como as conversas se organizam em projetos? Cada plataforma tem seu proprio mecanismo:
+**ChatGPT** tem projetos nativos (pastas manuais), **Claude.ai** tem projetos com system prompts e docs,
+**CLIs** (Claude Code, Codex, Gemini CLI) derivam o projeto do diretorio de trabalho.
+As demais plataformas (Qwen, DeepSeek, Perplexity, Gemini, NotebookLM) nao tem conceito de projeto.
+
+O objetivo deste notebook e mapear o que ja existe, medir a cobertura, e explorar caminhos
+para agrupar as conversas orfas.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+#| echo: false
+
+import sys
+sys.path.insert(0, "../..")
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import plotly.graph_objects as go
+from pathlib import Path
+from src.db import DuckDBManager
+from src.notebook_config import COLORS, LABELS
+
+db = DuckDBManager(Path("../../data/unified"))
+```
+
+## 1. Panorama: quem tem projetos?
+
+Nem todas as fontes exportam informacao de projeto. A tabela abaixo mostra, por fonte, quantas conversas
+tem alguma forma de vinculo a um projeto — seja pelo campo `project` na tabela de conversas, seja pela
+tabela `conversation_projects` (linkagem nativa ou por NLP).
+
+```{python}
+#| label: coverage-by-source
+#| code-summary: "Cobertura de projetos por fonte"
+
+coverage = db.query("""
+    SELECT
+        c.source,
+        COUNT(*) as total,
+        COUNT(c.project) as has_field,
+        COUNT(DISTINCT cp.conversation_id) as has_table,
+        COUNT(CASE WHEN c.project IS NOT NULL OR cp.conversation_id IS NOT NULL THEN 1 END) as has_any
+    FROM conversations c
+    LEFT JOIN conversation_projects cp ON c.conversation_id = cp.conversation_id
+    GROUP BY c.source
+    ORDER BY has_any DESC
+""")
+
+coverage["fonte"] = coverage["source"].map(LABELS)
+coverage["orphans"] = coverage["total"] - coverage["has_any"]
+coverage["cobertura"] = (coverage["has_any"] / coverage["total"] * 100).round(1).astype(str) + "%"
+
+display(coverage[["fonte", "total", "has_field", "has_table", "has_any", "orphans", "cobertura"]].rename(columns={
+    "fonte": "Fonte",
+    "total": "Total conversas",
+    "has_field": "Campo project",
+    "has_table": "Tabela conv_projects",
+    "has_any": "Com projeto",
+    "orphans": "Orfas",
+    "cobertura": "Cobertura"
+}).style.hide(axis="index"))
+```
+
+```{python}
+#| label: coverage-chart
+#| code-summary: "Grafico de cobertura"
+
+fig = go.Figure()
+fig.add_trace(go.Bar(
+    x=coverage["fonte"], y=coverage["has_any"],
+    name="Com projeto", marker_color="#3B82F6",
+    text=coverage["has_any"], textposition="inside"
+))
+fig.add_trace(go.Bar(
+    x=coverage["fonte"], y=coverage["orphans"],
+    name="Sem projeto", marker_color="#E5E7EB",
+    text=coverage["orphans"], textposition="inside"
+))
+fig.update_layout(
+    barmode="stack", title="Conversas com vs sem projeto, por fonte",
+    height=400, template="plotly_white",
+    legend=dict(orientation="h", yanchor="bottom", y=1.02)
+)
+fig.show()
+```
+
+## 2. Projetos nativos: ChatGPT e Claude.ai
+
+As duas plataformas com projetos nativos. ChatGPT tem 47 projetos com 1.042 conversas linkadas (tagging
+manual do usuario). Claude.ai tem 72 projetos com 385 conversas (organizacao nativa da plataforma).
+
+```{python}
+#| label: native-projects
+#| code-summary: "Top projetos nativos"
+
+native = db.query("""
+    SELECT cp.project_tag, cp.tagged_by, COUNT(*) as n_convs,
+           MIN(c.created_at) as first_conv, MAX(c.created_at) as last_conv
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    GROUP BY cp.project_tag, cp.tagged_by
+    ORDER BY n_convs DESC
+""")
+
+native["plataforma"] = native["tagged_by"].map({
+    "chatgpt_native": "ChatGPT",
+    "claude_ai_native": "Claude.ai"
+})
+native["first_conv"] = pd.to_datetime(native["first_conv"]).dt.strftime("%d/%m/%Y")
+native["last_conv"] = pd.to_datetime(native["last_conv"]).dt.strftime("%d/%m/%Y")
+```
+
+### ChatGPT
+
+```{python}
+#| label: chatgpt-projects
+#| code-summary: "Projetos ChatGPT"
+
+chatgpt_proj = native[native["plataforma"] == "ChatGPT"].head(20)
+
+fig = go.Figure(go.Bar(
+    y=chatgpt_proj["project_tag"], x=chatgpt_proj["n_convs"],
+    orientation="h", marker_color=COLORS.get("chatgpt", "#999"),
+    text=chatgpt_proj["n_convs"], textposition="outside"
+))
+fig.update_layout(
+    title=f"Top 20 projetos ChatGPT ({len(native[native['plataforma']=='ChatGPT'])} total)",
+    height=max(400, len(chatgpt_proj) * 25), template="plotly_white",
+    yaxis=dict(autorange="reversed"), margin=dict(l=200)
+)
+fig.show()
+```
+
+### Claude.ai
+
+```{python}
+#| label: claude-projects
+#| code-summary: "Projetos Claude.ai"
+
+claude_proj = native[native["plataforma"] == "Claude.ai"].head(20)
+
+fig = go.Figure(go.Bar(
+    y=claude_proj["project_tag"], x=claude_proj["n_convs"],
+    orientation="h", marker_color=COLORS.get("claude_ai", "#999"),
+    text=claude_proj["n_convs"], textposition="outside"
+))
+fig.update_layout(
+    title=f"Top 20 projetos Claude.ai ({len(native[native['plataforma']=='Claude.ai'])} total)",
+    height=max(400, len(claude_proj) * 25), template="plotly_white",
+    yaxis=dict(autorange="reversed"), margin=dict(l=250)
+)
+fig.show()
+```
+
+## 3. Projetos CLI: derivados do diretorio de trabalho
+
+CLIs nao tem "projetos" como conceito — o campo `project` e o path do diretorio onde a sessao rodou.
+Paths longos e variantes de subpastas de um mesmo repositorio aparecem como projetos distintos.
+
+```{python}
+#| label: cli-projects
+#| code-summary: "Projetos CLI por fonte"
+
+cli_projects = db.query("""
+    SELECT source, project, COUNT(*) as n
+    FROM conversations
+    WHERE source IN ('claude_code', 'codex', 'gemini_cli') AND project IS NOT NULL
+    GROUP BY source, project
+    ORDER BY source, n DESC
+""")
+
+cli_projects["fonte"] = cli_projects["source"].map(LABELS)
+# Simplificar paths: mostrar so o ultimo componente relevante
+cli_projects["project_short"] = cli_projects["project"].apply(
+    lambda p: "/".join(p.replace("/Users/mosx/Desktop/", "~/").split("/")[-2:]) if p else p
+)
+```
+
+```{python}
+#| label: cli-projects-chart
+#| code-summary: "Top projetos CLI"
+
+top_cli = cli_projects.groupby("project_short")["n"].sum().sort_values(ascending=False).head(15)
+
+fig = go.Figure(go.Bar(
+    y=top_cli.index, x=top_cli.values,
+    orientation="h", marker_color="#6366F1",
+    text=top_cli.values, textposition="outside"
+))
+fig.update_layout(
+    title=f"Top 15 diretorios CLI (todas as fontes, {len(cli_projects)} total)",
+    height=500, template="plotly_white",
+    yaxis=dict(autorange="reversed"), margin=dict(l=250)
+)
+fig.show()
+```
+
+## 4. Sugestoes NLP: tentativa de agrupar conversas Claude.ai
+
+Para as 606 conversas Claude.ai sem projeto nativo, um processo de matching por NLP gerou dois CSVs:
+**candidates** (311 matches com confianca 55-100%) e **suggestions** (991 sugestoes com confianca variavel).
+Os match types indicam o metodo: `fuzzy` (similaridade de titulo), `keyword` (palavras-chave), `low` (baixa confianca), `no_title` (conversa sem titulo).
+
+```{python}
+#| label: nlp-load
+#| code-summary: "Carregar CSVs de sugestoes"
+#| echo: false
+
+candidates = pd.read_csv("../../data/processed/claude_ai_project_candidates.csv")
+suggestions = pd.read_csv("../../data/processed/claude_ai_project_suggestions.csv")
+inventory = pd.read_csv("../../data/processed/claude_ai_projects_inventory.csv")
+```
+
+```{python}
+#| label: nlp-overview
+#| code-summary: "Panorama das sugestoes"
+
+nlp_summary = pd.DataFrame({
+    "Dataset": ["Candidates (alta confianca)", "Suggestions (todas)", "Suggestions com match", "Suggestions sem match"],
+    "Conversas": [len(candidates), len(suggestions), suggestions["suggested_project"].notna().sum(), suggestions["suggested_project"].isna().sum()],
+    "Confianca media": [
+        f"{candidates['confidence'].mean():.1f}%",
+        f"{suggestions['confidence'].mean():.1f}%",
+        f"{suggestions.loc[suggestions['suggested_project'].notna(), 'confidence'].mean():.1f}%",
+        "—"
+    ]
+})
+display(nlp_summary.style.hide(axis="index"))
+```
+
+```{python}
+#| label: nlp-confidence-dist
+#| code-summary: "Distribuicao de confianca"
+
+fig = go.Figure()
+fig.add_trace(go.Histogram(
+    x=candidates["confidence"], name="Candidates",
+    marker_color=COLORS.get("claude_ai", "#7C3AED"), opacity=0.7,
+    xbins=dict(size=5)
+))
+fig.add_trace(go.Histogram(
+    x=suggestions.loc[suggestions["suggested_project"].notna(), "confidence"],
+    name="Suggestions (com match)",
+    marker_color="#F59E0B", opacity=0.7,
+    xbins=dict(size=5)
+))
+fig.update_layout(
+    title="Distribuicao de confianca dos matches",
+    xaxis_title="Confianca (%)", yaxis_title="Conversas",
+    barmode="overlay", height=400, template="plotly_white",
+    legend=dict(orientation="h", yanchor="bottom", y=1.02)
+)
+fig.show()
+```
+
+```{python}
+#| label: nlp-match-types
+#| code-summary: "Tipos de match"
+
+match_types = suggestions["match_type"].value_counts().reset_index()
+match_types.columns = ["Tipo", "Conversas"]
+
+type_descriptions = {
+    "fuzzy": "Similaridade de titulo com nome de projeto",
+    "keyword": "Palavras-chave do titulo coincidem com projeto",
+    "low": "Match encontrado mas abaixo do threshold de confianca",
+    "no_title": "Conversa sem titulo — sem sinal pra matching"
+}
+match_types["Descricao"] = match_types["Tipo"].map(type_descriptions)
+display(match_types.style.hide(axis="index"))
+
+fig = go.Figure(go.Bar(
+    x=match_types["Tipo"], y=match_types["Conversas"],
+    marker_color=["#3B82F6", "#E5E7EB", "#F59E0B", "#EF4444"],
+    text=match_types["Conversas"], textposition="outside"
+))
+fig.update_layout(
+    title="Conversas por tipo de match", height=350, template="plotly_white"
+)
+fig.show()
+```
+
+```{python}
+#| label: nlp-top-candidates
+#| code-summary: "Top projetos sugeridos (candidates)"
+
+top_cand = candidates.groupby("project").agg(
+    conversas=("conversation_id", "count"),
+    confianca_media=("confidence", "mean")
+).sort_values("conversas", ascending=False).head(15).reset_index()
+top_cand["confianca_media"] = top_cand["confianca_media"].round(1).astype(str) + "%"
+
+fig = go.Figure(go.Bar(
+    y=top_cand["project"], x=top_cand["conversas"],
+    orientation="h", marker_color=COLORS.get("claude_ai", "#7C3AED"),
+    text=top_cand["conversas"], textposition="outside"
+))
+fig.update_layout(
+    title=f"Top 15 projetos sugeridos — candidates ({len(candidates)} conversas)",
+    height=500, template="plotly_white",
+    yaxis=dict(autorange="reversed"), margin=dict(l=300)
+)
+fig.show()
+```
+
+## 5. Conversas orfas: o universo sem projeto
+
+Conversas que nao tem nenhuma forma de vinculo a projeto. Sao candidatas a agrupamento futuro
+(por tema, titulo, proximidade temporal, ou curadoria manual).
+
+```{python}
+#| label: orphans
+#| code-summary: "Conversas orfas por fonte"
+
+orphans = db.query("""
+    SELECT c.source, c.conversation_id, c.title, c.created_at, c.message_count
+    FROM conversations c
+    LEFT JOIN conversation_projects cp ON c.conversation_id = cp.conversation_id
+    WHERE c.project IS NULL AND cp.conversation_id IS NULL
+    ORDER BY c.source, c.created_at
+""")
+
+orphans["fonte"] = orphans["source"].map(LABELS)
+orphan_summary = orphans.groupby("fonte").agg(
+    conversas=("conversation_id", "count"),
+    com_titulo=("title", "count"),
+    msgs_total=("message_count", "sum")
+).reset_index()
+orphan_summary["sem_titulo"] = orphan_summary["conversas"] - orphan_summary["com_titulo"]
+
+display(orphan_summary.rename(columns={
+    "fonte": "Fonte",
+    "conversas": "Conversas orfas",
+    "com_titulo": "Com titulo",
+    "sem_titulo": "Sem titulo",
+    "msgs_total": "Mensagens"
+}).style.hide(axis="index"))
+```
+
+```{python}
+#| label: orphans-by-source
+#| code-summary: "Distribuicao de orfas"
+
+fig = go.Figure(go.Bar(
+    x=orphan_summary["fonte"],
+    y=orphan_summary["conversas"],
+    marker_color=[COLORS.get(s, "#999") for s in orphans.groupby("fonte")["source"].first().values],
+    text=orphan_summary["conversas"], textposition="outside"
+))
+fig.update_layout(
+    title=f"Conversas sem projeto ({orphan_summary['conversas'].sum()} total)",
+    height=400, template="plotly_white"
+)
+fig.show()
+```
+
+## 6. Resumo numerico
+
+```{python}
+#| label: summary
+#| code-summary: "Numeros gerais"
+
+total_convs = db.query("SELECT COUNT(*) as n FROM conversations").iloc[0, 0]
+with_project = db.query("""
+    SELECT COUNT(DISTINCT c.conversation_id) as n
+    FROM conversations c
+    LEFT JOIN conversation_projects cp ON c.conversation_id = cp.conversation_id
+    WHERE c.project IS NOT NULL OR cp.conversation_id IS NOT NULL
+""").iloc[0, 0]
+n_projects_native = db.query("SELECT COUNT(DISTINCT project_tag) as n FROM conversation_projects").iloc[0, 0]
+n_projects_cli = db.query("SELECT COUNT(DISTINCT project) as n FROM conversations WHERE source IN ('claude_code', 'codex', 'gemini_cli') AND project IS NOT NULL").iloc[0, 0]
+
+summary = pd.DataFrame({
+    "Metrica": [
+        "Total de conversas",
+        "Com algum projeto",
+        "Sem projeto (orfas)",
+        "Cobertura geral",
+        "Projetos nativos (ChatGPT + Claude.ai)",
+        "Diretorios CLI distintos",
+    ],
+    "Valor": [
+        f"{total_convs:,}",
+        f"{with_project:,}",
+        f"{total_convs - with_project:,}",
+        f"{with_project / total_convs * 100:.1f}%",
+        f"{n_projects_native}",
+        f"{n_projects_cli}",
+    ]
+})
+display(summary.style.hide(axis="index"))
+
+db.close()
+```
