@@ -513,6 +513,79 @@ Este gap e tratado em [Enrichment — Mode](../enrichment/03-mode-enrichment.qmd
             display(by_method.style.hide(axis="index"))
 ```
 
+```{python}
+#| label: project-check
+#| code-summary: "Verificar cobertura de project"
+#| echo: false
+
+_n_com_project = db.query(f"SELECT COUNT(project) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+_n_sem_project = db.query(f"SELECT COUNT(*) - COUNT(project) AS n FROM conversations {SOURCE_FILTER}").iloc[0, 0]
+_n_total_project = _n_com_project + _n_sem_project
+_has_project_gap = _n_sem_project > 0
+```
+
+```{python}
+#| label: project-section
+#| code-summary: "Diagnostico — cobertura de project"
+
+if _has_project_gap:
+    from IPython.display import Markdown
+
+    display(Markdown(f"""### 2.5 Cobertura de project
+
+O campo `project` indica a qual projeto/pasta a conversa foi associada. Algumas plataformas (Claude.ai, ChatGPT) organizam conversas em projetos nativos. CLIs (Claude Code, Codex) registram o path do diretorio de trabalho. Outras fontes nao tem esse conceito.
+"""))
+
+    project_cov = pd.DataFrame([
+        {"": "Com project", "N": f"{_n_com_project:,}", "%": f"{_n_com_project / _n_total_project * 100:.1f}%"},
+        {"": "Sem project", "N": f"{_n_sem_project:,}", "%": f"{_n_sem_project / _n_total_project * 100:.1f}%"},
+    ])
+    display(project_cov.style.hide(axis="index"))
+
+    # Mostrar projetos existentes (top 15)
+    projects_found = db.query(f"""
+        SELECT project, COUNT(*) AS n
+        FROM conversations
+        {where_and("project IS NOT NULL")}
+        GROUP BY project ORDER BY n DESC
+        LIMIT 15
+    """)
+    if not projects_found.empty:
+        display(projects_found.style.hide(axis="index"))
+
+    display(Markdown("""
+::: {.callout-tip}
+## Enrichment disponivel
+Este gap e tratado em [Enrichment — Project](../enrichment/04-project-enrichment.qmd) — projetos normalizados e inferidos, salvos em `data/curated/`.
+:::
+"""))
+
+    curated_path = _project_root / "data" / "curated" / "enriched_projects.parquet"
+    if curated_path.exists():
+        gen_projects = pd.read_parquet(curated_path)
+
+        if SOURCE_FILTER:
+            conv_ids = db.query(f"SELECT conversation_id FROM conversations {SOURCE_FILTER}")
+            gen_this_source = gen_projects[gen_projects["conversation_id"].isin(conv_ids["conversation_id"])]
+        else:
+            gen_this_source = gen_projects
+
+        n_enriched = len(gen_this_source)
+
+        if n_enriched > 0:
+            display(Markdown("**Cobertura pos-enrichment — project**"))
+
+            depara = pd.DataFrame([
+                {"": "Antes (export original)", "Com project": f"{_n_com_project:,}", "Sem project": f"{_n_sem_project:,}", "Cobertura": f"{_n_com_project / _n_total_project * 100:.1f}%"},
+                {"": "Depois (+ curated)", "Com project": f"{_n_com_project + n_enriched:,}", "Sem project": f"{max(0, _n_sem_project - n_enriched):,}", "Cobertura": f"{min(100, (_n_com_project + n_enriched) / _n_total_project * 100):.1f}%"},
+            ])
+            display(depara.style.hide(axis="index"))
+
+            by_method = gen_this_source["method"].value_counts().reset_index()
+            by_method.columns = ["Method", "N"]
+            display(by_method.style.hide(axis="index"))
+```
+
 ---
 
 ```{python}

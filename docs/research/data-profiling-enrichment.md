@@ -135,9 +135,26 @@ Dados do pipeline (`data/processed/`, `data/unified/`) sao recalculaveis a qualq
 | Parquet accounts | `data/curated/enriched_accounts.parquet` | conversation_id, account_enriched, method |
 | Parquet modes | `data/curated/enriched_modes.parquet` | conversation_id, mode_enriched, method |
 
-## 6. Proximos passos
+## 6. Estado atual e proximo passo
 
+### Campos tratados (sessao 01/abr/2026)
+- **title**: 471 conversas → 100% (4 estrategias)
+- **model**: 3.505 conversas → 100% (4 estrategias com split declarado)
+- **account**: 4.739 conversas → 100% (single account)
+- **mode**: 169 conversas → 100% (platform type + content analysis)
+
+### Proximo: enrichment de `project`
+
+O campo `project` e o mais complexo. Tres situacoes distintas:
+
+- **CLIs (Claude Code, Codex)**: tem path completo (`/Users/mosx/Desktop/projeto`) — precisa normalizar pra nome do projeto
+- **Claude.ai**: 82 projetos nativos com 385 conversas linkadas em `conversation_projects.parquet`, mas 612 conversas sem projeto
+- **ChatGPT**: 48 projetos nativos com 1.042 conversas linkadas
+- **Outras fontes** (Qwen, DeepSeek, Perplexity, Gemini, NotebookLM, Gemini CLI): sem campo project
+
+Seguir o mesmo fluxo iterativo: consolidado (diagnostico + link) → notebook de enrichment (caso a caso) → de/para no consolidado.
+
+### Depois de project
 - Adicionar blocos ao template: timeline temporal, duracao/turnos, roles, tamanho de mensagens, modelos, tipos de conteudo (secoes 2-15 do template original)
 - Enriquecer a tabela de `messages` (o foco ate agora foi `conversations`)
 - Integrar `data/curated/` no fluxo de consulta do DuckDB (view que faz LEFT JOIN automatico)
-- Tratar campo `project` (Claude Code tem path completo, outras fontes tem nome ou nada)
