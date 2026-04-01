@@ -542,16 +542,18 @@ O campo `project` indica a qual projeto/pasta a conversa foi associada. Algumas 
     ])
     display(project_cov.style.hide(axis="index"))
 
-    # Mostrar projetos existentes (top 15)
-    projects_found = db.query(f"""
-        SELECT project, COUNT(*) AS n
+    # Cobertura por fonte
+    project_by_source = db.query(f"""
+        SELECT source,
+            COUNT(*) AS total,
+            COUNT(project) AS com_project,
+            COUNT(*) - COUNT(project) AS sem_project,
+            ROUND(COUNT(project) * 100.0 / COUNT(*), 1) AS pct
         FROM conversations
-        {where_and("project IS NOT NULL")}
-        GROUP BY project ORDER BY n DESC
-        LIMIT 15
+        GROUP BY source
+        ORDER BY sem_project DESC
     """)
-    if not projects_found.empty:
-        display(projects_found.style.hide(axis="index"))
+    display(project_by_source.style.hide(axis="index"))
 
     display(Markdown("""
 ::: {.callout-tip}
