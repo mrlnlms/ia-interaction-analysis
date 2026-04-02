@@ -1050,9 +1050,9 @@ topic_assignments = {
     "a259300e-932c-4607-869d-d96b8cec11a8": "obsidian-e2e-visual-test-kit",    # "lovely-floating-widget"
 
     # === OBSIDIAN QUALIA CODING, OBSIDIAN MIRROR PLUGIN (162 convs — multi-membership) ===
-    # NOTA: 160 sessoes de 14/mar/2026 sao ghost/abortadas (1 msg vazia, path /Users/mosx).
-    # Multi-membership incorreto: soft-zooming-book trabalha em notion-projects, nao Obsidian.
-    # So 2 sessoes tem conteudo real.
+    # Multi-membership incorreto na rodada 1: path /Users/mosx misturou projetos.
+    # 160 sessoes de 14/mar/2026 sao micro-sessions CM6 (user msgs recuperadas pos-fix parser).
+    # 2 sessoes reais com titulo.
     "566f7b1f-267f-450e-9258-8091d15dcadf": "Notion Projects",                # "soft-zooming-book" (notion-projects)
     "e4791747-c4c1-4c19-8394-54ed75991f61": "Obsidian Qualia Coding",          # "tingly-sleeping-mango" (obsidian-plugins-workbench)
 }
@@ -1108,6 +1108,8 @@ topic_type_map = {
     "obsidian-e2e-visual-test-kit": "micro-project",
     "Notion Projects": "micro-project",
     "Obsidian Qualia Coding": "project",
+    "Obsidian Qualia Coding": "micro-session",
+    "Notion Projects": "micro-project",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1358,6 +1360,17 @@ topic_secondary = {
     "e4791747-c4c1-4c19-8394-54ed75991f61": "git-archaeologist",  # "tingly-sleeping-mango"
 }
 
+# --- Bulk: 160 micro-sessions CM6 do group "Obsidian Qualia Coding, Obsidian Mirror Plugin" ---
+# Populadas programaticamente — todas de 14/mar/2026, path /Users/mosx, sobre Obsidian CM6 development
+_bulk_ids = df_proj[
+    (df_proj["project_group"] == "Obsidian Qualia Coding, Obsidian Mirror Plugin")
+]["conversation_id"].tolist()
+_bulk_exclude = {"566f7b1f-267f-450e-9258-8091d15dcadf", "e4791747-c4c1-4c19-8394-54ed75991f61"}
+for _cid in _bulk_ids:
+    if _cid not in _bulk_exclude and _cid not in topic_assignments:
+        topic_assignments[_cid] = "Obsidian Qualia Coding"
+        topic_secondary[_cid] = "obsidian-qualia-coding"
+
 # --- Groups dissecados (ja revisados) ---
 groups_dissecados = [
     "Smiles, Whatsapp Interaction",
@@ -1565,18 +1578,46 @@ Cada conversa que recebeu um topic explicito (diferente do `project_group`), com
 #| column: screen-inset
 
 # Ordem reversa pra mostrar os mais recentes primeiro
-assign_rows = []
-for cid, topic in reversed(topic_assignments.items()):
-    title = convs[convs["conversation_id"] == cid]["title"].values
-    t = title[0] if len(title) > 0 else cid
+# Agregar micro-sessions: se >10 conversas com mesmo topic+project_group, mostra 1 linha resumo
+from collections import Counter
+_topic_pg_counts = Counter()
+for cid, topic in topic_assignments.items():
     old = df_proj[df_proj["conversation_id"] == cid]["project_group"].values
     pg = old[0] if len(old) > 0 else "?"
+    _topic_pg_counts[(topic, pg)] += 1
+
+_bulk_topics = {k for k, v in _topic_pg_counts.items() if v > 10}
+_bulk_seen = set()
+
+assign_rows = []
+for cid, topic in reversed(topic_assignments.items()):
+    old = df_proj[df_proj["conversation_id"] == cid]["project_group"].values
+    pg = old[0] if len(old) > 0 else "?"
+    key = (topic, pg)
+
+    # Agregar bulk entries numa unica linha
+    if key in _bulk_topics:
+        if key in _bulk_seen:
+            continue
+        _bulk_seen.add(key)
+        count = _topic_pg_counts[key]
+        tt = topic_type_map.get(topic, "—")
+        # Pegar secondary do primeiro (todos iguais pra bulk)
+        sample_cid = next(c for c, t in topic_assignments.items() if t == topic and
+                         (df_proj[df_proj["conversation_id"] == c]["project_group"].values or ["?"])[0] == pg)
+        ts = topic_secondary.get(sample_cid, "—")
+        assign_rows.append({"titulo": f"[{count} sessões agregadas]", "source": "claude_code", "project (plataforma)": "—", "project_group": pg, "topic": topic, "topic_type": tt, "secondary": ts})
+        continue
+
+    title = convs[convs["conversation_id"] == cid]["title"].values
+    t = title[0] if len(title) > 0 else cid
     src = native_map.loc[cid, "source"] if cid in native_map.index else "?"
     proj = native_map.loc[cid, "project"] if cid in native_map.index else "?"
     proj = proj if pd.notna(proj) else "—"
     tt = topic_type_map.get(topic, "—")
     ts = topic_secondary.get(cid, "—")
     assign_rows.append({"titulo": t, "source": src, "project (plataforma)": proj, "project_group": pg, "topic": topic, "topic_type": tt, "secondary": ts})
+
 assign_df = pd.DataFrame(assign_rows)
 display(HTML(assign_df.style.hide(axis="index").set_properties(subset=["project_group"], **{"background-color": "#fff0f0"}).set_properties(subset=["topic"], **{"background-color": "#f0fff0"}).to_html(escape=False)))
 ```

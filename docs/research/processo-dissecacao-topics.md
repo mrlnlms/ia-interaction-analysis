@@ -201,4 +201,16 @@ Isso introduziu o topic_type **sub-project** — fases de um projeto maior que m
 
 A dissecacao tambem revelou conversas cross-group: o #55 "Apresentação sobre MCA" vivia em "Estatistica e Teoria" mas pertencia ao Sicredi — o topic capturou isso sem mover a conversa de project_group.
 
+### 11.3 Bug no parser Claude Code: user messages descartadas (02/abr/2026, sessao 2)
+
+Ao dissecar o multi-membership "Obsidian Qualia Coding, Obsidian Mirror Plugin" (162 conversas), 160 sessoes de 14/mar/2026 apareciam com 0 user messages. Investigacao do JSONL raw revelou que as user messages existiam mas tinham `content` como string direta (nao lista de blocos). O parser esperava lista e descartava strings.
+
+**Impacto pre-fix:** 238 de 407 sessoes human_ai (58.5%) sem user messages. 10.712 mensagens perdidas.
+
+**Fix:** 3 linhas no `src/parsers/claude_code.py` — tratar `content` string como texto valido alem de lista de blocos.
+
+**Impacto pos-fix:** 0 sessoes sem user messages. +70 sessoes human_ai (404 → 474), msgs totais ajustadas (122.153 → 121.489 por recontagem). Pipeline re-rodado, notebooks re-renderizados. Dados curados nao afetados.
+
+O achado tambem revelou que o multi-membership desse group estava incorreto: soft-zooming-book trabalhava em `notion-projects`, nao em Obsidian plugins. O path generico `/Users/mosx` na rodada 1 foi mapeado incorretamente. Multi-memberships baseados em paths genericos precisam de verificacao de conteudo.
+
 O fluxo está rodando liso. O próximo passo é continuar a dissecação group a group, acumulando topics e topic_types que darão corpo ao Sankey e à inferência de órfãs.

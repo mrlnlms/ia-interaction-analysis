@@ -57,11 +57,11 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 | Gemini | `data/raw/Gemini Data/` (141MB, 2 contas) | 80 | 674 | out/2024-mar/2026 | Parser completo |
 | NotebookLM | Extraido via Playwright (3 contas, 4.7GB) | 149 | 114 (17 chats + 8 briefs como system) | jun/2024-mar/2026 | Parser completo + 144 guides + 1.306 sources |
 
-### Fase 2 — CLI parsed e unificado (2.290 sessoes, 125.929 msgs, 86.771 tool events)
+### Fase 2 — CLI parsed e unificado (2.354 sessoes, 124.078 msgs, 80.697 tool events)
 
 | Fonte | Localizacao | Sessoes | Msgs | Tool Events | Periodo | Status |
 |---|---|---|---|---|---|---|
-| Claude Code | `data/raw/Claude Code Data/` (live, copia incremental) | 2.175 (404 human_ai + 1.767 ai_ai) | 122.153 | 80.796 | fev/2026-mar/2026 | Parser completo com subagents |
+| Claude Code | `data/raw/Claude Code Data/` (live, copia incremental) | 2.241 (474 human_ai + 1.767 ai_ai) | 121.489 | 74.722 | fev/2026-mar/2026 | Parser completo com subagents |
 | Codex | `data/raw/Codex Data/` (live, copia incremental) | 104 | 2.407 | 5.889 | fev/2026-mar/2026 | Parser completo |
 | Gemini CLI | `data/raw/Gemini CLI Data/` (live, copia incremental) | 11 | 182 | 86 | mar/2026 | Parser completo |
 
