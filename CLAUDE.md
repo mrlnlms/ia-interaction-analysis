@@ -180,8 +180,9 @@ Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group 
 
 1. **`topic_assignments`** — adicionar TODAS as conversas do group dissecado (conversation_id → topic). Mesmo que topic = project_group, a conversa entra. O dict popula a tabela de Registro — se nao esta no dict, nao aparece na tabela. **Adicionar no FINAL do dict** (as tabelas usam `reversed()` — ultimo no dict = primeiro na tabela).
 2. **`topic_type_map`** — adicionar topic → topic_type pra cada topic novo
-3. **`groups_dissecados`** — adicionar o group no FINAL da lista (mesma logica de reversed pra Decomposicao)
-4. **Verificar tabelas resultantes** — renderizar e confirmar que as 4 tabelas refletem as mudancas:
+3. **`topic_secondary`** — adicionar conversation_id → secondary pra conversas com segunda dimensao. **NUNCA adicionar em topic_secondary sem adicionar em topic_assignments** — entrada so no secondary e INVISIVEL na tabela.
+4. **`groups_dissecados`** — adicionar o group no FINAL da lista (mesma logica de reversed pra Decomposicao)
+5. **Verificar tabelas resultantes** — renderizar e confirmar que as 4 tabelas refletem as mudancas:
    - Mapa de tipos > Por tipo (agregado) — coluna "dissecados" atualizada
    - Mapa de tipos > Checklist — group marcado como "dissecado"
    - Resultados > Decomposicao — novo group no topo (mais recente primeiro)
@@ -193,7 +194,13 @@ Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group 
 2. **Usuario escolhe** o group na checklist renderizada
 3. **Buscar conversas** do group escolhido no DuckDB (conversation_id, source, title, project, created_at, message_count). Mostrar pro usuario.
 4. **Usuario examina e decide** topics e topic_types — a AI mostra conteudo das conversas quando pedido
-5. **Registrar** no notebook seguindo os 4 passos acima (topic_assignments, topic_type_map, groups_dissecados, renderizar+verificar)
+5. **Registrar** no notebook seguindo os 5 passos acima (topic_assignments, topic_type_map, topic_secondary, groups_dissecados, renderizar+verificar). **Tratar como pacote atomico:** NUNCA adicionar parcialmente — todos os dicts relevantes de uma vez, depois render+open.
+
+**Regras criticas (erros recorrentes):**
+- **NUNCA** adicionar no meio dos dicts — SEMPRE no FINAL (reversed() nas tabelas)
+- **NUNCA** adicionar em topic_secondary sem topic_assignments — conversa fica invisivel
+- **SEMPRE** render+open apos QUALQUER edicao no .qmd — sem perguntar, sem acumular
+- **Registrar incrementalmente** — cada decisao do usuario vira edit+render imediato, nao esperar o group inteiro
 
 NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .qmd pra "entender o estado". NAO recriar tabelas fora do notebook.
 

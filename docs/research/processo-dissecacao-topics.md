@@ -160,14 +160,18 @@ A AI neste processo teve um papel ambíguo. Por um lado, acelerava a implementa�
 
 ## 11. Estado atual
 
-4 de 34 project_groups dissecados. 38 conversas com topic atribuído. A hierarquia `group_type → project_group → topic (topic_type) → project (plataforma) → conversas` está implementada e validada com 4 cases de complexidade crescente:
+6 de 34 project_groups dissecados (incluindo Estatistica e Teoria parcial + Sicredi completo). A hierarquia `group_type → project_group → topic (topic_type, [topic_secondary]) → project (plataforma) → conversas` está implementada e validada com cases de complexidade crescente:
 
-- **Smiles, Whatsapp Interaction**: multi-membership, 2 conversas, 2 topics distintos (Whatsapp Interaction / projeto, Smiles Research / research-analysis-discussions)
-- **TCC Mercado Pet**: 16 conversas, 2 topics — Estatistica_ESPM / learning (6 convs de aulas) e Questionário Review - TCC Mercado Pet / research-analysis-discussions (10 convs). A classificação inicial em 3 topics (com "core do TCC" como terceiro) estava errada e foi corrigida após verificação visual na tabela de registro.
-- **Ernesto**: 5 conversas, 2 topics — Ernesto Business Thinking / exploring-ideas (3 convs) e Grunt Work / grunt-work (2 convs de formatação)
-- **Heatmap**: 15 conversas, topic único — Heatmap / deep-dive (mergulho autodirigido de 10 dias em nov/2024). Validou que groups homogêneos também precisam de todas as conversas no registro.
+- **Smiles, Whatsapp Interaction**: multi-membership, 2 conversas, 2 topics distintos
+- **TCC Mercado Pet**: 16 conversas, 2 topics (Estatistica_ESPM / learning, Questionário Review / survey-critique)
+- **Ernesto**: 5 conversas, 2 topics (Business Thinking / exploring-ideas, Grunt Work / grunt-work)
+- **Heatmap**: 15 conversas, topic único (Heatmap / deep-dive)
+- **Estatistica e Teoria** (parcial): 59 conversas, 24 classificadas em 12 topics. Revelou a necessidade de topic_secondary e a presenca de conversas cross-group (Sicredi, Goomer, Dasa, TCC MBA dentro de um group de "teoria")
+- **Sicredi**: 93 conversas, 5 sub-projects (Desk Research, Análise Heurística, Territórios de Experiência, Plano de Pesquisa, Portfolio Case). Primeiro group grande dissecado. Introduziu topic_type "sub-project" pra fases de projetos complexos.
 
-Topic_types emergentes até agora: project, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive.
+Topic_types emergentes: project, sub-project, survey-critique, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive.
+
+Topic_secondary values em uso: statistics, MCA, Amostragem, research-plan, heuristics-evaluation, desk-research, documentation, data-visualization, research-analysis-methods, research-analysis-discussions, business-design-research, MCA/PCA, survey-critique, google-sheets.
 
 ### 11.1 Evolucao do modelo: topic_secondary (02/abr/2026, sessao 2)
 
@@ -182,5 +186,19 @@ Exemplos de uso:
 - Heatmap (deep-dive) + secondary "data-visualization" — tema transversal de visualizacao
 
 O topic_secondary tambem foi retroativamente aplicado a groups ja dissecados (Heatmap, TCC Mercado Pet, Ernesto) para manter consistencia.
+
+### 11.2 Sicredi: primeiro group grande e sub-projects (02/abr/2026, sessao 2)
+
+O Sicredi (93 conversas) foi o primeiro group grande dissecado. A decomposicao revelou 5 fases distintas de um projeto de redesign de canais digitais PJ, cada uma com metodo e foco diferentes:
+
+1. **Desk Research** (22 convs, fev-mar/2025) — cooperativismo, estrutura organizacional, canais digitais
+2. **Análise Heurística** (20 convs, mar-abr/2025) — heurísticas Nielsen aplicadas a IB e app, acessibilidade
+3. **Territórios de Experiência** (15 convs, abr/2025) — MCA/ACM aplicada pra construir territorios, consolidação de insights
+4. **Plano de Pesquisa** (21 convs, mai/2025) — planejamento de validação, teste de conceito, briefings
+5. **Portfolio Case** (16 convs, jun-set/2025) — documentação pós-projeto pra portfolio, reorganização, reflexões
+
+Isso introduziu o topic_type **sub-project** — fases de um projeto maior que merecem tracking individual. O conceito já existia no notebook anterior como "micro-project".
+
+A dissecacao tambem revelou conversas cross-group: o #55 "Apresentação sobre MCA" vivia em "Estatistica e Teoria" mas pertencia ao Sicredi — o topic capturou isso sem mover a conversa de project_group.
 
 O fluxo está rodando liso. O próximo passo é continuar a dissecação group a group, acumulando topics e topic_types que darão corpo ao Sankey e à inferência de órfãs.

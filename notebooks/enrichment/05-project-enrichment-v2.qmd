@@ -841,6 +841,131 @@ topic_assignments = {
     "3657348a-d47b-4fe8-a0f1-7c1bd7f1c37c": "Amostragem",                    # "Amostra de conveniencia por cotas"
     "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "Amostragem",                    # "Análises em Amostras Não Probabilísticas"
     "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "Amostragem",                    # "Tipo de amostra: Não probabilística"
+
+    # --- Probability Distributions (deep-dive) ---
+    "03504566-0c2f-4a22-b595-8df8b5c0ad07": "Probability Distributions",    # "Probability distribution sources"
+    "5c9d1434-8bb7-4bd3-8b1a-6728de3e64fb": "Probability Distributions",    # "Probability distributions in ux research"
+
+    # --- Scientific Methodology (learning) ---
+    "6a9ab089-011b-4b00-927e-3f915c3e85bd": "Scientific Methodology",       # "Estatística Aplicada em Psicobiologia 2024"
+
+    # --- TCC MBA (project) ---
+    "b1c965d0-fa32-45ef-9bb0-de6c51a3b01a": "TCC MBA",                      # "Análise de Correspondência Múltipla"
+    "8c5ba200-5e6d-4b2a-934a-548ff3c571cb": "TCC MBA",                      # "Interpretação de porcentagem do biplot"
+    "67f59164-c28c-800c-87fa-accb8dd3859e": "Sicredi - Territórios de Experiência",  # "Apresentação sobre MCA" (do group Estatistica e Teoria)
+    # Sicredi — conversas MCA do project_group Sicredi
+    "67f59c5e-77d0-800c-be0f-150cba3a711c": "Sicredi - Territórios de Experiência",  # "Conversão de datas MCA"
+    "67f6c492-1944-800c-9147-9289fd4ef8a3": "Sicredi - Territórios de Experiência",  # "Documentação Projeto ACM PJ"
+    "67f88bca-fd54-800c-ad72-bc4f2dd91cc5": "Sicredi - Territórios de Experiência",  # "ACM vs AC Simples"
+    "67f92576-ee9c-800c-bad5-bbeb8fdfbbe0": "Sicredi - Territórios de Experiência",  # "AC simples e ACM"
+    "67fadf2e-74b8-800c-b737-39bfc6e1e4c5": "Sicredi - Territórios de Experiência",  # "AC vs ACM Análise"
+    "67fb0b15-7c00-800c-9da2-ce40d4b452a2": "Sicredi - Territórios de Experiência",  # "ACM Visualização Criativa"
+    "68086141-cf54-800c-9d40-b5a5c9764c0f": "Sicredi - Territórios de Experiência",  # "Limitações da Pesquisa ACM"
+
+    # --- TCC MBA (mais 1 conversa) ---
+    "052b4b33-c7f6-4dd7-a895-32d659a8d6a7": "TCC MBA",                      # "Dicas ACM Segmentação"
+
+    # --- MCA (learning puro, sem vinculo a projeto) ---
+    "7e98285d-2954-4502-9e3d-12395846b938": "MCA",                           # "ACM: Análise de Correspondência"
+    "70329d53-ed4c-4212-a33c-5e95f9878ac2": "MCA",                           # "Interview Data MCA Guide"
+
+    # === SICREDI — 93 conversas, 5 sub-projects ===
+
+    # --- Sicredi - Desk Research (22 convs, fev-mar/2025) ---
+    "67a18a36-2a14-800c-ac34-1c5e154f4989": "Sicredi - Desk Research",       # "Análise canais digitais Sicredi"
+    "67a22103-d06c-800c-997b-0176b5f75984": "Sicredi - Desk Research",       # "Melhorias no App Sicredi"
+    "67a254ad-d610-800c-bb88-7b6c8d7ff081": "Sicredi - Desk Research",       # "Diferenças Digital Interior-Capital"
+    "67a26bc0-a424-800c-a158-dcb751086b8a": "Sicredi - Desk Research",       # "Sicredi Estratégia e Canais"
+    "67a3d636-1128-800c-a438-9bca72c686a2": "Sicredi - Desk Research",       # "Análise de Produtos e Canais"
+    "67a64e9f-ad50-800c-af58-a2a9ad7e3ac7": "Sicredi - Desk Research",       # "Sumário Executivo Sicredi PJ"
+    "67b8eab2-59d4-800c-bcfd-2541eec1dac7": "Sicredi - Desk Research",       # "Modelo Cooperativo e Características"
+    "67b8ebe5-3c2c-800c-af4a-834d6e57587a": "Sicredi - Desk Research",       # "Modelos de Cooperativas"
+    "67b94645-372c-800c-9e55-0f16f5ef018c": "Sicredi - Desk Research",       # "Princípios do Cooperativismo de Crédito"
+    "67ba1546-3768-800c-a075-450d6a2f8665": "Sicredi - Desk Research",       # "Cooperação vs Colaboração"
+    "67ba1671-cbc8-800c-8001-22ad7fbda66c": "Sicredi - Desk Research",       # "Democracia nas Cooperativas Sicredi"
+    "67ba1982-5adc-800c-989f-373765653c97": "Sicredi - Desk Research",       # "Funcionários e cooperados Sicredi"
+    "67bd5973-8e24-800c-b1be-202a5158bf3c": "Sicredi - Desk Research",       # "Cooperação e Cooperativismo no Brasil"
+    "67c0bd6e-2364-800c-8ebf-655deeb77751": "Sicredi - Desk Research",       # "Estrutura organizacional Sicredi"
+    "67c1c5d1-ae58-800c-a672-9e7f67f7a641": "Sicredi - Desk Research",       # "Relação e Governança de Papéis"
+    "67c1ca4b-b25c-800c-aa50-9073f5e9e5d0": "Sicredi - Desk Research",       # "Squad e comunicação integrada"
+    "67c1d917-d3dc-800c-bcfd-d4355a7ad5cc": "Sicredi - Desk Research",       # "Estrutura de Times e Tecnologias"
+    "67c9fe0b-7be0-800c-b6b6-1b64aa29ac49": "Sicredi - Desk Research",       # "Crescimento do Cooperativismo de Crédito"
+    "67ca4eeb-74b8-800c-854f-03e8d2082133": "Sicredi - Desk Research",       # "Cooperativismo de Crédito Impactos"
+    "67ca5daf-a720-800c-a771-b37322e06271": "Sicredi - Desk Research",       # "Template Desk Research"
+    "67d0a479-8c30-800c-b4b4-d4bd190433ca": "Sicredi - Desk Research",       # "Inovações Cooperativas de Crédito"
+    "67d1b758-cfe0-800c-ad13-214f99653043": "Sicredi - Desk Research",       # "Inovações Cooperativas Financeiras"
+
+    # --- Sicredi - Análise Heurística (20 convs, mar-abr/2025) ---
+    "67d82512-bb70-800c-bbd4-4f65159aafcd": "Sicredi - Análise Heurística",  # "Plano de Pesquisa Sicredi"
+    "67dad675-9f34-800c-95ab-2a3b305b21c1": "Sicredi - Análise Heurística",  # "Barreiras e Desafios do Mobi"
+    "67dada8d-bf44-800c-8f35-bb5f1a3d916f": "Sicredi - Análise Heurística",  # "Barreiras e Princípios IB"
+    "67dade95-5a58-800c-8218-17bd06ac82b8": "Sicredi - Análise Heurística",  # "Análise de Barreiras e Design"
+    "67dcf90e-a68c-800c-9417-824eb9b7552d": "Sicredi - Análise Heurística",  # "Redesign Canais PJ Sicredi"
+    "67dd7b03-eb14-800c-8944-a1254a0c2974": "Sicredi - Análise Heurística",  # "Heurísticas para análise de UX"
+    "67e42509-47e8-800c-a589-7fc71fae8d34": "Sicredi - Análise Heurística",  # "Checklist Heurísticas Nielsen"
+    "67eb4353-1744-800c-9388-ff5e481b3ac5": "Sicredi - Análise Heurística",  # "Levantamento heurísticas internet banking"
+    "67ed0fb0-d8f0-800c-8513-309dab8385fc": "Sicredi - Análise Heurística",  # "Análise Heurística Sicredi PJ"
+    "67ed179a-978c-800c-86da-d05ed42ee980": "Sicredi - Análise Heurística",  # "Análise Heurística Sicredi"
+    "67ed3eae-e3dc-800c-8c68-9236b5253b29": "Sicredi - Análise Heurística",  # "Consolidação de problemas e melhorias"
+    "67ed59b2-c5f8-800c-b139-e708930dd912": "Sicredi - Análise Heurística",  # "Princípios de Design Banco"
+    "67ed6f99-057c-800c-ba6f-2ffa2a9f8430": "Sicredi - Análise Heurística",  # "Análise heurística app bancário"
+    "67ed845a-b978-800c-b148-b326f27f0cba": "Sicredi - Análise Heurística",  # "Princípios Design Cross-Canal"
+    "67ed88ca-9ac0-800c-8971-9ec0f748b35b": "Sicredi - Análise Heurística",  # "Análise heurística Internet Banking Mobi"
+    "67ef4452-1494-800c-b10e-b6b8fcb50943": "Sicredi - Análise Heurística",  # "chat principal"
+    "67f03ba9-6e10-800c-aaf3-a2535adf39cd": "Sicredi - Análise Heurística",  # "Análise heurística acessibilidade"
+    "67f06fa4-4894-800c-a01a-7fb54ca9a46e": "Sicredi - Análise Heurística",  # "Acessibilidade de Consultar Saldo"
+    "67f16669-f8cc-800c-8466-b8102b930cd0": "Sicredi - Análise Heurística",  # "Análise de Dados UX"
+    "67f52a77-45b0-800c-aff9-7f0234278786": "Sicredi - Análise Heurística",  # "Análise de UX Workshop"
+
+    # --- Sicredi - Territórios de Experiência (6 convs adicionais, abr/2025) ---
+    "67f6e43d-ddcc-800c-ae89-c46daa4d67f4": "Sicredi - Territórios de Experiência",  # "Gráfico barras linha corte"
+    "67f831cb-7858-800c-8093-a17e7a54d45a": "Sicredi - Territórios de Experiência",  # "Análise crítica de relatório"
+    "67fe79db-9544-800c-8d68-ca627a1b367d": "Sicredi - Territórios de Experiência",  # "Resumo Território 1"
+    "6807a388-4a24-800c-ad45-4ff73e7aefe1": "Sicredi - Territórios de Experiência",  # "Análise NPS e Territórios"
+    "6808275a-f944-800c-b99a-3d46263b18bd": "Sicredi - Territórios de Experiência",  # "Análise crítica do relatório"
+    "6809661b-30b4-800c-8cb2-8c23aeedf80d": "Sicredi - Territórios de Experiência",  # "Análise crítica de relatório"
+    "68110c26-21d0-800c-9337-feddf96ec50a": "Sicredi - Territórios de Experiência",  # "Consolidação de Insights PJ"
+
+    # --- Sicredi - Plano de Pesquisa (21 convs, mai-jun/2025) ---
+    "681dbc6b-6f34-800c-b952-7ef26f66d988": "Sicredi - Plano de Pesquisa",   # "Estrutura de pesquisa PJ"
+    "681ecdd0-8f3c-800c-827b-b49ed8f7cae9": "Sicredi - Plano de Pesquisa",   # "Plano de Consolidação de Testes"
+    "681ee105-4880-800c-8abf-119c35fadd5e": "Sicredi - Plano de Pesquisa",   # "Teste de Conceito PJ"
+    "681ee890-29c4-800c-b40c-76217d833dc2": "Sicredi - Plano de Pesquisa",   # "Objetivos Estratégicos Redesign PJ"
+    "681efbd8-74a4-800c-bd9b-9de5e36eb7a5": "Sicredi - Plano de Pesquisa",   # "Ajuste de OS e Pesquisa"
+    "681fabb3-5310-800c-a4b7-154695f64914": "Sicredi - Plano de Pesquisa",   # "Objetivos Estratégicos Redesign PJ"
+    "6821308c-ddf4-800c-a4eb-566e141010b2": "Sicredi - Plano de Pesquisa",   # "Territórios de Experiência Finalizados"
+    "6821aedf-a2a0-800c-8102-c636f5b17f48": "Sicredi - Plano de Pesquisa",   # "Análise crítica do plano"
+    "6821b534-6aa8-800c-b8f1-58e792389cc5": "Sicredi - Plano de Pesquisa",   # "Análise crítica de pesquisa"
+    "6821cf53-6ed4-800c-9b16-324c3c463ab2": "Sicredi - Plano de Pesquisa",   # "Plano de Pesquisa Sicredi"
+    "6821cfe5-0220-800c-a183-f11ce720b71b": "Sicredi - Plano de Pesquisa",   # "Redesign Sicredi PJ Digital"
+    "6821d042-7100-800c-8be0-3aecbca122ea": "Sicredi - Plano de Pesquisa",   # "Plano de Pesquisa Resumido"
+    "6821e07b-af60-800c-9827-3d452af829db": "Sicredi - Plano de Pesquisa",   # "Plano de Pesquisa PJ"
+    "6821e300-ecb4-800c-81f5-2b14d754a106": "Sicredi - Plano de Pesquisa",   # "Organização de Plano de Pesquisa"
+    "6821ea81-65c4-800c-bea6-c90f97cabdd4": "Sicredi - Plano de Pesquisa",   # "Plano de Pesquisa PJ"
+    "6822bb70-fa14-800c-8bf9-48d1ef91bbe7": "Sicredi - Plano de Pesquisa",   # "Redesign canais PJ Sicredi"
+    "6822bc11-a7d0-800c-8af0-a7e8a6780cb8": "Sicredi - Plano de Pesquisa",   # "Redesign Canais Digitais PJ"
+    "6822dde3-7a88-800c-a695-cbb6188011e6": "Sicredi - Plano de Pesquisa",   # "Plano de pesquisa e melhorias"
+    "6822ddf7-a9e4-800c-8902-22e3c6bbee33": "Sicredi - Plano de Pesquisa",   # "Avaliação de plano de pesquisa"
+    "683cccc1-ec20-800c-8f51-e5d96839de25": "Sicredi - Plano de Pesquisa",   # "Consolidação de Insights PJ"
+    "684fe73a-0918-800c-945e-48bf8cffc3fd": "Sicredi - Plano de Pesquisa",   # "Briefing Validação Resumo"
+
+    # --- Sicredi - Portfolio Case (16 convs, jun-set/2025) ---
+    "aa52d741-a639-45c1-b4bd-793eec73340c": "Sicredi - Portfolio Case",      # "Sicredi Project Memory Preservation"
+    "b86df848-5243-4090-927e-85866e3f4e75": "Sicredi - Portfolio Case",      # "Sicredi Project Research Planning"
+    "ac95717c-75af-44d3-979d-4d1ff3432942": "Sicredi - Portfolio Case",      # "Sicredi Project Documentation Journey"
+    "8992b6e1-5e09-4cfc-b214-152d08d51946": "Sicredi - Portfolio Case",      # "Sicredi PJ Project Documentation Update"
+    "0e297387-78d9-409d-9c27-b5157ec66673": "Sicredi - Portfolio Case",      # "Sicredi Project Validation Challenge"
+    "016056f9-d292-4a99-ab13-2b6c243bb779": "Sicredi - Portfolio Case",      # "Sicredi PJ README Document Update"
+    "75b737ae-24ed-4007-bda8-cca4481ef9a2": "Sicredi - Portfolio Case",      # "META - Detailed Documentation Strategy for ACM Project"
+    "7175b58a-ecdf-4c06-aeaf-9bdda31d9d7c": "Sicredi - Portfolio Case",      # "REFLEXOES - Sicredi Project Evaluation"
+    "950c62ea-185c-4e8f-a7f1-3c6a91676573": "Sicredi - Portfolio Case",      # "Sicredi PJ Document Thematic Analysis"
+    "e9f2574c-2033-462a-8824-cff946b4b003": "Sicredi - Portfolio Case",      # "Reorganização de Documentos do Projeto"
+    "b40fa007-35f2-4f10-b535-8d73efcdd5ec": "Sicredi - Portfolio Case",      # "Heuristic Analysis Critique"
+    "dadee11f-7d2f-4fbd-a68a-4ce2e7d0f6d1": "Sicredi - Portfolio Case",      # "Cross-Document Project Analysis"
+    "c27dafaa-9f00-4fb4-9510-04305f849d79": "Sicredi - Portfolio Case",      # "Sicredi Project through Actor-Network Theory"
+    "df488dba-9b04-4b13-a4e4-105aa6ac76f1": "Sicredi - Portfolio Case",      # "Markdown document organization"
+    "cc862e71-554f-4c62-b5cb-283ed69bd06a": "Sicredi - Portfolio Case",      # "Organizing content efficiently"
+    "7f5b4367-1c2b-42bd-9862-7cdd9abb0ead": "Sicredi - Portfolio Case",      # "Document review and analysis"
 }
 
 # --- Tipagem dos topics (natureza semantica de cada topic) ---
@@ -850,7 +975,7 @@ topic_type_map = {
     "Smiles Research": "research-analysis-discussions",
     # TCC Mercado Pet
     "Estatistica_ESPM": "learning",
-    "Questionário Review - TCC Mercado Pet": "research-analysis-discussions",
+    "Questionário Review - TCC Mercado Pet": "survey-critique",
     # Heatmap (topic herdado = project_group, mas topic_type diferente do group_type)
     "Heatmap": "deep-dive",
     # Ernesto
@@ -864,6 +989,15 @@ topic_type_map = {
     "Isomorphism and Mixed Methods": "deep-dive",
     "Dasa - Pesquisa de Alertas de Risco": "project",
     "Amostragem": "deep-dive",
+    "Probability Distributions": "learning",
+    "Scientific Methodology": "learning",
+    "TCC MBA": "survey-critique",
+    "Sicredi - Desk Research": "sub-project",
+    "Sicredi - Análise Heurística": "sub-project",
+    "Sicredi - Territórios de Experiência": "sub-project",
+    "Sicredi - Plano de Pesquisa": "sub-project",
+    "Sicredi - Portfolio Case": "sub-project",
+    "MCA": "deep-dive",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -891,16 +1025,16 @@ topic_secondary = {
     "8c51a844-7de8-4bd3-8305-271bad892500": "statistics",  # "Aula sobre dúvidas e agradecimentos"
     "45edbd8b-b2a3-4207-9728-2dccc5940252": "statistics",  # "Análise de Segmentação B2B"
     # Questionário Review - TCC Mercado Pet
-    "6f2b85ac-9c52-4d62-8ad9-e640739f8a06": "statistics",  # "Fluxo Avaliação Pet Shop"
-    "65be30f8-d9da-475e-9a2a-92f52ef691d7": "statistics",  # "Pesquisa Satisfação Pet Shops"
-    "06388574-af76-4c2c-99fd-0372f3765ee5": "statistics",  # "Pesquisa Mercado Pet."
-    "18078c06-3183-49f4-b926-228b440b3a86": "statistics",  # "Pesquisa de Mercado Pet."
-    "7a79f79b-1ff3-4a10-8c1e-449da8d482de": "statistics",  # "Planilha 4ª coluna condicional"
-    "818ddd16-e560-4bde-83cd-6db73cda9736": "statistics",  # "Extrair números com REGEX."
-    "98a2ef2e-770d-4b64-b340-c48fe06120c2": "statistics",  # "Alteração da fórmula: INDEX."
-    "70914106-34d4-47c2-9175-d8c2002459e3": "statistics",  # "Fórmula para Marcar Padrão"
-    "927b4c8c-0138-4593-ae1c-23136f3ee1fd": "statistics",  # "Regex extrai texto."
-    "67ef1d1d-24a0-800c-be3e-9f4e80529ee2": "statistics",  # "Pesquisa Mercado Pet"
+    "6f2b85ac-9c52-4d62-8ad9-e640739f8a06": "research-analysis-discussions",  # "Fluxo Avaliação Pet Shop"
+    "65be30f8-d9da-475e-9a2a-92f52ef691d7": "research-analysis-discussions",  # "Pesquisa Satisfação Pet Shops"
+    "06388574-af76-4c2c-99fd-0372f3765ee5": "research-analysis-discussions",  # "Pesquisa Mercado Pet."
+    "18078c06-3183-49f4-b926-228b440b3a86": "research-analysis-discussions",  # "Pesquisa de Mercado Pet."
+    "7a79f79b-1ff3-4a10-8c1e-449da8d482de": "research-analysis-discussions",  # "Planilha 4ª coluna condicional"
+    "818ddd16-e560-4bde-83cd-6db73cda9736": "research-analysis-discussions",  # "Extrair números com REGEX."
+    "98a2ef2e-770d-4b64-b340-c48fe06120c2": "research-analysis-discussions",  # "Alteração da fórmula: INDEX."
+    "70914106-34d4-47c2-9175-d8c2002459e3": "research-analysis-discussions",  # "Fórmula para Marcar Padrão"
+    "927b4c8c-0138-4593-ae1c-23136f3ee1fd": "research-analysis-discussions",  # "Regex extrai texto."
+    "67ef1d1d-24a0-800c-be3e-9f4e80529ee2": "research-analysis-discussions",  # "Pesquisa Mercado Pet"
     # Ernesto Business Thinking
     "67a6510c-4530-800c-9a3c-6a7cea246100": "business-design-research",  # "Sumário de Desempenho RIX"
     "67df9409-9ea0-800c-982a-1317433b74d4": "business-design-research",  # "Business Model Café Ernesto"
@@ -931,6 +1065,126 @@ topic_secondary = {
     # Amostragem (learning)
     "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "MCA/PCA",            # "Análises em Amostras Não Probabilísticas"
     "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "survey-critique",    # "Tipo de amostra: Não probabilística"
+    # Probability Distributions
+    "03504566-0c2f-4a22-b595-8df8b5c0ad07": "statistics",        # "Probability distribution sources"
+    "5c9d1434-8bb7-4bd3-8b1a-6728de3e64fb": "statistics",        # "Probability distributions in ux research"
+    # Scientific Methodology
+    "6a9ab089-011b-4b00-927e-3f915c3e85bd": "statistics",        # "Estatística Aplicada em Psicobiologia 2024"
+    # TCC MBA
+    "b1c965d0-fa32-45ef-9bb0-de6c51a3b01a": "MCA",               # "Análise de Correspondência Múltipla"
+    "8c5ba200-5e6d-4b2a-934a-548ff3c571cb": "MCA",               # "Interpretação de porcentagem do biplot"
+    "67f59164-c28c-800c-87fa-accb8dd3859e": "MCA",               # "Apresentação sobre MCA"
+    # TCC MBA (mais 1)
+    "052b4b33-c7f6-4dd7-a895-32d659a8d6a7": "MCA",               # "Dicas ACM Segmentação"
+    # MCA learning
+    "7e98285d-2954-4502-9e3d-12395846b938": "statistics",         # "ACM: Análise de Correspondência"
+    "70329d53-ed4c-4212-a33c-5e95f9878ac2": "statistics",         # "Interview Data MCA Guide"
+    # Sicredi — conversas MCA do project_group Sicredi
+    "67f59c5e-77d0-800c-be0f-150cba3a711c": "MCA",               # "Conversão de datas MCA"
+    "67f6c492-1944-800c-9147-9289fd4ef8a3": "MCA",               # "Documentação Projeto ACM PJ"
+    "67f88bca-fd54-800c-ad72-bc4f2dd91cc5": "MCA",               # "ACM vs AC Simples"
+    "67f92576-ee9c-800c-bad5-bbeb8fdfbbe0": "MCA",               # "AC simples e ACM"
+    "67fadf2e-74b8-800c-b737-39bfc6e1e4c5": "MCA",               # "AC vs ACM Análise"
+    "67fb0b15-7c00-800c-9da2-ce40d4b452a2": "MCA",               # "ACM Visualização Criativa"
+    "68086141-cf54-800c-9d40-b5a5c9764c0f": "MCA",               # "Limitações da Pesquisa ACM"
+
+    # === SICREDI — secondaries por sub-project ===
+
+    # Sicredi - Desk Research → desk-research
+    "67a18a36-2a14-800c-ac34-1c5e154f4989": "desk-research",     # "Análise canais digitais Sicredi"
+    "67a22103-d06c-800c-997b-0176b5f75984": "desk-research",     # "Melhorias no App Sicredi"
+    "67a254ad-d610-800c-bb88-7b6c8d7ff081": "desk-research",     # "Diferenças Digital Interior-Capital"
+    "67a26bc0-a424-800c-a158-dcb751086b8a": "desk-research",     # "Sicredi Estratégia e Canais"
+    "67a3d636-1128-800c-a438-9bca72c686a2": "desk-research",     # "Análise de Produtos e Canais"
+    "67a64e9f-ad50-800c-af58-a2a9ad7e3ac7": "desk-research",     # "Sumário Executivo Sicredi PJ"
+    "67b8eab2-59d4-800c-bcfd-2541eec1dac7": "desk-research",     # "Modelo Cooperativo e Características"
+    "67b8ebe5-3c2c-800c-af4a-834d6e57587a": "desk-research",     # "Modelos de Cooperativas"
+    "67b94645-372c-800c-9e55-0f16f5ef018c": "desk-research",     # "Princípios do Cooperativismo de Crédito"
+    "67ba1546-3768-800c-a075-450d6a2f8665": "desk-research",     # "Cooperação vs Colaboração"
+    "67ba1671-cbc8-800c-8001-22ad7fbda66c": "desk-research",     # "Democracia nas Cooperativas Sicredi"
+    "67ba1982-5adc-800c-989f-373765653c97": "desk-research",     # "Funcionários e cooperados Sicredi"
+    "67bd5973-8e24-800c-b1be-202a5158bf3c": "desk-research",     # "Cooperação e Cooperativismo no Brasil"
+    "67c0bd6e-2364-800c-8ebf-655deeb77751": "desk-research",     # "Estrutura organizacional Sicredi"
+    "67c1c5d1-ae58-800c-a672-9e7f67f7a641": "desk-research",     # "Relação e Governança de Papéis"
+    "67c1ca4b-b25c-800c-aa50-9073f5e9e5d0": "desk-research",     # "Squad e comunicação integrada"
+    "67c1d917-d3dc-800c-bcfd-d4355a7ad5cc": "desk-research",     # "Estrutura de Times e Tecnologias"
+    "67c9fe0b-7be0-800c-b6b6-1b64aa29ac49": "desk-research",     # "Crescimento do Cooperativismo de Crédito"
+    "67ca4eeb-74b8-800c-854f-03e8d2082133": "desk-research",     # "Cooperativismo de Crédito Impactos"
+    "67ca5daf-a720-800c-a771-b37322e06271": "desk-research",     # "Template Desk Research"
+    "67d0a479-8c30-800c-b4b4-d4bd190433ca": "desk-research",     # "Inovações Cooperativas de Crédito"
+    "67d1b758-cfe0-800c-ad13-214f99653043": "desk-research",     # "Inovações Cooperativas Financeiras"
+
+    # Sicredi - Análise Heurística → heuristics-evaluation
+    "67d82512-bb70-800c-bbd4-4f65159aafcd": "heuristics-evaluation",  # "Plano de Pesquisa Sicredi"
+    "67dad675-9f34-800c-95ab-2a3b305b21c1": "heuristics-evaluation",  # "Barreiras e Desafios do Mobi"
+    "67dada8d-bf44-800c-8f35-bb5f1a3d916f": "heuristics-evaluation",  # "Barreiras e Princípios IB"
+    "67dade95-5a58-800c-8218-17bd06ac82b8": "heuristics-evaluation",  # "Análise de Barreiras e Design"
+    "67dcf90e-a68c-800c-9417-824eb9b7552d": "heuristics-evaluation",  # "Redesign Canais PJ Sicredi"
+    "67dd7b03-eb14-800c-8944-a1254a0c2974": "heuristics-evaluation",  # "Heurísticas para análise de UX"
+    "67e42509-47e8-800c-a589-7fc71fae8d34": "heuristics-evaluation",  # "Checklist Heurísticas Nielsen"
+    "67eb4353-1744-800c-9388-ff5e481b3ac5": "heuristics-evaluation",  # "Levantamento heurísticas internet banking"
+    "67ed0fb0-d8f0-800c-8513-309dab8385fc": "heuristics-evaluation",  # "Análise Heurística Sicredi PJ"
+    "67ed179a-978c-800c-86da-d05ed42ee980": "heuristics-evaluation",  # "Análise Heurística Sicredi"
+    "67ed3eae-e3dc-800c-8c68-9236b5253b29": "heuristics-evaluation",  # "Consolidação de problemas e melhorias"
+    "67ed59b2-c5f8-800c-b139-e708930dd912": "heuristics-evaluation",  # "Princípios de Design Banco"
+    "67ed6f99-057c-800c-ba6f-2ffa2a9f8430": "heuristics-evaluation",  # "Análise heurística app bancário"
+    "67ed845a-b978-800c-b148-b326f27f0cba": "heuristics-evaluation",  # "Princípios Design Cross-Canal"
+    "67ed88ca-9ac0-800c-8971-9ec0f748b35b": "heuristics-evaluation",  # "Análise heurística Internet Banking Mobi"
+    "67ef4452-1494-800c-b10e-b6b8fcb50943": "heuristics-evaluation",  # "chat principal"
+    "67f03ba9-6e10-800c-aaf3-a2535adf39cd": "heuristics-evaluation",  # "Análise heurística acessibilidade"
+    "67f06fa4-4894-800c-a01a-7fb54ca9a46e": "heuristics-evaluation",  # "Acessibilidade de Consultar Saldo"
+    "67f16669-f8cc-800c-8466-b8102b930cd0": "heuristics-evaluation",  # "Análise de Dados UX"
+    "67f52a77-45b0-800c-aff9-7f0234278786": "heuristics-evaluation",  # "Análise de UX Workshop"
+
+    # Sicredi - Territórios de Experiência → MCA (já estavam + 6 novos)
+    "67f6e43d-ddcc-800c-ae89-c46daa4d67f4": "MCA",               # "Gráfico barras linha corte"
+    "67f831cb-7858-800c-8093-a17e7a54d45a": "MCA",               # "Análise crítica de relatório"
+    "67fe79db-9544-800c-8d68-ca627a1b367d": "MCA",               # "Resumo Território 1"
+    "6807a388-4a24-800c-ad45-4ff73e7aefe1": "MCA",               # "Análise NPS e Territórios"
+    "6808275a-f944-800c-b99a-3d46263b18bd": "MCA",               # "Análise crítica do relatório"
+    "6809661b-30b4-800c-8cb2-8c23aeedf80d": "MCA",               # "Análise crítica de relatório"
+    "68110c26-21d0-800c-9337-feddf96ec50a": "MCA",               # "Consolidação de Insights PJ"
+
+    # Sicredi - Plano de Pesquisa → research-plan
+    "681dbc6b-6f34-800c-b952-7ef26f66d988": "research-plan",     # "Estrutura de pesquisa PJ"
+    "681ecdd0-8f3c-800c-827b-b49ed8f7cae9": "research-plan",     # "Plano de Consolidação de Testes"
+    "681ee105-4880-800c-8abf-119c35fadd5e": "research-plan",     # "Teste de Conceito PJ"
+    "681ee890-29c4-800c-b40c-76217d833dc2": "research-plan",     # "Objetivos Estratégicos Redesign PJ"
+    "681efbd8-74a4-800c-bd9b-9de5e36eb7a5": "research-plan",     # "Ajuste de OS e Pesquisa"
+    "681fabb3-5310-800c-a4b7-154695f64914": "research-plan",     # "Objetivos Estratégicos Redesign PJ"
+    "6821308c-ddf4-800c-a4eb-566e141010b2": "research-plan",     # "Territórios de Experiência Finalizados"
+    "6821aedf-a2a0-800c-8102-c636f5b17f48": "research-plan",     # "Análise crítica do plano"
+    "6821b534-6aa8-800c-b8f1-58e792389cc5": "research-plan",     # "Análise crítica de pesquisa"
+    "6821cf53-6ed4-800c-9b16-324c3c463ab2": "research-plan",     # "Plano de Pesquisa Sicredi"
+    "6821cfe5-0220-800c-a183-f11ce720b71b": "research-plan",     # "Redesign Sicredi PJ Digital"
+    "6821d042-7100-800c-8be0-3aecbca122ea": "research-plan",     # "Plano de Pesquisa Resumido"
+    "6821e07b-af60-800c-9827-3d452af829db": "research-plan",     # "Plano de Pesquisa PJ"
+    "6821e300-ecb4-800c-81f5-2b14d754a106": "research-plan",     # "Organização de Plano de Pesquisa"
+    "6821ea81-65c4-800c-bea6-c90f97cabdd4": "research-plan",     # "Plano de Pesquisa PJ"
+    "6822bb70-fa14-800c-8bf9-48d1ef91bbe7": "research-plan",     # "Redesign canais PJ Sicredi"
+    "6822bc11-a7d0-800c-8af0-a7e8a6780cb8": "research-plan",     # "Redesign Canais Digitais PJ"
+    "6822dde3-7a88-800c-a695-cbb6188011e6": "research-plan",     # "Plano de pesquisa e melhorias"
+    "6822ddf7-a9e4-800c-8902-22e3c6bbee33": "research-plan",     # "Avaliação de plano de pesquisa"
+    "683cccc1-ec20-800c-8f51-e5d96839de25": "research-plan",     # "Consolidação de Insights PJ"
+    "684fe73a-0918-800c-945e-48bf8cffc3fd": "research-plan",     # "Briefing Validação Resumo"
+
+    # Sicredi - Portfolio Case → documentation
+    "aa52d741-a639-45c1-b4bd-793eec73340c": "documentation",     # "Sicredi Project Memory Preservation"
+    "b86df848-5243-4090-927e-85866e3f4e75": "documentation",     # "Sicredi Project Research Planning"
+    "ac95717c-75af-44d3-979d-4d1ff3432942": "documentation",     # "Sicredi Project Documentation Journey"
+    "8992b6e1-5e09-4cfc-b214-152d08d51946": "documentation",     # "Sicredi PJ Project Documentation Update"
+    "0e297387-78d9-409d-9c27-b5157ec66673": "documentation",     # "Sicredi Project Validation Challenge"
+    "016056f9-d292-4a99-ab13-2b6c243bb779": "documentation",     # "Sicredi PJ README Document Update"
+    "75b737ae-24ed-4007-bda8-cca4481ef9a2": "documentation",     # "META - Documentation Strategy for ACM Project"
+    "7175b58a-ecdf-4c06-aeaf-9bdda31d9d7c": "documentation",     # "REFLEXOES - Sicredi Project Evaluation"
+    "950c62ea-185c-4e8f-a7f1-3c6a91676573": "documentation",     # "Sicredi PJ Document Thematic Analysis"
+    "e9f2574c-2033-462a-8824-cff946b4b003": "documentation",     # "Reorganização de Documentos do Projeto"
+    "b40fa007-35f2-4f10-b535-8d73efcdd5ec": "documentation",     # "Heuristic Analysis Critique"
+    "dadee11f-7d2f-4fbd-a68a-4ce2e7d0f6d1": "documentation",     # "Cross-Document Project Analysis"
+    "c27dafaa-9f00-4fb4-9510-04305f849d79": "documentation",     # "Sicredi Project through Actor-Network Theory"
+    "df488dba-9b04-4b13-a4e4-105aa6ac76f1": "documentation",     # "Markdown document organization"
+    "cc862e71-554f-4c62-b5cb-283ed69bd06a": "documentation",     # "Organizing content efficiently"
+    "7f5b4367-1c2b-42bd-9862-7cdd9abb0ead": "documentation",     # "Document review and analysis"
 }
 
 # --- Groups dissecados (ja revisados) ---
@@ -939,6 +1193,7 @@ groups_dissecados = [
     "TCC Mercado Pet",
     "Ernesto",
     "Heatmap",
+    "Sicredi",
 ]
 
 # Buscar project nativo e source
