@@ -160,7 +160,7 @@ A AI neste processo teve um papel ambíguo. Por um lado, acelerava a implementa�
 
 ## 11. Estado atual
 
-7 de 34 project_groups dissecados (Estatistica e Teoria 59/59 + Sicredi 93/93 + 5 anteriores). A hierarquia `group_type → project_group → topic (topic_type, [topic_secondary]) → project (plataforma) → conversas` está implementada e validada com cases de complexidade crescente:
+14 de 34 project_groups dissecados. A hierarquia `group_type → project_group → topic (topic_type, [topic_secondary]) → project (plataforma) → conversas` está implementada e validada com cases de complexidade crescente:
 
 - **Smiles, Whatsapp Interaction**: multi-membership, 2 conversas, 2 topics distintos
 - **TCC Mercado Pet**: 16 conversas, 2 topics (Estatistica_ESPM / learning, Questionário Review / survey-critique)
@@ -168,10 +168,17 @@ A AI neste processo teve um papel ambíguo. Por um lado, acelerava a implementa�
 - **Heatmap**: 15 conversas, topic único (Heatmap / deep-dive)
 - **Estatistica e Teoria** (completo): 59 conversas, 59 classificadas em 25 topics. O group mais heterogeneo — revelou a necessidade de topic_secondary e a presenca massiva de conversas cross-group (Sicredi, Goomer, Dasa, TCC MBA, WEG dentro de um group de "teoria"). Topics incluem projetos (Goomer Precos, Goomer Lojas, Dasa Alertas, Dasa Classificacao, TCC MBA, Sicredi, GSheets Frequency Tables), learning (Math for Statistics, Probability Distributions, Conjoint, Basic Statistics, EDA, Lean Analytics, Psicologia Social, Regression and Factor Analysis, Bayesian Inference, Multiple Response Analysis, Data Cleaning, Usability Testing, UX Metrics, Kano Model), deep-dives (Amostragem, Hotjar Deep-dive, Isomorphism and Mixed Methods, MCA, Small Sample UX), research-analysis-methods (IRaMuTeQ, Word Association Test), e Scientific Methodology
 - **Sicredi**: 93 conversas, 5 sub-projects (Desk Research, Análise Heurística, Territórios de Experiência, Plano de Pesquisa, Portfolio Case). Primeiro group grande dissecado. Introduziu topic_type "sub-project" pra fases de projetos complexos.
+- **Youtube_Gemini Skill**: 1 conversa, micro-project
+- **obsidian-e2e-visual-test-kit**: 1 conversa, micro-project
+- **Obsidian Qualia Coding, Obsidian Mirror Plugin**: 162 conversas (multi-membership). 160 micro-sessions CM6 (bulk), 2 reais (Notion Projects + Obsidian Qualia Coding). Revelou bug no parser (user msgs descartadas) e mapeamento incorreto de multi-membership.
+- **Estapar, GT Mixed Analysis**: 3 conversas, deep-dive GT Mixed Analysis com secondary estapar
+- **Sicredi, GT Mixed Analysis**: 3 conversas, cross-group (GT Mixed Analysis, Sicredi Territórios, Sicredi Portfolio Case)
+- **CLI Exploration**: 17 conversas, 7 topics (TQSA, Profile Backup, AI Interaction Analysis, Obsidian Qualia Coding, CLI Exploration/trash). Catch-all dissecado — revelou conversas de projetos reais misturadas com sessões abortadas.
+- **Obsidian Vault Exploration**: 2 conversas, Obsidian Qualia Coding com secondary git-archaeologist
 
-Topic_types emergentes: project, sub-project, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive.
+Topic_types emergentes: project, sub-project, micro-project, micro-session, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive.
 
-Topic_secondary values em uso: statistics, MCA, Amostragem, research-plan, research-methods, heuristics-evaluation, desk-research, documentation, data-visualization, research-analysis-methods, research-analysis-discussions, business-design-research, MCA/PCA, survey-critique, sensory-analysis, grunt-work, EDA.
+Topic_secondary values em uso: statistics, MCA, estapar, estapar MCA, Amostragem, research-plan, research-methods, research-design, heuristics-evaluation, desk-research, documentation, data-visualization, research-analysis-methods, research-analysis-discussions, business-design-research, MCA/PCA, survey-critique, sensory-analysis, grunt-work, EDA, AI-interaction, /insights, telemetry-exploration, synthetic-market-research, git-archaeologist, obsidian-qualia-coding, claude-skills, notion-projects, basic-statistics, psychology, trash.
 
 ### 11.1 Evolucao do modelo: topic_secondary (02/abr/2026, sessao 2)
 

@@ -1107,9 +1107,12 @@ topic_type_map = {
     "Youtube_Gemini Skill": "micro-project",
     "obsidian-e2e-visual-test-kit": "micro-project",
     "Notion Projects": "micro-project",
-    "Obsidian Qualia Coding": "project",
     "Obsidian Qualia Coding": "micro-session",
-    "Notion Projects": "micro-project",
+    "GT Mixed Analysis": "deep-dive",
+    "TQSA": "sub-project",
+    "Profile Backup": "grunt-work",
+    "AI Interaction Analysis": "exploring-ideas",
+    "CLI Exploration": "exploring-ideas",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1371,6 +1374,73 @@ for _cid in _bulk_ids:
         topic_assignments[_cid] = "Obsidian Qualia Coding"
         topic_secondary[_cid] = "obsidian-qualia-coding"
 
+# === ESTAPAR, GT MIXED ANALYSIS (3 convs — multi-membership) ===
+# Experimento metodologico: codificacao qualitativa com corpus da Estapar no contexto do GT
+topic_assignments["682535cb-52bc-800c-8744-d5723ac88a40"] = "GT Mixed Analysis"  # "Codificação qualitativa entrevista"
+topic_assignments["68252a69-c6a4-800c-aba5-77e83c42eb0c"] = "GT Mixed Analysis"  # "Análise de Códigos Agrupados"
+topic_assignments["6824e011-131c-800c-91ba-cfa2311f86e2"] = "GT Mixed Analysis"  # "Codificação de Entrevista"
+topic_secondary["682535cb-52bc-800c-8744-d5723ac88a40"] = "estapar"
+topic_secondary["68252a69-c6a4-800c-aba5-77e83c42eb0c"] = "estapar"
+topic_secondary["6824e011-131c-800c-91ba-cfa2311f86e2"] = "estapar"
+
+# === SICREDI, GT MIXED ANALYSIS (3 convs — multi-membership) ===
+topic_assignments["680bad40-631c-800c-908d-f8124bf2f680"] = "GT Mixed Analysis"                    # "Coocorrência vs ACM"
+topic_assignments["683ae97c-c6e4-800c-9279-90658f54fbf4"] = "Sicredi - Territórios de Experiência" # "Resultados Territórios de Experiência"
+topic_assignments["683cccc1-ec20-800c-8f51-e5d96839de25"] = "Sicredi - Portfolio Case"              # "Avaliação crítica EITA.md"
+topic_secondary["680bad40-631c-800c-908d-f8124bf2f680"] = "estapar, MCA"
+topic_secondary["683ae97c-c6e4-800c-9279-90658f54fbf4"] = "MCA"
+topic_secondary["683cccc1-ec20-800c-8f51-e5d96839de25"] = "documentation"
+
+# === CLI EXPLORATION (17 convs) ===
+# TQSA (3 convs, Claude.ai jan/2026)
+topic_assignments["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "TQSA"                    # "Reorganizar layout de análise de reminders em colunas"
+topic_assignments["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "TQSA"                    # "Texto introdutório para aba de conversão"
+topic_assignments["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "TQSA"                    # "Estrutura padronizada para múltiplas abas de métricas"
+topic_secondary["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "statistics"
+topic_secondary["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "statistics"
+topic_secondary["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "statistics"
+# Profile Backup (2 convs)
+topic_assignments["1b9d509f-73ce-4eac-b34a-86d74f2b6c83"] = "Profile Backup"          # "jolly-petting-cupcake" (claude_code)
+topic_assignments["019ccfaa-3334-7bf3-9685-a7f5f863bdd5"] = "Profile Backup"          # backup completo (codex)
+topic_secondary["1b9d509f-73ce-4eac-b34a-86d74f2b6c83"] = "AI-interaction"
+topic_secondary["019ccfaa-3334-7bf3-9685-a7f5f863bdd5"] = "AI-interaction"
+# CLI Insights (5 convs — /insights reports)
+topic_assignments["30744752-ae5f-4c97-a563-3e9bb49e198d"] = "AI Interaction Analysis"   # /insights mar/09
+topic_assignments["f546f17c-912c-4248-a03b-61bb46e8c479"] = "AI Interaction Analysis"  # /insights mar/09
+topic_assignments["f56e0ccc-9d72-4b69-943e-716d5b2a5c8d"] = "AI Interaction Analysis"  # /insights mar/17
+topic_assignments["cc8c5bdf-a918-4018-b5ee-557414f3bf12"] = "AI Interaction Analysis"  # /insights mar/18
+topic_assignments["b3b51b0d-0af7-4519-b289-b792ffb1c262"] = "AI Interaction Analysis"  # /insights mar/20
+topic_secondary["30744752-ae5f-4c97-a563-3e9bb49e198d"] = "/insights"
+topic_secondary["f546f17c-912c-4248-a03b-61bb46e8c479"] = "/insights"
+topic_secondary["f56e0ccc-9d72-4b69-943e-716d5b2a5c8d"] = "/insights"
+topic_secondary["cc8c5bdf-a918-4018-b5ee-557414f3bf12"] = "/insights"
+topic_secondary["b3b51b0d-0af7-4519-b289-b792ffb1c262"] = "/insights"
+# CLI Telemetry → AI Interaction Analysis (1 conv)
+topic_assignments["cdb18fcc-015c-47f0-9ec0-8ff3ac6f9cbb"] = "AI Interaction Analysis"  # "synthetic-crunching-nest" — telemetry files
+topic_secondary["cdb18fcc-015c-47f0-9ec0-8ff3ac6f9cbb"] = "telemetry-exploration"
+# Goose Skills (1 conv, 174 msgs)
+topic_assignments["19dd4c9e-98b8-4fab-8331-f688d398c6de"] = "Obsidian Qualia Coding"   # "frolicking-herding-rabbit" — scrapers Reddit pra pesquisa do plugin
+topic_secondary["19dd4c9e-98b8-4fab-8331-f688d398c6de"] = "synthetic-market-research"
+# CLI Exploration (2 convs — exploração genérica)
+topic_assignments["019c4a98-960c-7ce0-a8f8-12b0baea1e3a"] = "CLI Exploration"         # "codex app" — primeira vez no Codex
+topic_secondary["019c4a98-960c-7ce0-a8f8-12b0baea1e3a"] = "trash"
+topic_assignments["7105a062-e018-4ffb-bf2e-7f497486ac7e"] = "CLI Exploration"         # /exit — sessão abortada
+topic_secondary["7105a062-e018-4ffb-bf2e-7f497486ac7e"] = "trash"
+topic_assignments["97e938ed-25b6-40fe-ae54-824f46298a61"] = "CLI Exploration"         # /exit — sessão abortada
+topic_secondary["97e938ed-25b6-40fe-ae54-824f46298a61"] = "trash"
+topic_assignments["c9e83ce1-904c-44d4-a6fe-2b5f60313422"] = "CLI Exploration"         # "parallel-twirling-barto" — sem contexto
+topic_secondary["c9e83ce1-904c-44d4-a6fe-2b5f60313422"] = "trash"
+# AI Interaction Analysis (1 conv — exploração Desktop + /insights + discussão friction)
+topic_assignments["7cff13da-85e2-4beb-a288-7f0bf83368b8"] = "AI Interaction Analysis"  # "peaceful-mixing-flame"
+topic_secondary["7cff13da-85e2-4beb-a288-7f0bf83368b8"] = "/insights"
+
+# === OBSIDIAN VAULT EXPLORATION (2 convs) ===
+# Preparação para notion-projects ou git-archaeologist do qualia coding
+topic_assignments["ae690100-daec-4c6f-8a7f-2f620da54632"] = "Obsidian Qualia Coding"  # "playful-whistling-lemur" — organização workbench
+topic_assignments["4231abe0-7f98-497f-a05b-e1fc4b864796"] = "Obsidian Qualia Coding"  # "atomic-hopping-fern" — buscar vaults no HD
+topic_secondary["ae690100-daec-4c6f-8a7f-2f620da54632"] = "git-archaeologist"
+topic_secondary["4231abe0-7f98-497f-a05b-e1fc4b864796"] = "git-archaeologist"
+
 # --- Groups dissecados (ja revisados) ---
 groups_dissecados = [
     "Smiles, Whatsapp Interaction",
@@ -1382,6 +1452,10 @@ groups_dissecados = [
     "Youtube_Gemini Skill",
     "obsidian-e2e-visual-test-kit",
     "Obsidian Qualia Coding, Obsidian Mirror Plugin",
+    "Estapar, GT Mixed Analysis",
+    "Sicredi, GT Mixed Analysis",
+    "CLI Exploration",
+    "Obsidian Vault Exploration",
 ]
 
 # Buscar project nativo e source
@@ -1610,7 +1684,14 @@ for cid, topic in reversed(topic_assignments.items()):
         continue
 
     title = convs[convs["conversation_id"] == cid]["title"].values
-    t = title[0] if len(title) > 0 else cid
+    t = title[0] if len(title) > 0 and pd.notna(title[0]) else None
+    if not t:
+        # Fallback: primeira user msg truncada
+        _first = db.query(f"SELECT content FROM messages WHERE conversation_id = '{cid}' AND role = 'user' ORDER BY created_at LIMIT 1")
+        if len(_first) > 0 and _first.iloc[0]["content"]:
+            t = _first.iloc[0]["content"][:60] + "..."
+        else:
+            t = cid[:12] + "..."
     src = native_map.loc[cid, "source"] if cid in native_map.index else "?"
     proj = native_map.loc[cid, "project"] if cid in native_map.index else "?"
     proj = proj if pd.notna(proj) else "—"
