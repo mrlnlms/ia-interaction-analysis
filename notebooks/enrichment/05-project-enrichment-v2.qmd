@@ -891,6 +891,57 @@ topic_assignments = {
     "1856b846-8818-489e-a1b2-4f5b4189ee31": "Scientific Methodology",        # "Market Research Tools"
     "48621657-dbea-4819-8713-e1dd621c6635": "Scientific Methodology",        # "Lógica: Indução, Dedução, Abdução"
 
+    # --- Lean Analytics (learning) ---
+    "3553976c-7f28-43d9-9294-25057e608ee8": "Lean Analytics",                 # "Ratio Metrics in Finance"
+
+    # --- Basic Statistics (mais 1) ---
+    "449975d7-23fc-428f-a3f0-bcffe07803e5": "Basic Statistics",               # "Three-Way Tables Analysis"
+
+    # --- Goomer - Pesquisa de Lojas (project) ---
+    "92510451-03fd-4e38-9953-7ac4d232d2b0": "Goomer - Pesquisa de Lojas",     # "Estatísticas Descritivas e Testes"
+
+    # --- Psicologia Social (learning) ---
+    "578ba3da-e5a6-435e-b6ef-b24534ce9cfd": "Psicologia Social",             # "Psicologia Social Fundacional"
+
+    # --- Scientific Methodology (mais 1) ---
+    "6d464f08-5198-47e9-8447-34cef9c7068b": "Scientific Methodology",        # "Pesquisa UX e Marketing"
+
+    # --- MCA (mais 2) ---
+    "3f26ef4e-d19d-4f49-8310-235b0790e007": "MCA",                           # "Análise de UX e Mercado"
+    "5e12bbb0-f8a2-4834-92ed-710e0a191f9f": "MCA",                           # "Classificação Automática de Feedbacks"
+
+    # --- Bayesian Inference (learning) ---
+    "ca605b02-f5ed-46e3-b3ec-b6c397563447": "Bayesian Inference",            # "Inferência Bayesiana na UX"
+    "ce40c91c-b700-4277-bc00-3f528b492b59": "Bayesian Inference",            # "Teoria de Bayes UX"
+
+    # --- Regression and Factor Analysis (learning) ---
+    "151bff84-1ba4-4611-9ec1-5fd6c25764bd": "Regression and Factor Analysis",  # "Análise Wald de regressão"
+    "e3050f37-eb02-4243-a06d-f723893243e9": "Regression and Factor Analysis",  # "Reg. e Fator: Explicação Criança"
+    "723082e3-88bc-4682-a044-462093f445c7": "Regression and Factor Analysis",  # "Regressão vs Análise Fatorial"
+
+    # --- Multiple Response Analysis (learning) ---
+    "4080070a-9cec-434e-a764-e68c21cfc738": "Multiple Response Analysis",    # "Análise de múltipla escolha"
+
+    # --- Data Cleaning (learning) ---
+    "03d4c5a9-01c1-4243-876f-4661356bb2a2": "Data Cleaning",                 # "Tratamento de Dados Ausentes"
+
+    # --- Small Sample UX (deep-dive) ---
+    "b3c1c1fa-0169-473f-a337-fac39a243680": "Small Sample UX",               # "Small Sample UX Validity"
+
+    # --- Usability Testing (learning) ---
+    "2c360e73-1503-4597-bc53-ee191c8ec39c": "Usability Testing",             # "Estudos Formativos e Sumativos"
+    "189b0c91-c326-421f-ab4e-f45e0bebe796": "Usability Testing",             # "Tempo de tarefa em protótipo"
+
+    # --- UX Metrics (learning) ---
+    "91563983-d067-4290-b717-990e1e69cf28": "UX Metrics",                    # "Estatísticas SUS e UMUX-Lite"
+    "65566a9e-440b-465f-8abb-ef12bd131866": "UX Metrics",                    # "Método de Alocação de Pontos"
+
+    # --- Kano Model (learning) ---
+    "67253d3b-d524-800c-8eea-5bc4b25a3696": "Kano Model",                    # "Modelo de Kano e Estatística"
+
+    # --- GSheets Frequency Tables (project) ---
+    "3f9e8b5c-10fc-417f-b956-789fcde87e29": "GSheets Frequency Tables",      # "Dynamic frequency table in Google Sheets"
+
     # --- EDA (learning) ---
     "6813800f-8569-4402-9356-7b12e2e5ba60": "EDA",                           # "Explorando dados de pesquisa"
 
@@ -1028,6 +1079,18 @@ topic_type_map = {
     "Conjoint": "learning",
     "Basic Statistics": "statistics",
     "Word Association Test": "research-analysis-methods",
+    "Lean Analytics": "learning",
+    "Goomer - Pesquisa de Lojas": "project",
+    "Psicologia Social": "learning",
+    "Bayesian Inference": "learning",
+    "Regression and Factor Analysis": "learning",
+    "Multiple Response Analysis": "learning",
+    "Data Cleaning": "learning",
+    "Small Sample UX": "deep-dive",
+    "Usability Testing": "learning",
+    "UX Metrics": "learning",
+    "Kano Model": "learning",
+    "GSheets Frequency Tables": "project",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1122,6 +1185,42 @@ topic_secondary = {
     # Scientific Methodology (mais 2)
     "1856b846-8818-489e-a1b2-4f5b4189ee31": "statistics",        # "Market Research Tools"
     "48621657-dbea-4819-8713-e1dd621c6635": "statistics",        # "Lógica: Indução, Dedução, Abdução"
+    # Lean Analytics
+    "3553976c-7f28-43d9-9294-25057e608ee8": "statistics",        # "Ratio Metrics in Finance"
+    # Basic Statistics (mais 1)
+    "449975d7-23fc-428f-a3f0-bcffe07803e5": "EDA",               # "Three-Way Tables Analysis"
+    # Goomer - Pesquisa de Lojas
+    "92510451-03fd-4e38-9953-7ac4d232d2b0": "EDA",               # "Estatísticas Descritivas e Testes"
+    # Psicologia Social
+    "578ba3da-e5a6-435e-b6ef-b24534ce9cfd": "psychology",        # "Psicologia Social Fundacional"
+    # Scientific Methodology (mais 1)
+    "6d464f08-5198-47e9-8447-34cef9c7068b": "research-design",   # "Pesquisa UX e Marketing"
+    # MCA (mais 2)
+    "3f26ef4e-d19d-4f49-8310-235b0790e007": "UX-research",       # "Análise de UX e Mercado"
+    "5e12bbb0-f8a2-4834-92ed-710e0a191f9f": "text-classification",  # "Classificação Automática de Feedbacks"
+    # Bayesian Inference
+    "ca605b02-f5ed-46e3-b3ec-b6c397563447": "statistics",        # "Inferência Bayesiana na UX"
+    "ce40c91c-b700-4277-bc00-3f528b492b59": "statistics",        # "Teoria de Bayes UX"
+    # Regression and Factor Analysis
+    "151bff84-1ba4-4611-9ec1-5fd6c25764bd": "statistics",        # "Análise Wald de regressão"
+    "e3050f37-eb02-4243-a06d-f723893243e9": "statistics",        # "Reg. e Fator: Explicação Criança"
+    "723082e3-88bc-4682-a044-462093f445c7": "statistics",        # "Regressão vs Análise Fatorial"
+    # Multiple Response Analysis
+    "4080070a-9cec-434e-a764-e68c21cfc738": "statistics",        # "Análise de múltipla escolha"
+    # Data Cleaning
+    "03d4c5a9-01c1-4243-876f-4661356bb2a2": "statistics",        # "Tratamento de Dados Ausentes"
+    # Small Sample UX
+    "b3c1c1fa-0169-473f-a337-fac39a243680": "Amostragem",        # "Small Sample UX Validity"
+    # Usability Testing
+    "2c360e73-1503-4597-bc53-ee191c8ec39c": "research-methods",  # "Estudos Formativos e Sumativos"
+    "189b0c91-c326-421f-ab4e-f45e0bebe796": "statistics",        # "Tempo de tarefa em protótipo"
+    # UX Metrics
+    "91563983-d067-4290-b717-990e1e69cf28": "statistics",        # "Estatísticas SUS e UMUX-Lite"
+    "65566a9e-440b-465f-8abb-ef12bd131866": "statistics",        # "Método de Alocação de Pontos"
+    # Kano Model
+    "67253d3b-d524-800c-8eea-5bc4b25a3696": "research-methods",  # "Modelo de Kano e Estatística"
+    # GSheets Frequency Tables
+    "3f9e8b5c-10fc-417f-b956-789fcde87e29": "basic-statistics",  # "Dynamic frequency table in Google Sheets"
     # EDA
     "6813800f-8569-4402-9356-7b12e2e5ba60": "statistics",         # "Explorando dados de pesquisa"
     # MCA learning
@@ -1242,6 +1341,7 @@ groups_dissecados = [
     "Ernesto",
     "Heatmap",
     "Sicredi",
+    "Estatistica e Teoria",
 ]
 
 # Buscar project nativo e source
