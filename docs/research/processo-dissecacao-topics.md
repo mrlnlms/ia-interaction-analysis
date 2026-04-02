@@ -69,6 +69,7 @@ group_type        — natureza macro (projeto-academico, tema, smiles-projeto...
   project_group   — agrupamento cross-plataforma, estável (TCC Mercado Pet)
     topic         — o que de fato estava sendo feito (Estatistica_ESPM)
       topic_type  — natureza do topic (tema, atividade, exploring-ideas, grunt-work...)
+      [topic_secondary] — dimensao complementar opcional (ex: "Amostragem", "statistics")
         project   — nome nativo da plataforma (ESPM - Mercado Pet)
           chats   — conversas individuais
 ```
@@ -79,8 +80,11 @@ Regras operacionais:
 2. **Toda conversa tem um topic.** Se não foi dissecada, `topic = project_group` (herança por default).
 3. **Cada topic tem um topic_type.** Topics herdados herdam o `group_type` do project_group.
 4. **Novos topics emergem da dissecação.** O pesquisador examina as conversas, decide o topic, registra no notebook.
+5. **topic_secondary é opcional.** Só preenche quando a conversa tem duas dimensoes que merecem ser preservadas — ex: uma conversa de projeto (topic = "Goomer - Pesquisa de Preços") que é fundamentalmente sobre amostragem (topic_secondary = "Amostragem"). Sem topic_secondary, a informacao do assunto transversal se perderia. O topic_secondary é por conversa (não por topic), permitindo que conversas do mesmo topic tenham secondaries diferentes.
 
 A diferença entre `group_type` e `topic_type` é de escopo: `group_type` descreve a natureza do project_group como um todo; `topic_type` descreve a natureza de cada atividade dentro dele. Um project_group tipado como "projeto-academico" pode conter topics de tipo "tema" (aulas de estatística) e "atividade" (revisão de questionário).
+
+O `topic_secondary` captura uma dimensao ortogonal ao topic. O topic responde "o que estava sendo feito" (projeto Goomer, aulas ESPM). O secondary responde "sobre qual assunto transversal" (amostragem, statistics, data-visualization). Isso permite rastrear temas que atravessam project_groups sem duplicar conversas ou criar topics artificiais.
 
 ## 7. As dificuldades técnicas
 
@@ -98,14 +102,14 @@ Além do problema conceitual, a implementação trouxe fricções:
 
 Após várias iterações de layout e lógica, o notebook estabilizou numa estrutura de trabalho:
 
-1. **Dados** (code-fold): dicionários de `topic_assignments`, `topic_type_map`, `groups_dissecados`
+1. **Dados** (code-fold): dicionários de `topic_assignments`, `topic_type_map`, `topic_secondary`, `groups_dissecados`
 2. **Progresso**: X de Y project_groups dissecados, N topics explícitos
 3. **Mapa de tipos** (abas):
    - *Por tipo (agregado)*: group_type → project_groups concatenados
    - *Checklist*: uma row por project_group, pendentes no topo, dissecados em verde
 4. **Resultados da dissecação** (abas):
    - *Decomposição*: visão macro — group_type → project_group → topic (topic_type), contagem, percentual
-   - *Registro*: visão micro — cada conversa com cadeia completa (título, source, project plataforma, project_group, topic, topic_type)
+   - *Registro*: visão micro — cada conversa com cadeia completa (título, source, project plataforma, project_group, topic, topic_type, secondary)
 
 O fluxo de trabalho para dissecar um group:
 
@@ -163,6 +167,20 @@ A AI neste processo teve um papel ambíguo. Por um lado, acelerava a implementa�
 - **Ernesto**: 5 conversas, 2 topics — Ernesto Business Thinking / exploring-ideas (3 convs) e Grunt Work / grunt-work (2 convs de formatação)
 - **Heatmap**: 15 conversas, topic único — Heatmap / deep-dive (mergulho autodirigido de 10 dias em nov/2024). Validou que groups homogêneos também precisam de todas as conversas no registro.
 
-Topic_types emergentes até agora: projeto, research-analysis-discussions, learning, exploring-ideas, grunt-work, deep-dive, projeto-academico.
+Topic_types emergentes até agora: project, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive.
+
+### 11.1 Evolucao do modelo: topic_secondary (02/abr/2026, sessao 2)
+
+Ao dissecar o group "Estatistica e Teoria" (59 conversas), emergiu um problema que o modelo de topics nao resolvia: conversas que pertencem a um projeto (ex: Goomer - Pesquisa de Precos) mas cujo assunto e fundamentalmente sobre um tema transversal (ex: amostragem). Classificar como topic "Goomer" perdia o tracking do tema; classificar como topic "Amostragem" perdia o vinculo ao projeto.
+
+A solucao foi adicionar `topic_secondary` — uma coluna opcional por conversa que captura a segunda dimensao. Implementada como dict `conversation_id → secondary` no notebook, com coluna "secondary" na tabela de Registro.
+
+Exemplos de uso:
+- Goomer - Pesquisa de Precos (project) + secondary "Amostragem" — 7 conversas sobre calculo amostral no contexto do projeto Goomer
+- Dasa - Pesquisa de Alertas de Risco (project) + secondary "research-plan" ou "Amostragem" — pesquisa aplicada com foco em planejamento ou metodo amostral
+- Estatistica_ESPM (learning) + secondary "statistics" — aulas de estatistica no contexto do TCC
+- Heatmap (deep-dive) + secondary "data-visualization" — tema transversal de visualizacao
+
+O topic_secondary tambem foi retroativamente aplicado a groups ja dissecados (Heatmap, TCC Mercado Pet, Ernesto) para manter consistencia.
 
 O fluxo está rodando liso. O próximo passo é continuar a dissecação group a group, acumulando topics e topic_types que darão corpo ao Sankey e à inferência de órfãs.

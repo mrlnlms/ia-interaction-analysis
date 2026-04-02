@@ -810,6 +810,37 @@ topic_assignments = {
     "6726b440-83b8-800c-b620-6cddc41d86f7": "Heatmap",  # "O que são heatmaps"
     "6726861a-c7a8-800c-873b-f16ee7976a09": "Heatmap",  # "Agrupamento de tópicos sobre heatmaps"
     "672685b5-42c4-800c-8556-f42250088515": "Heatmap",  # "Agrupamento de tópicos sobre heatmaps"
+
+    # --- Estatistica e Teoria (parcial — 2 de 59 com topic especifico) ---
+    "1d7bdf20-d6c8-4e89-b8ef-b3c77422924b": "Goomer - Pesquisa de Preços",  # "Correção e próximos passos"
+    "25e45075-4850-4a37-880e-bc6b4f5466a2": "Hotjar Deep-dive",               # "Hotjar for Social & Data Scientists"
+    # math-for-statistics (learning)
+    "27914568-21f1-446a-a39a-dca94ad5f5f8": "Math for Statistics",            # "Matemática básica para estatística"
+    "aa33e9aa-8515-4e83-8c94-bee2d4f473c3": "Math for Statistics",            # "Basic Math Before Linear Algebra"
+    "18618021-6468-4df5-a0e1-51d6d31b0b5b": "Math for Statistics",            # "Interpretação de Números Zero"
+    # qualitative analysis methods
+    "3f16781c-990d-4ae1-b1b8-6bb01ac396db": "IRaMuTeQ",                        # "OnSoftAEETituloCaptureNatureza" (IRaMuTeQ)
+    # isomorfismo
+    "f529ef97-8fa6-4e9f-b02b-44a80443fda6": "Isomorphism and Mixed Methods",  # "Isomorfismo e Métodos Qualitativos"
+    "e6277982-18ea-4b1c-a2c1-ba40591361c7": "Isomorphism and Mixed Methods",  # "Isomorfismo em Estatística"
+
+    # --- Goomer - Pesquisa de Preços (6 convs adicionais, topic_secondary: Amostragem) ---
+    "f78bf6ac-8204-4e75-bece-43414db608ed": "Goomer - Pesquisa de Preços",  # "Probabilistic sampling errors"
+    "2a45637f-0492-43bb-bee3-84241afb213a": "Goomer - Pesquisa de Preços",  # "Amostra Representativa Segmentada"
+    "a9fe7247-95a8-4976-a4bd-821db5fdab34": "Goomer - Pesquisa de Preços",  # "Amostragem por Cotas"
+    "9f512870-4430-42c9-aeed-204e90c9cc87": "Goomer - Pesquisa de Preços",  # "Tamanho amostra proporcional"
+    "28faf2f2-ab6b-4499-997e-1df2ea01f080": "Goomer - Pesquisa de Preços",  # "Amostragem Proporcional: 382 Respondentes"
+    "ba9c0364-e4a1-484e-b783-ef047c1a6658": "Goomer - Pesquisa de Preços",  # "Tamanho amostra proporcional"
+
+    # --- Dasa - Pesquisa de Alertas de Risco (2 convs) ---
+    "75b18ae0-ce28-4ac4-a98f-011a3bb8529e": "Dasa - Pesquisa de Alertas de Risco",  # "Amostra por conveniência"
+    "adf293f3-b8d4-4fff-9770-fbacfe3d3b17": "Dasa - Pesquisa de Alertas de Risco",  # "Limite de Amostragem Hotjar"
+
+    # --- Amostragem (learning puro) ---
+    "7a047875-8258-4a9c-9ecd-8e5b93a3e867": "Amostragem",                    # "Amostragem não probabilística"
+    "3657348a-d47b-4fe8-a0f1-7c1bd7f1c37c": "Amostragem",                    # "Amostra de conveniencia por cotas"
+    "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "Amostragem",                    # "Análises em Amostras Não Probabilísticas"
+    "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "Amostragem",                    # "Tipo de amostra: Não probabilística"
 }
 
 # --- Tipagem dos topics (natureza semantica de cada topic) ---
@@ -825,6 +856,81 @@ topic_type_map = {
     # Ernesto
     "Ernesto Business Thinking": "exploring-ideas",
     "Grunt Work": "grunt-work",
+    # Estatistica e Teoria
+    "Goomer - Pesquisa de Preços": "project",
+    "Hotjar Deep-dive": "deep-dive",
+    "Math for Statistics": "learning",
+    "IRaMuTeQ": "research-analysis-methods",
+    "Isomorphism and Mixed Methods": "deep-dive",
+    "Dasa - Pesquisa de Alertas de Risco": "project",
+    "Amostragem": "deep-dive",
+}
+
+# --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
+# Ex: conversa e de um projeto (Goomer) mas o assunto tambem e sobre amostragem
+# Mapa: conversation_id → topic_secondary
+topic_secondary = {
+    # Goomer - Pesquisa de Preços: assunto é amostragem
+    "1d7bdf20-d6c8-4e89-b8ef-b3c77422924b": "Amostragem",  # "Correção e próximos passos"
+    "f78bf6ac-8204-4e75-bece-43414db608ed": "Amostragem",  # "Probabilistic sampling errors"
+    "2a45637f-0492-43bb-bee3-84241afb213a": "Amostragem",  # "Amostra Representativa Segmentada"
+    "a9fe7247-95a8-4976-a4bd-821db5fdab34": "Amostragem",  # "Amostragem por Cotas"
+    "9f512870-4430-42c9-aeed-204e90c9cc87": "Amostragem",  # "Tamanho amostra proporcional"
+    "28faf2f2-ab6b-4499-997e-1df2ea01f080": "Amostragem",  # "Amostragem Proporcional: 382 Respondentes"
+    "ba9c0364-e4a1-484e-b783-ef047c1a6658": "Amostragem",  # "Tamanho amostra proporcional"
+    # Hotjar Deep-dive
+    "25e45075-4850-4a37-880e-bc6b4f5466a2": "research-analysis-methods",  # "Hotjar for Social & Data Scientists"
+    # Isomorphism and Mixed Methods
+    "f529ef97-8fa6-4e9f-b02b-44a80443fda6": "statistics",  # "Isomorfismo e Métodos Qualitativos"
+    "e6277982-18ea-4b1c-a2c1-ba40591361c7": "statistics",  # "Isomorfismo em Estatística"
+    # Estatistica_ESPM (TCC Mercado Pet group)
+    "45666ecc-83b8-4fd4-ae82-90dbed8a6137": "statistics",  # "Sampling Methods and Calculators"
+    "c023e9f2-8148-442b-b124-74088295bdcd": "statistics",  # "Survey Tools & Resources"
+    "062886de-a2fc-4231-9cc6-e33608a4dc39": "statistics",  # "Statistics Chat Laughter"
+    "9a642cf8-5934-486e-a7c5-56a001283275": "statistics",  # "Dúvidas sobre análise de dados"
+    "8c51a844-7de8-4bd3-8305-271bad892500": "statistics",  # "Aula sobre dúvidas e agradecimentos"
+    "45edbd8b-b2a3-4207-9728-2dccc5940252": "statistics",  # "Análise de Segmentação B2B"
+    # Questionário Review - TCC Mercado Pet
+    "6f2b85ac-9c52-4d62-8ad9-e640739f8a06": "statistics",  # "Fluxo Avaliação Pet Shop"
+    "65be30f8-d9da-475e-9a2a-92f52ef691d7": "statistics",  # "Pesquisa Satisfação Pet Shops"
+    "06388574-af76-4c2c-99fd-0372f3765ee5": "statistics",  # "Pesquisa Mercado Pet."
+    "18078c06-3183-49f4-b926-228b440b3a86": "statistics",  # "Pesquisa de Mercado Pet."
+    "7a79f79b-1ff3-4a10-8c1e-449da8d482de": "statistics",  # "Planilha 4ª coluna condicional"
+    "818ddd16-e560-4bde-83cd-6db73cda9736": "statistics",  # "Extrair números com REGEX."
+    "98a2ef2e-770d-4b64-b340-c48fe06120c2": "statistics",  # "Alteração da fórmula: INDEX."
+    "70914106-34d4-47c2-9175-d8c2002459e3": "statistics",  # "Fórmula para Marcar Padrão"
+    "927b4c8c-0138-4593-ae1c-23136f3ee1fd": "statistics",  # "Regex extrai texto."
+    "67ef1d1d-24a0-800c-be3e-9f4e80529ee2": "statistics",  # "Pesquisa Mercado Pet"
+    # Ernesto Business Thinking
+    "67a6510c-4530-800c-9a3c-6a7cea246100": "business-design-research",  # "Sumário de Desempenho RIX"
+    "67df9409-9ea0-800c-982a-1317433b74d4": "business-design-research",  # "Business Model Café Ernesto"
+    "68057729-ef08-800c-b437-c1a16bd7827e": "business-design-research",  # "Contribuições de Design Estratégico"
+    # Math for Statistics
+    "27914568-21f1-446a-a39a-dca94ad5f5f8": "statistics",  # "Matemática básica para estatística"
+    "aa33e9aa-8515-4e83-8c94-bee2d4f473c3": "statistics",  # "Basic Math Before Linear Algebra"
+    "18618021-6468-4df5-a0e1-51d6d31b0b5b": "statistics",  # "Interpretação de Números Zero"
+    # Heatmap
+    "67314c30-c654-800c-b8bd-6eb19bf2bc3c": "data-visualization",  # "História e Aplicações de Heatmaps"
+    "673149e2-5f34-800c-8d6c-16c6d4a8e513": "data-visualization",  # "História dos Heatmaps"
+    "6730f1fe-00d4-800c-8079-e63d15778fd1": "data-visualization",  # "Heatmaps e Cartografia"
+    "672f83dd-60a0-800c-8fef-0c8b9f27d47c": "data-visualization",  # "Genealogia do Heatmap"
+    "672aebf7-94e8-800c-86ab-7f9c78cb6a65": "data-visualization",  # "Estudo sobre heatmap"
+    "6729b2ed-e660-800c-8c8d-ff87117667ed": "data-visualization",  # "História de Cormac Kinney"
+    "672945d4-e7f0-800c-bb04-1e4ecc64f068": "data-visualization",  # "Pesquisa sobre Heatmaps"
+    "67294709-80a8-800c-af0b-259b53f358bd": "data-visualization",  # "Pesquisa sobre Heatmaps"
+    "67290ebd-a188-800c-a7a3-505b4f270628": "data-visualization",  # "Análise de Heatmaps Móveis"
+    "67283a45-c1b8-800c-ac3d-644ddb060048": "data-visualization",  # "Relação entre Heatmaps"
+    "67280bb5-5bf8-800c-bf37-915df12ed45d": "data-visualization",  # "Definição de heatmap aprimorada"
+    "6727f1cf-eb70-800c-beaa-9ac80ede3ea1": "data-visualization",  # "Epistemologia dos Heatmaps"
+    "6726b440-83b8-800c-b620-6cddc41d86f7": "data-visualization",  # "O que são heatmaps"
+    "6726861a-c7a8-800c-873b-f16ee7976a09": "data-visualization",  # "Agrupamento de tópicos sobre heatmaps"
+    "672685b5-42c4-800c-8556-f42250088515": "data-visualization",  # "Agrupamento de tópicos sobre heatmaps"
+    # Dasa - Pesquisa de Alertas de Risco
+    "75b18ae0-ce28-4ac4-a98f-011a3bb8529e": "research-plan",       # "Amostra por conveniência"
+    "adf293f3-b8d4-4fff-9770-fbacfe3d3b17": "Amostragem",          # "Limite de Amostragem Hotjar"
+    # Amostragem (learning)
+    "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "MCA/PCA",            # "Análises em Amostras Não Probabilísticas"
+    "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "survey-critique",    # "Tipo de amostra: Não probabilística"
 }
 
 # --- Groups dissecados (ja revisados) ---
@@ -1039,7 +1145,8 @@ for cid, topic in reversed(topic_assignments.items()):
     proj = native_map.loc[cid, "project"] if cid in native_map.index else "?"
     proj = proj if pd.notna(proj) else "—"
     tt = topic_type_map.get(topic, "—")
-    assign_rows.append({"titulo": t, "source": src, "project (plataforma)": proj, "project_group": pg, "topic": topic, "topic_type": tt})
+    ts = topic_secondary.get(cid, "—")
+    assign_rows.append({"titulo": t, "source": src, "project (plataforma)": proj, "project_group": pg, "topic": topic, "topic_type": tt, "secondary": ts})
 assign_df = pd.DataFrame(assign_rows)
 display(HTML(assign_df.style.hide(axis="index").set_properties(subset=["project_group"], **{"background-color": "#fff0f0"}).set_properties(subset=["topic"], **{"background-color": "#f0fff0"}).to_html(escape=False)))
 ```

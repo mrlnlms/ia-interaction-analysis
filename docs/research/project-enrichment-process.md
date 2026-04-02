@@ -214,7 +214,7 @@ Rodada 1 concluida com reconciliacao de duplicatas (DataLab + Datalab + GAS → 
 
 A rodada 2 evoluiu de "esmiucar groups" para um modelo de camadas hierarquicas. Em vez de mover conversas entre groups (abordagem de overrides que se mostrou errada), o project_group permanece estavel e uma nova camada `topic` e atribuida dentro dele.
 
-Hierarquia: `group_type → project_group → topic (topic_type) → project (plataforma) → conversas`
+Hierarquia: `group_type → project_group → topic (topic_type, [topic_secondary]) → project (plataforma) → conversas`
 
 Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`
 Doc de processo: `docs/research/processo-dissecacao-topics.md`
