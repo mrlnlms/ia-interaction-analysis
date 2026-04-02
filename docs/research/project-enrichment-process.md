@@ -210,10 +210,21 @@ Rodada 1 concluida com reconciliacao de duplicatas (DataLab + Datalab + GAS → 
 
 **Nota:** o ChatGPT nao ganha conversas novas — as 1.042 ja tinham project nativo, agora tem project_group tambem. As 146 orfas continuam sem. Claude.ai ganha 385 via conversation_projects. As 5 fontes web permanecem sem projeto.
 
-## 10. Proximos passos
+## 10. Rodada 2 — dissecacao e modelo de topics
 
-1. **Salvar em `data/curated/enriched_projects.parquet`** — conversation_id, project_group, method
-2. **Rodada 2: esmiucar os groups** — novo notebook que examina os chats dentro de cada group pra verificar heterogeneidade. Groups como "Studies" (154 conversas no ChatGPT) e "CLI Exploration" provavelmente contem subgrupos distintos. Paths CLI raiz (`/Desktop`, `/Users/mosx`) ja foram separados por conversation_id mas podem precisar de mais granularidade
-3. **Conversas orfas** — 146 do ChatGPT + 612 do Claude.ai + fontes web: usar CSVs de candidates/suggestions (`project_candidates.csv`, `project_suggestions.csv`) pra inferencia assistida por probabilidade
-4. **Atualizar o template** (`_template.qmd` secao 2.5) com o de/para pos-enrichment
-5. **Integrar no DuckDB** — view que faz LEFT JOIN automatico com enriched_projects
+A rodada 2 evoluiu de "esmiucar groups" para um modelo de camadas hierarquicas. Em vez de mover conversas entre groups (abordagem de overrides que se mostrou errada), o project_group permanece estavel e uma nova camada `topic` e atribuida dentro dele.
+
+Hierarquia: `group_type → project_group → topic (topic_type) → project (plataforma) → conversas`
+
+Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`
+Doc de processo: `docs/research/processo-dissecacao-topics.md`
+
+Progresso: 4/34 groups dissecados (02/abr/2026). Ver doc de processo para detalhes da evolucao conceitual.
+
+## 11. Proximos passos
+
+1. **Continuar dissecacao** — 30 groups pendentes. Priorizar os maiores e mais heterogeneos (Studies, Portfolio, Club Smiles)
+2. **Conversas orfas** — 146 do ChatGPT + 612 do Claude.ai + fontes web: usar topics ja mapeados + CSVs de candidates/suggestions pra inferencia assistida
+3. **Atualizar o template** (`_template.qmd` secao 2.5) com o de/para pos-enrichment
+4. **Integrar no DuckDB** — view que faz LEFT JOIN automatico com enriched_projects
+5. **Sankey** — visualizacao de fluxo group_type → project_group → topic quando a dissecacao tiver massa critica

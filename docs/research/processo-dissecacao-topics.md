@@ -1,0 +1,168 @@
+# O problema da categorização em camadas — registro de processo
+
+Data: 02/abr/2026
+Sessão: dissecação de project_groups e emergência do modelo de topics
+
+---
+
+## 1. O ponto de partida
+
+Ao final da rodada 1 de enrichment, tínhamos 34 `project_groups` — uma camada de normalização cross-plataforma que agrupava projetos equivalentes entre Claude.ai, ChatGPT, Claude Code, Codex e Gemini CLI. 166 mapeamentos individuais, cobertura de 60.8%. O campo `project` nativo de cada plataforma (pastas, paths, nomes de projeto) foi preservado; o `project_group` vivia acima como rótulo humano.
+
+A rodada 2 propunha duas etapas: (1) tipar os groups por natureza (projeto, tema, atividade...) e (2) dissecar os groups por dentro, conversa a conversa, verificando se o agrupamento fazia sentido ou se escondia heterogeneidade.
+
+A tipagem (etapa 1) foi relativamente direta — 34 groups receberam um `group_type`. A dissecação (etapa 2) é que revelou um problema conceitual que não estava claro antes de começar.
+
+## 2. O primeiro modelo: overrides e migrações
+
+A abordagem inicial para a dissecação foi pensar em termos de **correção**: se uma conversa estava no group errado, ela migrava para outro. O notebook foi estruturado com:
+
+- `dissection_overrides`: dicionário conversation_id → novo group
+- `group_renames`: renomear groups inteiros
+- `groups_extintos`: groups cujas conversas foram todas redistribuídas
+
+O primeiro caso testado foi "Smiles, Whatsapp Interaction" — um group de multi-membership com apenas 2 conversas. Uma conversa era sobre WhatsApp analytics, outra sobre pesquisa para apresentação. Elas foram "migradas": uma para "Whatsapp Interaction", outra para um novo group "Smiles Research". O group original foi declarado extinto.
+
+Isso funcionou para 2 conversas. O modelo parecia razoável.
+
+## 3. O caso que quebrou o modelo
+
+O segundo caso foi "TCC Mercado Pet" — 16 conversas, todas do ChatGPT, projeto nativo "ESPM - Mercado Pet". Ao examinar conversa a conversa, dois clusters emergiram:
+
+- **ago/2023 (6 conversas)**: aulas de estatística da ESPM — o aluno colava chats de aula e pedia síntese, extração de referências, reformatação → topic: **Estatistica_ESPM**
+- **fev/2024 (9 conversas) + abr/2025 (1 conversa)**: tudo relacionado ao questionário do TCC — entender o instrumento, data wrangling (regex, fórmulas no Sheets), e revisão metodológica das possibilidades estatísticas para n=100 → topic: **Questionário Review - TCC Mercado Pet**
+
+A primeira tentativa de classificação tratou as 9 de fev/2024 como "core do TCC" — um topic separado do Questionário Review. Isso gerou uma linha "TCC Mercado Pet → TCC Mercado Pet" na tabela de decomposição, que era nonsense. Só depois de ver o dado na tabela ficou claro que as 9 conversas de fevereiro e a 1 de abril eram a mesma coisa: trabalho em cima do questionário. A separação em "core" vs "review" era artificial — todo o trabalho com o instrumento de pesquisa era Questionário Review.
+
+Essa correção tardia revelou mais uma camada do problema: **mesmo dentro de um case aparentemente simples, a classificação inicial pode estar errada, e só se percebe ao ver os dados na tabela**. O notebook como ferramenta de verificação — renderizar, olhar, corrigir — não é opcional.
+
+A tentativa de registrar os clusters no modelo de overrides gerou outros problemas:
+
+**Problema 1 — A hierarquia se rompia.** Se as 6 conversas de aula "migravam" para "Estatistica_ESPM", elas perdiam a ligação com "TCC Mercado Pet". No futuro, ao olhar por project_group, o TCC apareceria com 10 conversas em vez de 16. A informação de que as aulas de estatística foram feitas *no contexto* do TCC desaparecia.
+
+**Problema 2 — O TCC Mercado Pet não estava errado.** Diferente do caso Smiles (onde o multi-membership forçava duas conversas de natureza distinta para um mesmo rótulo), o agrupamento "TCC Mercado Pet" era correto. As 16 conversas *estavam* relacionadas ao TCC. O que faltava era uma camada mais fina que dissesse *o que* dentro do TCC cada conversa abordava.
+
+## 4. A confusão conceitual
+
+O que estava acontecendo era uma confusão entre duas operações fundamentalmente diferentes:
+
+**Operação A — Correção/Validação.** O project_group da rodada 1 estava errado ou era ambíguo. Conversas precisam ser movidas para o group correto. O grupo original pode deixar de existir. É o caso do "Smiles, Whatsapp Interaction".
+
+**Operação B — Decomposição semântica.** O project_group está correto, mas contém atividades/tópicos distintos que merecem rótulos próprios. As conversas não saem do group — ganham uma camada adicional de significado. É o caso do "TCC Mercado Pet".
+
+O modelo de overrides tratava ambas como a mesma coisa: mover conversas entre groups. Mas a Operação B não move nada — ela adiciona.
+
+## 5. O insight que unificou
+
+A virada conceitual veio de uma pergunta simples: **e se a gente não extinguir o "Smiles, Whatsapp Interaction"?**
+
+Se o group permanece como está (estável, nunca muda), a dissecação da Smiles se torna a mesma operação que a do TCC: abrir o group por dentro e atribuir tópicos. "Whatsapp Interaction" e "Smiles Research" não são destinos de migração — são *topics* dentro de "Smiles, Whatsapp Interaction".
+
+Isso eliminou a distinção entre Operação A e Operação B. Tudo é Operação B. O `project_group` é a camada estável da rodada 1 que nunca muda. A dissecação só adiciona a camada de `topic` por dentro.
+
+## 6. O modelo de topics
+
+A hierarquia resultante:
+
+```
+group_type        — natureza macro (projeto-academico, tema, smiles-projeto...)
+  project_group   — agrupamento cross-plataforma, estável (TCC Mercado Pet)
+    topic         — o que de fato estava sendo feito (Estatistica_ESPM)
+      topic_type  — natureza do topic (tema, atividade, exploring-ideas, grunt-work...)
+        project   — nome nativo da plataforma (ESPM - Mercado Pet)
+          chats   — conversas individuais
+```
+
+Regras operacionais:
+
+1. **project_group nunca muda.** É o resultado da rodada 1. Estável.
+2. **Toda conversa tem um topic.** Se não foi dissecada, `topic = project_group` (herança por default).
+3. **Cada topic tem um topic_type.** Topics herdados herdam o `group_type` do project_group.
+4. **Novos topics emergem da dissecação.** O pesquisador examina as conversas, decide o topic, registra no notebook.
+
+A diferença entre `group_type` e `topic_type` é de escopo: `group_type` descreve a natureza do project_group como um todo; `topic_type` descreve a natureza de cada atividade dentro dele. Um project_group tipado como "projeto-academico" pode conter topics de tipo "tema" (aulas de estatística) e "atividade" (revisão de questionário).
+
+## 7. As dificuldades técnicas
+
+Além do problema conceitual, a implementação trouxe fricções:
+
+**Multi-memberships quebravam consultas.** No parquet, "Smiles, Whatsapp Interaction" é uma string. Na explosão para análise (split por vírgula), ela vira "Smiles" e "Whatsapp Interaction" separados. O código de decomposição procurava o group no DataFrame explodido e não encontrava. Solução: usar o DataFrame do parquet original (antes da explosão) para localizar conversas de multi-memberships.
+
+**A tabela agregada escondia multi-memberships.** O "Mapa de tipos" concatenava project_groups por group_type usando vírgula — o mesmo separador que os multi-memberships usam no nome. "Obsidian Qualia Coding, Obsidian Mirror Plugin" é UM group, não dois. Solução: multi-memberships viram rows individuais na tabela, separados dos tipados que continuam concatenados.
+
+**Dados de plataforma ausentes.** Conversas do Claude.ai não têm campo `project` no export — a relação conversa↔projeto foi reconstruída manualmente na etapa anterior e vive em `conversation_projects`. A tabela de registro de topics precisava de fallback: se `project` é nulo, buscar em `conversation_projects`. Sem isso, conversas do Claude.ai apareciam sem a cadeia completa.
+
+**Ordem de apresentação.** A sequência natural de trabalho é: examinar, decidir, registrar, conferir. Mas no notebook a conferência precisa mostrar o mais recente primeiro (o que acabou de ser decidido), não o mais antigo. As tabelas foram invertidas (prepend em vez de append) para que novos itens apareçam no topo.
+
+## 8. O fluxo que emergiu
+
+Após várias iterações de layout e lógica, o notebook estabilizou numa estrutura de trabalho:
+
+1. **Dados** (code-fold): dicionários de `topic_assignments`, `topic_type_map`, `groups_dissecados`
+2. **Progresso**: X de Y project_groups dissecados, N topics explícitos
+3. **Mapa de tipos** (abas):
+   - *Por tipo (agregado)*: group_type → project_groups concatenados
+   - *Checklist*: uma row por project_group, pendentes no topo, dissecados em verde
+4. **Resultados da dissecação** (abas):
+   - *Decomposição*: visão macro — group_type → project_group → topic (topic_type), contagem, percentual
+   - *Registro*: visão micro — cada conversa com cadeia completa (título, source, project plataforma, project_group, topic, topic_type)
+
+O fluxo de trabalho para dissecar um group:
+
+1. Pesquisador escolhe um group na checklist
+2. Na conversa com a AI, examina as conversas uma a uma (conteúdo, contexto, período)
+3. Decide os topics e topic_types
+4. Registra nos dicionários do notebook
+5. Renderiza e confere nas duas abas de resultados
+6. Group aparece como "dissecado" na checklist
+
+## 9. O ciclo — por que foi tão difícil chegar aqui
+
+O que torna esta sessão relevante como registro de processo não é o modelo final (que, visto de fora, é simples: uma hierarquia de 4 camadas). É a quantidade de voltas que foram necessárias para chegar nele. A dificuldade não era técnica — era conceitual. E ela se manifestava como um ciclo que se repetia:
+
+**Decidir → implementar → ver o resultado → perceber que está errado → voltar.**
+
+Cada volta parecia resolver o problema, mas revelava uma nova premissa errada que estava invisível até aquele momento. Não é que as decisões fossem irrefletidas — elas faziam sentido no momento. O problema é que categorizar dados reais é um ato de descoberta, não de execução. O pesquisador não sabe como os dados se organizam até tentar organizá-los. E cada tentativa muda o entendimento do que "organizar" significa.
+
+Exemplos concretos do ciclo nesta sessão:
+
+1. **Começou com "tipagem" dos groups guarda-chuva.** A AI entendeu como renomeação e alterou nomes no parquet, nos de/para do notebook, nos docs. Tudo errado — era só adicionar um type, não renomear. Revert completo.
+
+2. **Modelo de overrides parecia funcional** após o caso Smiles (2 conversas migradas, group extinto). Aplicou ao TCC e apareceu "TCC Mercado Pet → TCC Mercado Pet" na tabela — nonsense que revelou que migração não era a operação certa.
+
+3. **Separou correção (Smiles) de decomposição (TCC)** como duas operações distintas. Gerou complexidade no código (dois tipos de override, groups extintos, migrações). Até perceber: e se não extinguir nada? Se tudo for decomposição? A unificação simplificou tudo.
+
+4. **Implementou o modelo de topics** com herança (conversas não listadas herdam topic = project_group). Parecia elegante. Dissecou o Heatmap (15 conversas, topic único) e nenhuma apareceu na tabela de registro — porque nenhuma estava no dict. O conceito de "herança" era teoricamente correto mas operacionalmente invisível. Toda conversa dissecada precisa estar no dict, ponto.
+
+5. **Classificou 9 conversas do TCC como "core"** (topic = TCC Mercado Pet, topic_type = projeto-academico). Ao ver na tabela: 9 linhas de "projeto-academico" ao lado de 1 "Questionário Review". Estava errado — as 9 eram trabalho com o questionário também. Reclassificou.
+
+6. **Cada tabela nova expunha um furo.** Adicionar a coluna "project (plataforma)" mostrou que conversas do Claude.ai ficavam sem dado — precisou de fallback no conversation_projects. Adicionar "group_type" na decomposição mostrou que multi-memberships não tinham tipo — precisou de label "multi-membership". A tabela agregada concatenava multi-memberships com vírgula, que é o mesmo separador do nome deles — precisou separar em rows individuais.
+
+O padrão subjacente: **o pesquisador só consegue articular o que quer depois de ver o que não quer.** A tabela renderizada é o espelho. Sem ela, a decisão fica no abstrato e parece correta. Com ela, as inconsistências saltam. É por isso que o ciclo decidir → implementar → ver → corrigir não é ineficiência — é o método. A categorização de dados qualitativos multi-plataforma não tem atalho. A clareza é produto da iteração, não premissa dela.
+
+A AI neste processo teve um papel ambíguo. Por um lado, acelerava a implementação (montar tabelas, renderizar, buscar dados). Por outro, introduzia suas próprias premissas (herança por default, overrides como modelo, separar "core" do TCC) que geravam voltas adicionais. O pesquisador precisava corrigir tanto os dados quanto a AI — duas camadas de alinhamento simultâneo. A sessão durou horas não porque o trabalho era volumoso (4 groups, 38 conversas), mas porque cada decisão abria uma negociação sobre *como* o trabalho deveria ser feito.
+
+## 10. O que ficou como aprendizado
+
+**A estrutura dos dados multi-plataforma é inerentemente caótica.** Cada plataforma tem sua própria noção de "projeto" (pasta, path, tag nativa, ou simplesmente nada). A normalização cross-plataforma (rodada 1) resolveu uma camada, mas revelou que dentro dos groups normalizados existe mais heterogeneidade do que o rótulo sugere.
+
+**O primeiro instinto foi corrigir — o certo era adicionar.** A lógica de "mover conversa de um group para outro" (overrides, migrações, extinções) era uma abordagem destrutiva que rompia a cadeia de proveniência. A conversa de aula de estatística *veio* do projeto ESPM - Mercado Pet no ChatGPT → *pertence* ao group TCC Mercado Pet → *é sobre* o topic Estatistica_ESPM. Cada camada é verdadeira simultaneamente. Apagar uma para "corrigir" outra perde informação.
+
+**O modelo só ficou claro depois de falhar — mais de uma vez.** A tentativa de usar overrides para o caso do TCC é que expôs o problema. "TCC Mercado Pet → TCC Mercado Pet" na tabela de decomposição foi o sinal de que o modelo não comportava o que estava acontecendo. Sem essa falha, a distinção entre correção e decomposição não teria emergido. E mesmo depois do modelo de topics estar implementado, a classificação inicial do TCC estava errada: 9 conversas foram tipadas como "core do TCC" quando na verdade eram todas sobre o questionário. Só ao ver a tabela renderizada — com "TCC Mercado Pet" como topic ao lado de "Questionário Review" — ficou óbvio que a separação era artificial. A correção exigiu voltar, reclassificar, e re-renderizar.
+
+**A visualização guia o pensamento — e expõe erros que o raciocínio verbal esconde.** A decisão de manter o "Smiles, Whatsapp Interaction" como group estável (em vez de extingui-lo) só surgiu ao ver a tabela de decomposição mostrando resultados inconsistentes. A classificação errada do TCC só foi percebida ao ver a tabela de registro com 9 linhas "TCC Mercado Pet / projeto-academico" que deveriam ser "Questionário Review". A cada iteração de layout — adicionar uma coluna, mover uma seção, criar uma aba — o modelo conceitual ficava mais claro. O notebook não é só registro; é ferramenta de pensamento e verificação.
+
+**Multi-memberships são cidadãos de segunda classe em todo o pipeline.** Aparecem como strings com vírgula que quebram em qualquer split, somem em qualquer explosão, e confundem qualquer concatenação. O tratamento deles precisou ser explícito em cada tabela: usar o DataFrame original (não explodido), separar em rows individuais na agregação, usar label "multi-membership" como tipo. Não é um edge case — são 4 groups que representam 207 conversas.
+
+## 11. Estado atual
+
+4 de 34 project_groups dissecados. 38 conversas com topic atribuído. A hierarquia `group_type → project_group → topic (topic_type) → project (plataforma) → conversas` está implementada e validada com 4 cases de complexidade crescente:
+
+- **Smiles, Whatsapp Interaction**: multi-membership, 2 conversas, 2 topics distintos (Whatsapp Interaction / projeto, Smiles Research / research-analysis-discussions)
+- **TCC Mercado Pet**: 16 conversas, 2 topics — Estatistica_ESPM / learning (6 convs de aulas) e Questionário Review - TCC Mercado Pet / research-analysis-discussions (10 convs). A classificação inicial em 3 topics (com "core do TCC" como terceiro) estava errada e foi corrigida após verificação visual na tabela de registro.
+- **Ernesto**: 5 conversas, 2 topics — Ernesto Business Thinking / exploring-ideas (3 convs) e Grunt Work / grunt-work (2 convs de formatação)
+- **Heatmap**: 15 conversas, topic único — Heatmap / deep-dive (mergulho autodirigido de 10 dias em nov/2024). Validou que groups homogêneos também precisam de todas as conversas no registro.
+
+Topic_types emergentes até agora: projeto, research-analysis-discussions, learning, exploring-ideas, grunt-work, deep-dive, projeto-academico.
+
+O fluxo está rodando liso. O próximo passo é continuar a dissecação group a group, acumulando topics e topic_types que darão corpo ao Sankey e à inferência de órfãs.

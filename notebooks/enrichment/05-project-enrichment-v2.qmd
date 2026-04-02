@@ -1,0 +1,1059 @@
+---
+title: "Enrichment — Project v2"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+from IPython.display import Markdown, HTML
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+```
+
+## 0. Salvar parquet — rodada 1
+
+O mapeamento de `project_group` foi construido inteiramente no [notebook de enrichment v1](04-project-enrichment.qmd) como listas Python. Aqui ele e persistido em `data/curated/enriched_projects.parquet` para que o consolidado geral e os demais notebooks possam consumi-lo.
+
+```{python}
+#| label: all-mappings
+#| code-summary: "Todos os de/para — 5 fontes"
+
+# ============================================================
+# CLAUDE.AI — via conversation_projects (linkagem manual)
+# ============================================================
+claude_depara = [
+    {"project_tag": "Hp Final Vamo Ve", "project_group": "Portfolio"},
+    {"project_tag": "My projects", "project_group": "Portfolio"},
+    {"project_tag": "Projects (2025 and OpenSource)", "project_group": "Portfolio"},
+    {"project_tag": "HP", "project_group": "Portfolio"},
+    {"project_tag": "Me, myself and I", "project_group": "Portfolio"},
+    {"project_tag": "my dbs", "project_group": "Portfolio"},
+    {"project_tag": "Teste novo", "project_group": "Portfolio"},
+    {"project_tag": "PKM-Ontolgy", "project_group": "Portfolio"},
+    {"project_tag": "MirrorNotes", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "Mirror Templates Plugin", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "Mirror Plugin Consolidate", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "Mirror Notes 2", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "New111111", "project_group": "Obsidian Mirror Plugin"},
+    {"project_tag": "DataLab UX/Frontend", "project_group": "DataLab GAS"},
+    {"project_tag": "DataLab", "project_group": "DataLab GAS"},
+    {"project_tag": "Livro - Terceira Onda - Alvin Toffler", "project_group": "Studies"},
+    {"project_tag": "The Quadruple Object - Graham Harman", "project_group": "Studies"},
+    {"project_tag": "Heatemaps", "project_group": "Studies"},
+    {"project_tag": "Data Government", "project_group": "Studies"},
+    {"project_tag": "talk about design ethics", "project_group": "Studies"},
+    {"project_tag": "Pandoc Chats", "project_group": "Studies"},
+    {"project_tag": "Ordem na Casa", "project_group": "Studies"},
+    {"project_tag": "Sicredi - Projeto", "project_group": "Sicredi"},
+    {"project_tag": "Sicredi Overview", "project_group": "Sicredi"},
+    {"project_tag": "Sicredi - Review do Review", "project_group": "Sicredi"},
+    {"project_tag": "Claude Code Context-Engeneering", "project_group": "CLI Exploration"},
+    {"project_tag": "Estiqye", "project_group": "Ernesto"},
+    {"project_tag": "Total Survey Quality Assessment (TSQA) V1", "project_group": "TQSA"},
+    {"project_tag": "Survey Quality", "project_group": "TQSA"},
+    {"project_tag": "Survey Quality - Project Consolidation", "project_group": "TQSA"},
+    {"project_tag": "Power Analysis - Trilha de Engajamento (Smiles)", "project_group": "TQSA"},
+    {"project_tag": "2025-10-27 - Onboarding Smiles & CX", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Week 01 - Onboarding Smiles & CX", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Priorização", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Onboarding Smiles", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Onboarding Pesquisas Smiles @ Qualtrics", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Revisão Smiles", "project_group": "Onboarding Smiles"},
+    {"project_tag": "Onboarding Môre", "project_group": "Onboarding Môre"},
+    {"project_tag": "UX-DS Especialist Analyst", "project_group": "Smiles, Whatsapp Interaction"},
+    {"project_tag": "Data-Wrangler Whatsapp", "project_group": "Whatsapp Interaction"},
+    {"project_tag": "Club Smiles - Analise Qualitativa", "project_group": "Club Smiles"},
+    {"project_tag": "Club", "project_group": "Club Smiles"},
+    {"project_tag": "beneficios", "project_group": "Club Smiles"},
+    {"project_tag": "club-sintese", "project_group": "Club Smiles"},
+    {"project_tag": "Club Questions", "project_group": "Club Smiles"},
+    {"project_tag": "Q4", "project_group": "Club Smiles"},
+    {"project_tag": "NLP", "project_group": "Club Smiles"},
+    {"project_tag": "Club++", "project_group": "Club Smiles"},
+    {"project_tag": "analise de clusters", "project_group": "Club Smiles"},
+    {"project_tag": "Observatório Compilation", "project_group": "Observatorio"},
+    {"project_tag": "Observatório (Content)", "project_group": "Observatorio"},
+    {"project_tag": "Analises NLP", "project_group": "Observatorio"},
+    {"project_tag": "DS02 - Estatística |", "project_group": "Estatistica e Teoria"},
+    {"project_tag": "Cientistica", "project_group": "Estatistica e Teoria"},
+    {"project_tag": "Isomorfismo", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "Transcript-Analyzer Project", "project_group": "Qualia Core (+transcript)"},
+    {"project_tag": "Perfils", "project_group": "Qualia Core (+transcript)"},
+    {"project_tag": "Qualia V3", "project_group": "Qualia Core (+transcript)"},
+    {"project_tag": "Qualia Framework", "project_group": "Qualia Core (+transcript)"},
+    {"project_tag": "ObsidianQDA", "project_group": "Obsidian Qualia Coding"},
+    {"project_tag": "QDA Codemirror", "project_group": "Obsidian Qualia Coding"},
+    {"project_tag": "Qualitative Plugin Code Consolidation", "project_group": "Obsidian Qualia Coding"},
+    {"project_tag": "QDA", "project_group": "Estapar"},
+    {"project_tag": "coderrr", "project_group": "Estapar"},
+    {"project_tag": "Prof. MM", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "QQ-Update", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "Ideário Mixed Projects", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "##", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "Integração Qualitativo e Quantitativo:", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "GT-QQ", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "QQ-Update 2", "project_group": "GT Mixed Analysis"},
+    {"project_tag": "MM-Researcher-Bot", "project_group": "GT Mixed Analysis"},
+]
+claude_tag_to_group = dict(zip(
+    [d["project_tag"] for d in claude_depara],
+    [d["project_group"] for d in claude_depara],
+))
+
+# ============================================================
+# CHATGPT — via conversations.project (nativo)
+# ============================================================
+gpt_depara = [
+    {"project": "Onboarding Smiles", "project_group": "Onboarding Smiles"},
+    {"project": "DESIGN ETHICS", "project_group": "Studies"},
+    {"project": "Portfolio", "project_group": "Portfolio"},
+    {"project": "Goomer", "project_group": "Portfolio"},
+    {"project": "Notion Project", "project_group": "Portfolio"},
+    {"project": "Knowledge Management", "project_group": "Portfolio"},
+    {"project": "Projects", "project_group": "Portfolio"},
+    {"project": "Transcript-Analyzer", "project_group": "Qualia Core (+transcript)"},
+    {"project": "Heatmaps & Cartography", "project_group": "Heatmap"},
+    {"project": "Caju - Design Principles", "project_group": "Caju"},
+    {"project": "Studies", "project_group": "Studies"},
+    {"project": "Briefing", "project_group": "Studies"},
+    {"project": "Unimed Seguros - Concept", "project_group": "Unimed Meiuca"},
+    {"project": "Sicredi - Redesign do Canais Digitais", "project_group": "Sicredi"},
+    {"project": "Eduzz - NPS 2024", "project_group": "Eduzz NPS"},
+    {"project": "ESPM - Mercado Pet", "project_group": "TCC Mercado Pet"},
+    {"project": "Print - Service Design", "project_group": "Print Meiuca"},
+    {"project": "Sicredi - Heuristic Evaluation IB+App", "project_group": "Sicredi"},
+    {"project": "Teste de Conceito", "project_group": "Sicredi"},
+    {"project": "Consolidação de Insights", "project_group": "Sicredi"},
+    {"project": "Sintetizador de Territórios", "project_group": "Sicredi"},
+    {"project": "Validação", "project_group": "Sicredi"},
+    {"project": "InDrive - Etnografia", "project_group": "Indrive Try"},
+    {"project": "Dasa", "project_group": "Dasa"},
+    {"project": "Statistics", "project_group": "Estatistica e Teoria"},
+    {"project": "Codificador", "project_group": "Estapar"},
+    {"project": "Coderr", "project_group": "Estapar, GT Mixed Analysis"},
+    {"project": "Escalonamento Conceitual", "project_group": "GT Mixed Analysis"},
+    {"project": "Categorizador", "project_group": "Estapar, GT Mixed Analysis"},
+    {"project": "Ernesto", "project_group": "Ernesto"},
+    {"project": "Programa Pesquisa Grounded Theory", "project_group": "GT Mixed Analysis"},
+    {"project": "My Project", "project_group": "Sicredi, GT Mixed Analysis"},
+    {"project": "Criador de Pesquisas Mixas", "project_group": "GT Mixed Analysis"},
+    {"project": "GT QuantiQual", "project_group": "GT Mixed Analysis"},
+    {"project": "MM Studies", "project_group": "GT Mixed Analysis"},
+    {"project": "MOSx QDA CodeMirror", "project_group": "Obsidian Qualia Coding"},
+    {"project": "MOSx QDA New", "project_group": "Obsidian Qualia Coding"},
+    {"project": "DataTransf Toolbox", "project_group": "DataLab GAS, Estapar, Eduzz NPS"},
+    {"project": "Data Cleaning Automate Sheets", "project_group": "DataLab GAS, Estapar, Eduzz NPS"},
+    {"project": "FGTS", "project_group": "Personal"},
+    {"project": "Personal", "project_group": "Personal"},
+    {"project": "\U0001f4a1Blog ideas", "project_group": "Personal"},
+    {"project": "MOSx", "project_group": "Personal"},
+    {"project": "Academics", "project_group": "Academics"},
+    {"project": "SENAC - Design Gráfico", "project_group": "Work and Jobs"},
+    {"project": "Work", "project_group": "Work and Jobs"},
+    {"project": "New CV", "project_group": "Work and Jobs"},
+]
+gpt_tag_to_group = dict(zip(
+    [d["project"] for d in gpt_depara],
+    [d["project_group"] for d in gpt_depara],
+))
+
+# ============================================================
+# GEMINI CLI — via conversations.project (path/hash)
+# ============================================================
+gcli_depara = [
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "2964ddf0a25cbdc09c48c04867749234edfc13aaeecdd997d79310a2f8bee4ba", "project_group": "Obsidian Qualia Coding"},
+    {"path": "afee4a93a229d79b89b500ed6c1c9e277d29ad352645e2b1a51696c54284247d", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/.claude-worktrees/whatsapp-ds-analytics/nostalgic-tharp", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/Desktop/AI Interaction Analysis", "project_group": "AI Interaction Analysis"},
+    {"path": "cda840e0e720502a86547f3ef35c09ae4dd279fddf2c53e4f050e2f2abc53d26", "project_group": "Observatorio"},
+    {"path": "f84117b2810323f028d02b448768084e3d41532f6a70eadecc54f49e906d1860", "project_group": "DeepVoC"},
+]
+gcli_path_to_group = dict(zip(
+    [d["path"] for d in gcli_depara],
+    [d["project_group"] for d in gcli_depara],
+))
+
+# ============================================================
+# CODEX — via conversations.project (path)
+# ============================================================
+codex_depara = [
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes", "project_group": "Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/qualia", "project_group": "Qualia Core (+transcript)"},
+    {"path": "/Users/mosx/Desktop/CHURN-AUTO", "project_group": "Club Smiles"},
+    {"path": "/Users/mosx/.claude-worktrees/whatsapp-ds-analytics/nostalgic-tharp", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/Desktop/notion-projects", "project_group": "Portfolio"},
+    {"path": "/Users/mosx/Desktop/DeepVoC", "project_group": "DeepVoC"},
+    {"path": "/Users/mosx/Desktop/observatorio-voc", "project_group": "Observatorio"},
+    {"path": "/Users/mosx/Desktop/AI Interaction Analysis", "project_group": "AI Interaction Analysis"},
+    {"path": "/Users/mosx/Desktop/local-workbench/obsidian", "project_group": "CLI Exploration"},
+    {"path": "/Users/mosx/Desktop", "project_group": "CLI Exploration"},
+]
+codex_path_to_group = dict(zip(
+    [d["path"] for d in codex_depara],
+    [d["project_group"] for d in codex_depara],
+))
+
+# ============================================================
+# CLAUDE CODE — via conversations.project (path) + overrides
+# ============================================================
+cc_depara = [
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-resources-old", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/copy-of-uxr-resources", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/create-markdown-file", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-resources", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/gmail-tasks", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-utils", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/gas-workbench/uxr-maze", "project_group": "DataLab GAS"},
+    {"path": "/Users/mosx/Desktop/local-workbench/whats-le", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/Desktop/local-workbench/REVIEW/Backup/whatsapp-ds-analytics", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/.claude-worktrees/whatsapp-ds-analytics/nostalgic-tharp", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/Desktop/whatsapp-interaction-analysis", "project_group": "Whatsapp Interaction"},
+    {"path": "/Users/mosx/Desktop/yt-nblm-skill", "project_group": "Youtube_Gemini Skill"},
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main/historico/mirror-ui", "project_group": "Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes/demo", "project_group": "Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes/.worktrees/margin-panel-fix", "project_group": "Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes", "project_group": "Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main/.obsidian/plugins/settingsPlugin", "project_group": "Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/local-workbench/My PROJECTS/Mixed methods", "project_group": "GT Mixed Analysis"},
+    {"path": "/Users/mosx/Desktop/local-workbench/My PROJECTS/Mixed methods/2025-05-27 Mixed Methods - Data Transformation", "project_group": "GT Mixed Analysis"},
+    {"path": "/Users/mosx/Desktop/AI Interaction Analysis", "project_group": "AI Interaction Analysis"},
+    {"path": "/Users/mosx/Desktop/obsidian-e2e-visual-test-kit", "project_group": "obsidian-e2e-visual-test-kit"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugin-e2e", "project_group": "obsidian-e2e-visual-test-kit"},
+    {"path": "/Users/mosx/Downloads/qualia-workflow", "project_group": "Qualia Core (+transcript)"},
+    {"path": "/Users/mosx/Desktop/qualia", "project_group": "Qualia Core (+transcript)"},
+    {"path": "/Users/mosx/Desktop/DeepVoC", "project_group": "DeepVoC"},
+    {"path": "/Users/mosx/Desktop/notion-projects/projects", "project_group": "Portfolio"},
+    {"path": "/Users/mosx/Desktop/notion-projects/.archaeologist", "project_group": "Portfolio"},
+    {"path": "/Users/mosx/Desktop/notion-projects", "project_group": "Portfolio"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding/.obsidian/plugins/qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/code-maker_v2", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/qualia-coding/.obsidian/plugins/qualia-coding/docs", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main/historico/qda/timeline", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/.claude/plans", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main", "project_group": "Obsidian Qualia Coding"},
+    {"path": "/Users/mosx/Desktop/obsidian-plugins-workbench", "project_group": "Obsidian Qualia Coding, Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop/observatorio-voc", "project_group": "Observatorio"},
+    {"path": "/Users/mosx/Desktop/local-workbench/obsidian/_my-vaults/Obsidian Local Vaults Exploration/MOsX", "project_group": "Obsidian Vault Exploration"},
+    {"path": "/Users/mosx", "project_group": "Obsidian Qualia Coding, Obsidian Mirror Plugin"},
+    {"path": "/Users/mosx/Desktop", "project_group": "CLI Exploration"},
+]
+cc_path_to_group = dict(zip(
+    [d["path"] for d in cc_depara],
+    [d["project_group"] for d in cc_depara],
+))
+
+# Overrides por conversation_id (paths raiz com conteudo misto)
+cc_conv_overrides = {
+    "659dbb33-b3d0-4aa9-a06f-bdf9e45e463b": "Personal",
+    "c9e83ce1-904c-44d4-a6fe-2b5f60313422": "CLI Exploration",
+    "c0179616-3262-4b74-be41-3b17c472c81b": "DataLab GAS",
+    "1b9d509f-73ce-4eac-b34a-86d74f2b6c83": "CLI Exploration",
+    "3460817a-b425-4a88-b926-54a89c368fd2": "Personal",
+    "cdb18fcc-015c-47f0-9ec0-8ff3ac6f9cbb": "CLI Exploration",
+    "71ed36ce-73eb-49a2-9ac1-fb4d1589eb0f": "Portfolio",
+    "c7274f86-3de2-4ea1-bccd-42c1d12aa3d7": "Portfolio",
+    "b5ec8463-9caa-47f5-9633-ee9e9ccacaec": "Portfolio",
+    "849a2730-4130-4ffb-84d2-e5d058cf22e5": "Portfolio",
+    "0cc03359-004b-41a1-9f7d-f18ff6e21935": "Portfolio",
+    "5eef1203-dbbf-43c9-b2d9-1c5ea4438561": "Portfolio",
+    "30744752-ae5f-4c97-a563-3e9bb49e198d": "CLI Exploration",
+    "81c4139f-880d-48c9-8e54-e4ffc6572cab": "Portfolio",
+    "f546f17c-912c-4248-a03b-61bb46e8c479": "CLI Exploration",
+    "7cff13da-85e2-4beb-a288-7f0bf83368b8": "CLI Exploration",
+    "f56e0ccc-9d72-4b69-943e-716d5b2a5c8d": "CLI Exploration",
+    "ae690100-daec-4c6f-8a7f-2f620da54632": "Obsidian Vault Exploration",
+    "b3b51b0d-0af7-4519-b289-b792ffb1c262": "CLI Exploration",
+    "19dd4c9e-98b8-4fab-8331-f688d398c6de": "CLI Exploration",
+    "096f4512-5025-42fe-b255-54fd88849dca": "Personal",
+    "566f7b1f-267f-450e-9258-8091d15dcadf": "Obsidian Qualia Coding, Obsidian Mirror Plugin",
+    "095e6994-e5ea-4204-b481-08f4a5ed82e0": "Portfolio",
+    "5125d746-121e-42f0-8c35-26722a6b2609": "Personal",
+    "cc8c5bdf-a918-4018-b5ee-557414f3bf12": "CLI Exploration",
+}
+
+display(Markdown("Mapeamentos carregados."))
+```
+
+```{python}
+#| label: build-parquet
+#| code-summary: "Gerar enriched_projects.parquet"
+
+rows = []
+
+# --- Claude.ai: via conversation_projects ---
+claude_convs = db.query("""
+    SELECT cp.conversation_id, cp.project_tag
+    FROM conversation_projects cp
+    JOIN conversations c ON cp.conversation_id = c.conversation_id
+    WHERE c.source = 'claude_ai' AND cp.tagged_by = 'claude_ai_native'
+""")
+for _, r in claude_convs.iterrows():
+    group = claude_tag_to_group.get(r["project_tag"])
+    if group:
+        rows.append({
+            "conversation_id": r["conversation_id"],
+            "project_group": group,
+            "method": "manual_linkage",
+        })
+
+# --- ChatGPT: via conversations.project ---
+gpt_convs = db.query("""
+    SELECT conversation_id, project
+    FROM conversations
+    WHERE source = 'chatgpt' AND project IS NOT NULL
+""")
+for _, r in gpt_convs.iterrows():
+    group = gpt_tag_to_group.get(r["project"])
+    if group:
+        rows.append({
+            "conversation_id": r["conversation_id"],
+            "project_group": group,
+            "method": "native_project",
+        })
+
+# --- Claude Code: human_ai only ---
+cc_convs = db.query("""
+    SELECT conversation_id, project, parent_session_id
+    FROM conversations
+    WHERE source = 'claude_code' AND project IS NOT NULL
+      AND interaction_type = 'human_ai'
+""")
+for _, r in cc_convs.iterrows():
+    cid = r["conversation_id"]
+    # 1. Override por conversation_id
+    if cid in cc_conv_overrides:
+        rows.append({
+            "conversation_id": cid,
+            "project_group": cc_conv_overrides[cid],
+            "method": "conversation_override",
+        })
+    else:
+        # 2. Mapear por path
+        group = cc_path_to_group.get(r["project"])
+        if group:
+            rows.append({
+                "conversation_id": cid,
+                "project_group": group,
+                "method": "path_mapping",
+            })
+
+# --- Codex: via conversations.project ---
+codex_convs = db.query("""
+    SELECT conversation_id, project
+    FROM conversations
+    WHERE source = 'codex' AND project IS NOT NULL
+""")
+for _, r in codex_convs.iterrows():
+    group = codex_path_to_group.get(r["project"])
+    if group:
+        rows.append({
+            "conversation_id": r["conversation_id"],
+            "project_group": group,
+            "method": "path_mapping",
+        })
+
+# --- Gemini CLI: via conversations.project ---
+gcli_convs = db.query("""
+    SELECT conversation_id, project
+    FROM conversations
+    WHERE source = 'gemini_cli' AND project IS NOT NULL
+""")
+for _, r in gcli_convs.iterrows():
+    group = gcli_path_to_group.get(r["project"])
+    if group:
+        rows.append({
+            "conversation_id": r["conversation_id"],
+            "project_group": group,
+            "method": "path_mapping",
+        })
+
+# --- Salvar ---
+df_enriched = pd.DataFrame(rows)
+parquet_path = curated_dir / "enriched_projects.parquet"
+df_enriched.to_parquet(parquet_path, index=False)
+
+# Resumo
+by_method = df_enriched["method"].value_counts().reset_index()
+by_method.columns = ["method", "conversas"]
+n_groups = df_enriched["project_group"].apply(lambda x: x.split(", ")).explode().nunique()
+
+display(Markdown(f"**Salvo em** `data/curated/enriched_projects.parquet`"))
+display(Markdown(f"**{len(df_enriched):,} conversas** mapeadas em **{n_groups} project_groups**"))
+display(by_method.style.hide(axis="index"))
+```
+
+## 1. Visao geral — project_groups da rodada 1
+
+```{python}
+#| label: load-enriched
+#| code-summary: "Carregar parquet e juntar com conversations"
+
+df_proj = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+
+# Explodir multi-groups pra contagem correta
+proj_rows = []
+for _, r in df_proj.iterrows():
+    for g in r["project_group"].split(", "):
+        proj_rows.append({
+            "conversation_id": r["conversation_id"],
+            "project_group": g.strip(),
+            "method": r["method"],
+        })
+df_exploded = pd.DataFrame(proj_rows)
+
+# Juntar com conversations pra pegar source, datas, message_count
+convs = db.query("""
+    SELECT conversation_id, source, title,
+        created_at, updated_at, message_count,
+        interaction_type
+    FROM conversations
+""")
+
+df_full = df_exploded.merge(convs, on="conversation_id", how="left")
+
+# Filtrar human_ai pra contagens
+df_human = df_full[df_full["interaction_type"] == "human_ai"].copy()
+```
+
+::: {.panel-tabset}
+
+### Por quantidade
+
+```{python}
+#| label: overview-qty
+#| code-summary: "Project groups por quantidade de conversas"
+#| column: screen-inset
+
+overview = df_human.groupby("project_group").agg(
+    conversas=("conversation_id", "nunique"),
+    mensagens=("message_count", "sum"),
+    fontes=("source", "nunique"),
+    plataformas=("source", lambda x: ", ".join(sorted(x.unique()))),
+    inicio=("created_at", "min"),
+    fim=("updated_at", "max"),
+).reset_index()
+
+overview["inicio"] = overview["inicio"].dt.strftime("%Y-%m-%d")
+overview["fim"] = overview["fim"].dt.strftime("%Y-%m-%d")
+overview["mensagens"] = overview["mensagens"].astype(int)
+overview = overview.sort_values("conversas", ascending=False).reset_index(drop=True)
+
+s = overview.style.hide(axis="index").format({
+    "conversas": "{:,}",
+    "mensagens": "{:,}",
+})
+display(HTML(s.to_html()))
+```
+
+### Por data
+
+```{python}
+#| label: overview-date
+#| code-summary: "Project groups por data de inicio"
+#| column: screen-inset
+
+overview_date = overview.sort_values("inicio").reset_index(drop=True)
+
+s2 = overview_date.style.hide(axis="index").format({
+    "conversas": "{:,}",
+    "mensagens": "{:,}",
+})
+display(HTML(s2.to_html()))
+```
+
+### Por fonte
+
+```{python}
+#| label: overview-source
+#| code-summary: "Project groups — breakdown por fonte"
+#| column: screen-inset
+
+pivot = df_human.groupby(["project_group", "source"]).agg(
+    n=("conversation_id", "nunique"),
+).reset_index().pivot_table(
+    index="project_group", columns="source", values="n", fill_value=0
+).astype(int)
+
+pivot["total"] = pivot.sum(axis=1)
+pivot = pivot.sort_values("total", ascending=False)
+
+display(HTML(pivot.style.format("{:,}").to_html()))
+```
+
+### Timeline
+
+```{python}
+#| label: dots-timeline
+#| code-summary: "Timeline com pontos — atividade real por dia"
+#| column: screen-inset
+
+import plotly.express as px
+import plotly.graph_objects as go
+
+# Ordenar groups pela data de inicio
+group_order = overview.sort_values("inicio")["project_group"].tolist()
+
+fig_dots = go.Figure()
+
+colors = px.colors.qualitative.Plotly + px.colors.qualitative.Set2 + px.colors.qualitative.Pastel
+for i, group in enumerate(group_order):
+    gdata = df_human[df_human["project_group"] == group].copy()
+    gdata["data"] = gdata["created_at"].dt.date
+    dates = gdata["data"].sort_values()
+    color = colors[i % len(colors)]
+
+    # Linha fina do inicio ao fim
+    fig_dots.add_trace(go.Scatter(
+        x=[dates.min(), dates.max()],
+        y=[group, group],
+        mode="lines",
+        line=dict(color=color, width=3),
+        showlegend=False,
+        hoverinfo="skip",
+    ))
+
+    # Pontos por dia
+    by_day = gdata.groupby("data").agg(n=("conversation_id", "nunique")).reset_index()
+    fig_dots.add_trace(go.Scatter(
+        x=by_day["data"],
+        y=[group] * len(by_day),
+        mode="markers",
+        marker=dict(color=color, size=by_day["n"].clip(upper=15) + 8, opacity=0.75),
+        name=group,
+        showlegend=False,
+        text=by_day["n"].apply(lambda n: f"{n} conversa{'s' if n > 1 else ''}"),
+        hovertemplate="%{x|%d/%b/%Y}<br>%{text}<extra></extra>",
+    ))
+
+fig_dots.update_yaxes(title="", categoryorder="array", categoryarray=list(reversed(group_order)))
+fig_dots.update_xaxes(title="")
+fig_dots.update_layout(
+    title="Atividade real por dia — project_groups (human_ai, 5 fontes)",
+    height=max(600, len(group_order) * 45),
+    width=None,
+    autosize=True,
+    margin=dict(l=10, r=10, t=40, b=10),
+    plot_bgcolor="rgba(245,245,245,0.3)",
+)
+fig_dots.show()
+```
+
+:::
+
+## 2. Rodada 2 — tipologia e dissecacao dos groups
+
+A rodada 2 tem duas etapas:
+
+**Etapa 1 — Tipagem.** A rodada 1 criou 34 `project_group`, mas nem todos sao a mesma coisa. **Obsidian Qualia Coding** e um projeto com escopo e entregas; **Studies** e um fio intelectual recorrente sem deliverable unico. A tipagem adiciona uma coluna `group_type` que classifica a natureza de cada group. Groups com tipo claro sao tipados diretamente. Groups ambiguos ficam pendentes pra etapa 2.
+
+**Etapa 2 — Dissecacao.** Esmiucar os groups por dentro, conversa a conversa, atribuindo um `topic` a cada uma — o que de fato estava sendo feito naquela conversa. O `project_group` nao muda; o topic e uma camada interna que adiciona granularidade semantica. Conversas nao dissecadas herdam `topic = project_group` por default.
+
+A hierarquia resultante: `group_type → project_group → topic → conversations`. Essa arvore permite visualizacoes tipo **Sankey** (fluxo entre camadas) e a inferencia futura de orfas (atribuir conversas sem projeto a topics ja mapeados).
+
+O pesquisador escolhe quais groups dissecar a cada rodada, abrindo conversa a conversa pra decidir o topic de cada uma.
+
+Tipos emergentes (evoluiram durante a classificacao):
+
+- **macro-projeto** — projeto grande, longa duracao, multiplas frentes
+- **org-projeto** — projeto dentro de organizacao/cliente, multiplas frentes
+- **smiles-projeto** — projeto dentro do contexto Smiles
+- **projeto** — escopo definido, entrega(s) concreta(s)
+- **projeto-academico** — projeto com entrega academica (TCC, paper, etc.)
+- **micro-projeto** — projeto pontual, curta duracao, escopo pequeno
+- **exploracao** — sessoes exploratorias, testes, sem projeto definido
+- **atividade** — tarefa ou processo recorrente, sem deliverable unico
+- **tema** — fio intelectual ou area de interesse recorrente
+- *(outros tipos podem surgir)*
+
+### 2.1 Etapa 1 — Tipagem
+
+```{python}
+#| label: group-types
+#| code-summary: "Classificacao de tipo por group"
+
+# Dados pra cada group: convs, msgs, fontes, periodo, titulos amostra
+group_summary = df_human.groupby("project_group").agg(
+    conversas=("conversation_id", "nunique"),
+    mensagens=("message_count", "sum"),
+    fontes=("source", "nunique"),
+    plataformas=("source", lambda x: ", ".join(sorted(x.unique()))),
+    inicio=("created_at", "min"),
+    fim=("updated_at", "max"),
+).reset_index()
+
+group_summary["inicio"] = group_summary["inicio"].dt.strftime("%Y-%m-%d")
+group_summary["fim"] = group_summary["fim"].dt.strftime("%Y-%m-%d")
+group_summary["mensagens"] = group_summary["mensagens"].astype(int)
+group_summary = group_summary.sort_values("conversas", ascending=False).reset_index(drop=True)
+
+# Amostra de titulos por group (ate 5, unicos)
+titles_sample = df_human.groupby("project_group")["title"].apply(
+    lambda x: x.dropna().drop_duplicates().head(5).tolist()
+).reset_index()
+titles_sample.columns = ["project_group", "titulos_amostra"]
+
+group_summary = group_summary.merge(titles_sample, on="project_group", how="left")
+group_summary["titulos_amostra"] = group_summary["titulos_amostra"].apply(
+    lambda lst: "<br>".join(f"• {t[:80]}" for t in lst) if isinstance(lst, list) else ""
+)
+
+# ============================================================
+# CLASSIFICACAO DE TIPO — preenchido pelo pesquisador
+# ============================================================
+group_type_map = {
+    # --- classificados ---
+    "obsidian-e2e-visual-test-kit": "micro-projeto",
+    "Youtube_Gemini Skill": "micro-projeto",
+    "Obsidian Qualia Coding": "projeto",
+    "Obsidian Mirror Plugin": "projeto",
+    "Sicredi": "macro-projeto",
+    "Caju": "projeto",
+    "Dasa": "org-projeto",
+    "Qualia Core (+transcript)": "projeto",
+    "Eduzz NPS": "projeto",
+    "Indrive Try": "projeto",
+    "Estapar": "projeto",
+    "Print Meiuca": "projeto",
+    "Whatsapp Interaction": "projeto",
+    "Unimed Meiuca": "projeto",
+    "AI Interaction Analysis": "projeto",
+    "GT Mixed Analysis": "tema",
+    "Estatistica e Teoria": "tema",
+    "Heatmap": "tema",
+    "DataLab GAS": "macro-projeto",
+    "Onboarding Smiles": "atividade",
+    "Onboarding Môre": "atividade",
+    "Ernesto": "tema",
+    "TQSA": "smiles-projeto",
+    "Club Smiles": "smiles-projeto",
+    "Observatorio": "smiles-projeto",
+    "DeepVoC": "smiles-projeto",
+    "TCC Mercado Pet": "projeto-academico",
+    "CLI Exploration": "exploracao",
+    "Obsidian Vault Exploration": "exploracao",
+    "Studies": "studies-research-topics",
+    "Academics": "studies-research-topics",
+
+    "Portfolio": "portfolio",
+    "Personal": "personal",
+    "Work and Jobs": "work-and-jobs",
+    "Smiles, Whatsapp Interaction": "smiles-projeto",
+}
+
+# Mostrar progresso
+n_classified = len(group_type_map)
+n_total = group_summary.shape[0]
+display(Markdown(f"**Progresso:** {n_classified} de {n_total} groups classificados"))
+
+if group_type_map:
+    classified_df = pd.DataFrame([
+        {"project_group": k, "group_type": v}
+        for k, v in group_type_map.items()
+    ])
+    # Juntar com contagem de conversas
+    counts = df_human.groupby("project_group")["conversation_id"].nunique().reset_index()
+    counts.columns = ["project_group", "conversas"]
+    classified_df = classified_df.merge(counts, on="project_group", how="left")
+```
+
+::: {.panel-tabset}
+
+### Por tipo
+
+```{python}
+#| label: group-types-by-type
+#| code-summary: "Classificados — sort por group_type"
+
+by_type = classified_df.sort_values(["group_type", "conversas"], ascending=[True, False]).reset_index(drop=True)
+display(HTML(by_type.style.hide(axis="index").format({"conversas": "{:,}"}).to_html()))
+```
+
+### Por conversas
+
+```{python}
+#| label: group-types-by-convs
+#| code-summary: "Classificados — sort por conversas"
+
+by_convs = classified_df.sort_values("conversas", ascending=False).reset_index(drop=True)
+display(HTML(by_convs.style.hide(axis="index").format({"conversas": "{:,}"}).to_html()))
+```
+
+:::
+
+```{python}
+#| label: pending-types
+#| code-summary: "Groups pendentes de classificacao"
+
+if group_type_map:
+    # Filtrar pendentes: ignorar fragmentos de multi-memberships (ex: "Smiles" vem de "Smiles, Whatsapp Interaction")
+    multi_fragments = set()
+    for pg in group_type_map.keys():
+        if ", " in pg:
+            for part in pg.split(", "):
+                multi_fragments.add(part.strip())
+    typed_or_fragment = set(group_type_map.keys()) | multi_fragments
+    pending = group_summary[~group_summary["project_group"].isin(typed_or_fragment)]
+    if len(pending) > 0:
+        display(Markdown(f"### Pendentes ({len(pending)})"))
+        s = pending[["project_group", "conversas", "plataformas", "titulos_amostra"]].style.hide(axis="index").format({
+            "conversas": "{:,}",
+        })
+        display(HTML(s.to_html(escape=False)))
+    else:
+        display(Markdown("**Todos os groups classificados!**"))
+else:
+    display(Markdown(f"*Nenhum group classificado ainda. {n_total} pendentes.*"))
+```
+
+### 2.2 Etapa 2 — Dissecacao
+
+O pesquisador abre cada group, examina as conversas por dentro, e atribui um `topic` a cada uma — o que de fato estava sendo feito naquela conversa. O `project_group` permanece intacto; o topic e uma camada semantica interna. Cada topic recebe um `topic_type` que descreve sua natureza (tema, atividade, projeto, etc.).
+
+Hierarquia resultante: `group_type → project_group → topic (topic_type) → conversations`.
+
+```{python}
+#| label: dissection-setup
+#| code-summary: "Preparar dados pra dissecacao"
+
+# Todas as conversas com project_group (pra abrir group por group)
+all_convs_with_group = df_human[["conversation_id", "project_group", "source", "title", "created_at", "message_count"]].copy()
+all_convs_with_group["created_at"] = all_convs_with_group["created_at"].dt.strftime("%Y-%m-%d")
+all_convs_with_group = all_convs_with_group.sort_values(["project_group", "created_at"])
+```
+
+```{python}
+#| label: topic-data
+#| code-summary: "Dados da dissecacao — assignments, types, groups"
+
+# ============================================================
+# TOPIC ASSIGNMENTS — decomposicao semantica dentro dos groups
+# ============================================================
+# Formato: conversation_id → topic
+# TODAS as conversas de groups dissecados entram aqui — popula a tabela de Registro
+
+topic_assignments = {
+    # --- Smiles, Whatsapp Interaction (2 convs → 2 topics) ---
+    "060ed7b1-30d6-4a0d-a541-33f9f36809e8": "Whatsapp Interaction",       # "Avaliação de projeto WhatsApp analytics"
+    "c290e00d-0399-4d7f-98ea-23019672614e": "Smiles Research",             # "Avaliação de pesquisa para apresentação"
+
+    # --- TCC Mercado Pet (7 de 16 convs recebem topic especifico, 9 herdam) ---
+    # ago/2023: aulas de estatistica ESPM
+    "45666ecc-83b8-4fd4-ae82-90dbed8a6137": "Estatistica_ESPM",            # "Sampling Methods and Calculators"
+    "c023e9f2-8148-442b-b124-74088295bdcd": "Estatistica_ESPM",            # "Survey Tools & Resources"
+    "062886de-a2fc-4231-9cc6-e33608a4dc39": "Estatistica_ESPM",            # "Statistics Chat Laughter"
+    "9a642cf8-5934-486e-a7c5-56a001283275": "Estatistica_ESPM",            # "Dúvidas sobre análise de dados"
+    "8c51a844-7de8-4bd3-8305-271bad892500": "Estatistica_ESPM",            # "Aula sobre dúvidas e agradecimentos"
+    "45edbd8b-b2a3-4207-9728-2dccc5940252": "Estatistica_ESPM",            # "Análise de Segmentação B2B"
+    # fev/2024: pesquisa de campo e data wrangling do questionario
+    "6f2b85ac-9c52-4d62-8ad9-e640739f8a06": "Questionário Review - TCC Mercado Pet",  # "Fluxo Avaliação Pet Shop"
+    "65be30f8-d9da-475e-9a2a-92f52ef691d7": "Questionário Review - TCC Mercado Pet",  # "Pesquisa Satisfação Pet Shops"
+    "06388574-af76-4c2c-99fd-0372f3765ee5": "Questionário Review - TCC Mercado Pet",  # "Pesquisa Mercado Pet."
+    "18078c06-3183-49f4-b926-228b440b3a86": "Questionário Review - TCC Mercado Pet",  # "Pesquisa de Mercado Pet."
+    "7a79f79b-1ff3-4a10-8c1e-449da8d482de": "Questionário Review - TCC Mercado Pet",  # "Planilha 4ª coluna condicional"
+    "818ddd16-e560-4bde-83cd-6db73cda9736": "Questionário Review - TCC Mercado Pet",  # "Extrair números com REGEX."
+    "98a2ef2e-770d-4b64-b340-c48fe06120c2": "Questionário Review - TCC Mercado Pet",  # "Alteração da fórmula: INDEX."
+    "70914106-34d4-47c2-9175-d8c2002459e3": "Questionário Review - TCC Mercado Pet",  # "Fórmula para Marcar Padrão"
+    "927b4c8c-0138-4593-ae1c-23136f3ee1fd": "Questionário Review - TCC Mercado Pet",  # "Regex extrai texto."
+    # abr/2025: revisao metodologica do questionario
+    "67ef1d1d-24a0-800c-be3e-9f4e80529ee2": "Questionário Review - TCC Mercado Pet",  # "Pesquisa Mercado Pet"
+
+    # --- Ernesto (5 convs → 3 Ernesto Business Thinking + 2 Grunt Work) ---
+    # chatgpt: consultoria estrategica pro cafe
+    "67a6510c-4530-800c-9a3c-6a7cea246100": "Ernesto Business Thinking",   # "Sumário de Desempenho RIX"
+    "67df9409-9ea0-800c-982a-1317433b74d4": "Ernesto Business Thinking",   # "Business Model Café Ernesto"
+    "68057729-ef08-800c-b437-c1a16bd7827e": "Ernesto Business Thinking",   # "Contribuições de Design Estratégico"
+    # claude_ai: formatacao de tabelas
+    "a4c24f88-25e2-4900-9109-55fabf84beaa": "Grunt Work",                  # "Revisão e correção da tabela markdown"
+    "16167039-8431-44e6-a0f2-96b5dcaee511": "Grunt Work",                  # "Corrigir formatação de tabelas markdown"
+
+    # --- Heatmap (15 convs → topic unico, deep-dive autodirigido nov/2024) ---
+    "67314c30-c654-800c-b8bd-6eb19bf2bc3c": "Heatmap",  # "História e Aplicações de Heatmaps"
+    "673149e2-5f34-800c-8d6c-16c6d4a8e513": "Heatmap",  # "História dos Heatmaps"
+    "6730f1fe-00d4-800c-8079-e63d15778fd1": "Heatmap",  # "Heatmaps e Cartografia"
+    "672f83dd-60a0-800c-8fef-0c8b9f27d47c": "Heatmap",  # "Genealogia do Heatmap"
+    "672aebf7-94e8-800c-86ab-7f9c78cb6a65": "Heatmap",  # "Estudo sobre heatmap"
+    "6729b2ed-e660-800c-8c8d-ff87117667ed": "Heatmap",  # "História de Cormac Kinney"
+    "672945d4-e7f0-800c-bb04-1e4ecc64f068": "Heatmap",  # "Pesquisa sobre Heatmaps"
+    "67294709-80a8-800c-af0b-259b53f358bd": "Heatmap",  # "Pesquisa sobre Heatmaps"
+    "67290ebd-a188-800c-a7a3-505b4f270628": "Heatmap",  # "Análise de Heatmaps Móveis"
+    "67283a45-c1b8-800c-ac3d-644ddb060048": "Heatmap",  # "Relação entre Heatmaps"
+    "67280bb5-5bf8-800c-bf37-915df12ed45d": "Heatmap",  # "Definição de heatmap aprimorada"
+    "6727f1cf-eb70-800c-beaa-9ac80ede3ea1": "Heatmap",  # "Epistemologia dos Heatmaps"
+    "6726b440-83b8-800c-b620-6cddc41d86f7": "Heatmap",  # "O que são heatmaps"
+    "6726861a-c7a8-800c-873b-f16ee7976a09": "Heatmap",  # "Agrupamento de tópicos sobre heatmaps"
+    "672685b5-42c4-800c-8556-f42250088515": "Heatmap",  # "Agrupamento de tópicos sobre heatmaps"
+}
+
+# --- Tipagem dos topics (natureza semantica de cada topic) ---
+topic_type_map = {
+    # Smiles, Whatsapp Interaction
+    "Whatsapp Interaction": "projeto",
+    "Smiles Research": "research-analysis-discussions",
+    # TCC Mercado Pet
+    "Estatistica_ESPM": "learning",
+    "Questionário Review - TCC Mercado Pet": "research-analysis-discussions",
+    # Heatmap (topic herdado = project_group, mas topic_type diferente do group_type)
+    "Heatmap": "deep-dive",
+    # Ernesto
+    "Ernesto Business Thinking": "exploring-ideas",
+    "Grunt Work": "grunt-work",
+}
+
+# --- Groups dissecados (ja revisados) ---
+groups_dissecados = [
+    "Smiles, Whatsapp Interaction",
+    "TCC Mercado Pet",
+    "Ernesto",
+    "Heatmap",
+]
+
+# Buscar project nativo e source
+native_projects = db.query("""
+    SELECT c.conversation_id, c.source, COALESCE(c.project, cp.project_tag) AS project
+    FROM conversations c
+    LEFT JOIN (
+        SELECT conversation_id, project_tag,
+            ROW_NUMBER() OVER (PARTITION BY conversation_id ORDER BY project_tag) AS rn
+        FROM conversation_projects
+    ) cp ON c.conversation_id = cp.conversation_id AND cp.rn = 1
+""")
+native_map = native_projects.set_index("conversation_id")
+
+# Progresso
+all_groups = sorted(df_proj["project_group"].unique())
+n_dissecados = len(groups_dissecados)
+
+display(Markdown(f"**Progresso:** {n_dissecados} de {len(all_groups)} project_groups dissecados, {len(topic_assignments)} topics explicitos atribuidos"))
+```
+
+#### Mapa de tipos
+
+Quais `project_group` pertencem a cada `group_type` (etapa 2.1). A aba **Checklist** mostra o progresso da dissecacao por group.
+
+::: {.panel-tabset}
+
+### Por tipo (agregado)
+
+```{python}
+#| label: type-map
+#| code-summary: "group_type → project_groups"
+#| column: screen-inset
+
+# Agrupar project_groups por type — usa df_proj (antes da explosao) pra incluir multi-memberships
+type_rows = []
+all_pg_proj = sorted(df_proj["project_group"].unique())
+for pg in all_pg_proj:
+    gt = group_type_map.get(pg, "multi-membership")
+    n = len(df_proj[df_proj["project_group"] == pg])
+    type_rows.append({"group_type": gt, "project_group": pg, "conversas": n})
+
+type_df = pd.DataFrame(type_rows).sort_values(["group_type", "conversas"], ascending=[True, False])
+
+# Agrupar pra exibicao: multi-memberships ficam como rows individuais, tipados sao concatenados
+is_multi = type_df["group_type"] == "multi-membership"
+typed_df = type_df[~is_multi]
+multi_df = type_df[is_multi]
+
+# Tipados: concatenar por group_type, com status de dissecacao
+type_summary = typed_df.groupby("group_type").agg(
+    project_groups=("project_group", lambda x: ", ".join(x)),
+    n_groups=("project_group", "count"),
+    n_dissec=("project_group", lambda x: sum(1 for g in x if g in groups_dissecados)),
+    total_convs=("conversas", "sum"),
+).reset_index().sort_values("total_convs", ascending=False)
+type_summary["status"] = type_summary.apply(lambda r: f"{r['n_dissec']}/{r['n_groups']}", axis=1)
+type_summary = type_summary[["group_type", "project_groups", "n_groups", "total_convs", "status"]]
+type_summary.columns = ["group_type", "project_groups", "groups", "conversas", "dissecados"]
+
+# Multi-memberships: uma row por group (nao concatenar — virgula no nome confunde)
+if len(multi_df) > 0:
+    multi_summary = multi_df[["group_type", "project_group", "conversas"]].copy()
+    multi_summary.columns = ["group_type", "project_groups", "conversas"]
+    multi_summary["groups"] = 1
+    multi_summary["dissecados"] = multi_summary["project_groups"].apply(lambda g: "1/1" if g in groups_dissecados else "0/1")
+    multi_summary = multi_summary[["group_type", "project_groups", "groups", "conversas", "dissecados"]]
+    type_summary = pd.concat([type_summary, multi_summary], ignore_index=True)
+
+def highlight_dissecados(val):
+    if not isinstance(val, str) or "/" not in val:
+        return ""
+    done, total = val.split("/")
+    if done == total:
+        return "color: #28a745"
+    elif int(done) > 0:
+        return "color: #d48806"
+    return ""
+
+display(HTML(type_summary.style.hide(axis="index").format({
+    "groups": "{:,}", "conversas": "{:,}",
+}).map(highlight_dissecados, subset=["dissecados"]).to_html()))
+```
+
+### Checklist
+
+```{python}
+#| label: type-checklist
+#| code-summary: "Checklist — status de dissecacao por project_group"
+#| column: screen-inset
+
+# Uma row por project_group — usa df_proj pra pegar multi-memberships
+all_pg = sorted(df_proj["project_group"].unique())
+checklist_rows = []
+for pg in all_pg:
+    gt = group_type_map.get(pg, "multi-membership")
+    n = len(df_proj[df_proj["project_group"] == pg])
+    status = "dissecado" if pg in groups_dissecados else "pendente"
+    checklist_rows.append({"group_type": gt, "project_group": pg, "conversas": n, "status": status})
+
+checklist_df = pd.DataFrame(checklist_rows)
+# Pendentes primeiro, depois por group_type e conversas desc
+checklist_df["_sort"] = checklist_df["status"].map({"pendente": 0, "dissecado": 1})
+checklist_df = checklist_df.sort_values(["_sort", "group_type", "conversas"], ascending=[True, True, False]).drop(columns="_sort")
+
+def highlight_status(val):
+    if val == "dissecado":
+        return "color: #28a745"
+    return ""
+
+display(HTML(checklist_df.style.hide(axis="index").format({
+    "conversas": "{:,}",
+}).map(highlight_status, subset=["status"]).to_html()))
+```
+
+:::
+
+#### Resultados da dissecacao
+
+Duas visoes do mesmo trabalho. **Decomposicao** mostra a visao macro: como cada group se abriu em topics, com contagem e percentual — a base pro Sankey. **Registro** mostra o detalhe: cada conversa individual com a cadeia completa desde a plataforma de origem.
+
+::: {.panel-tabset}
+
+### Decomposicao
+
+Visao Sankey-ready: `group_type → project_group → topic (topic_type)`. Topics herdados (topic = project_group, sem reclassificacao) tambem aparecem.
+
+```{python}
+#| label: decomposition-table
+#| code-summary: "Decomposicao — group_type → project_group → topic"
+#| column: screen-inset
+
+# Iterar em ordem reversa pra mostrar os mais recentes primeiro
+decomp_rows = []
+for g in reversed(groups_dissecados):
+    g_convs = df_proj[df_proj["project_group"] == g]["conversation_id"].unique()
+    total = len(g_convs)
+    gt = group_type_map.get(g, "—")
+    # Agrupar por topic, coletando sources e projects nativos
+    topic_data = {}
+    for cid in g_convs:
+        topic = topic_assignments.get(cid, g)
+        if topic not in topic_data:
+            topic_data[topic] = {"count": 0, "sources": set(), "projects": set()}
+        topic_data[topic]["count"] += 1
+        if cid in native_map.index:
+            topic_data[topic]["sources"].add(native_map.loc[cid, "source"])
+            proj = native_map.loc[cid, "project"]
+            if pd.notna(proj):
+                topic_data[topic]["projects"].add(proj)
+    for topic, d in sorted(topic_data.items(), key=lambda x: -x[1]["count"]):
+        tt = topic_type_map.get(topic, gt)
+        decomp_rows.append({
+            "source": ", ".join(sorted(d["sources"])),
+            "project (plataforma)": ", ".join(sorted(d["projects"])) if d["projects"] else "—",
+            "project_group": g,
+            "group_type": gt,
+            "topic": topic,
+            "topic_type": tt,
+            "conversas": d["count"],
+            "total_group": total,
+        })
+
+if decomp_rows:
+    decomp_df = pd.DataFrame(decomp_rows)
+    decomp_df["pct"] = (decomp_df["conversas"] / decomp_df["total_group"] * 100).round(1).apply(lambda x: f"{x:.0f}%")
+    display(HTML(decomp_df[["source", "project (plataforma)", "project_group", "group_type", "topic", "topic_type", "conversas", "pct"]].style.hide(axis="index").format({
+        "conversas": "{:,}",
+    }).set_properties(subset=["project_group"], **{"background-color": "#fff0f0"}).set_properties(subset=["topic"], **{"background-color": "#f0fff0"}).to_html()))
+else:
+    display(Markdown("*Nenhum group dissecado ainda.*"))
+```
+
+### Registro
+
+Cada conversa que recebeu um topic explicito (diferente do `project_group`), com a cadeia completa desde a plataforma. Conversas que herdaram `topic = project_group` nao aparecem aqui — ja estao na decomposicao.
+
+```{python}
+#| label: topic-detail
+#| code-summary: "Detalhe — conversas com topic explicito"
+#| column: screen-inset
+
+# Ordem reversa pra mostrar os mais recentes primeiro
+assign_rows = []
+for cid, topic in reversed(topic_assignments.items()):
+    title = convs[convs["conversation_id"] == cid]["title"].values
+    t = title[0] if len(title) > 0 else cid
+    old = df_proj[df_proj["conversation_id"] == cid]["project_group"].values
+    pg = old[0] if len(old) > 0 else "?"
+    src = native_map.loc[cid, "source"] if cid in native_map.index else "?"
+    proj = native_map.loc[cid, "project"] if cid in native_map.index else "?"
+    proj = proj if pd.notna(proj) else "—"
+    tt = topic_type_map.get(topic, "—")
+    assign_rows.append({"titulo": t, "source": src, "project (plataforma)": proj, "project_group": pg, "topic": topic, "topic_type": tt})
+assign_df = pd.DataFrame(assign_rows)
+display(HTML(assign_df.style.hide(axis="index").set_properties(subset=["project_group"], **{"background-color": "#fff0f0"}).set_properties(subset=["topic"], **{"background-color": "#f0fff0"}).to_html(escape=False)))
+```
+
+:::
+
+```{=html}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function(tab) {
+        tab.addEventListener('shown.bs.tab', function(event) {
+            const targetId = event.target.getAttribute('data-bs-target');
+            const tabPane = document.querySelector(targetId);
+            if (tabPane) {
+                tabPane.querySelectorAll('.js-plotly-plot').forEach(function(plot) {
+                    Plotly.Plots.resize(plot);
+                });
+            }
+        });
+    });
+});
+</script>
+```
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```

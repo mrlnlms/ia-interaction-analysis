@@ -173,3 +173,18 @@ Ao concluir qualquer tarefa, atualizar os docs afetados **no mesmo commit ou log
 **O que NAO duplicar:**
 - MEMORY nao repete o backlog. Se e tarefa, vai no `docs/backlog.md`.
 - MEMORY guarda *contexto* (decisoes, razoes, perfil), nao *estado* (o que falta fazer).
+
+## [TEMPORARIO] Dissecacao de project_groups — checklist de atualizacao
+
+Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group dissecado no notebook `05-project-enrichment-v2.qmd`, SEMPRE atualizar TODOS os artefatos abaixo no mesmo momento:
+
+1. **`topic_assignments`** — adicionar TODAS as conversas do group dissecado (conversation_id → topic). Mesmo que topic = project_group, a conversa entra. O dict popula a tabela de Registro — se nao esta no dict, nao aparece na tabela. **Adicionar no FINAL do dict** (as tabelas usam `reversed()` — ultimo no dict = primeiro na tabela).
+2. **`topic_type_map`** — adicionar topic → topic_type pra cada topic novo
+3. **`groups_dissecados`** — adicionar o group no FINAL da lista (mesma logica de reversed pra Decomposicao)
+4. **Verificar tabelas resultantes** — renderizar e confirmar que as 4 tabelas refletem as mudancas:
+   - Mapa de tipos > Por tipo (agregado) — coluna "dissecados" atualizada
+   - Mapa de tipos > Checklist — group marcado como "dissecado"
+   - Resultados > Decomposicao — novo group no topo (mais recente primeiro)
+   - Resultados > Registro — TODAS as conversas do group no topo
+
+**Remover esta secao quando a dissecacao estiver concluida.**
