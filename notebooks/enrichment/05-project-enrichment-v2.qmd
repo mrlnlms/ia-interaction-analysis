@@ -1042,6 +1042,19 @@ topic_assignments = {
     "df488dba-9b04-4b13-a4e4-105aa6ac76f1": "Sicredi - Portfolio Case",      # "Markdown document organization"
     "cc862e71-554f-4c62-b5cb-283ed69bd06a": "Sicredi - Portfolio Case",      # "Organizing content efficiently"
     "7f5b4367-1c2b-42bd-9862-7cdd9abb0ead": "Sicredi - Portfolio Case",      # "Document review and analysis"
+
+    # === YOUTUBE_GEMINI SKILL (1 conv) ===
+    "51556595-0bd0-46f3-9bf1-34785d472ddd": "Youtube_Gemini Skill",            # "radiant-crafting-bubble"
+
+    # === OBSIDIAN-E2E-VISUAL-TEST-KIT (1 conv) ===
+    "a259300e-932c-4607-869d-d96b8cec11a8": "obsidian-e2e-visual-test-kit",    # "lovely-floating-widget"
+
+    # === OBSIDIAN QUALIA CODING, OBSIDIAN MIRROR PLUGIN (162 convs — multi-membership) ===
+    # NOTA: 160 sessoes de 14/mar/2026 sao ghost/abortadas (1 msg vazia, path /Users/mosx).
+    # Multi-membership incorreto: soft-zooming-book trabalha em notion-projects, nao Obsidian.
+    # So 2 sessoes tem conteudo real.
+    "566f7b1f-267f-450e-9258-8091d15dcadf": "Notion Projects",                # "soft-zooming-book" (notion-projects)
+    "e4791747-c4c1-4c19-8394-54ed75991f61": "Obsidian Qualia Coding",          # "tingly-sleeping-mango" (obsidian-plugins-workbench)
 }
 
 # --- Tipagem dos topics (natureza semantica de cada topic) ---
@@ -1091,6 +1104,10 @@ topic_type_map = {
     "UX Metrics": "learning",
     "Kano Model": "learning",
     "GSheets Frequency Tables": "project",
+    "Youtube_Gemini Skill": "micro-project",
+    "obsidian-e2e-visual-test-kit": "micro-project",
+    "Notion Projects": "micro-project",
+    "Obsidian Qualia Coding": "project",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1332,6 +1349,13 @@ topic_secondary = {
     "df488dba-9b04-4b13-a4e4-105aa6ac76f1": "documentation",     # "Markdown document organization"
     "cc862e71-554f-4c62-b5cb-283ed69bd06a": "documentation",     # "Organizing content efficiently"
     "7f5b4367-1c2b-42bd-9862-7cdd9abb0ead": "documentation",     # "Document review and analysis"
+    # Youtube_Gemini Skill
+    "51556595-0bd0-46f3-9bf1-34785d472ddd": "claude-skills",     # "radiant-crafting-bubble"
+    # obsidian-e2e-visual-test-kit
+    "a259300e-932c-4607-869d-d96b8cec11a8": "obsidian-qualia-coding",  # "lovely-floating-widget"
+    # Obsidian Qualia Coding, Obsidian Mirror Plugin
+    "566f7b1f-267f-450e-9258-8091d15dcadf": "notion-projects",   # "soft-zooming-book"
+    "e4791747-c4c1-4c19-8394-54ed75991f61": "git-archaeologist",  # "tingly-sleeping-mango"
 }
 
 # --- Groups dissecados (ja revisados) ---
@@ -1342,6 +1366,9 @@ groups_dissecados = [
     "Heatmap",
     "Sicredi",
     "Estatistica e Teoria",
+    "Youtube_Gemini Skill",
+    "obsidian-e2e-visual-test-kit",
+    "Obsidian Qualia Coding, Obsidian Mirror Plugin",
 ]
 
 # Buscar project nativo e source

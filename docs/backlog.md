@@ -71,6 +71,9 @@ Dois tipos de enrichment com arquiteturas diferentes:
 - [ ] **project_group — rodada 3** — inferencia assistida pra conversas orfas (146 ChatGPT + 612 Claude.ai + 496 web) usando `project_candidates.csv` e `project_suggestions.csv`.
 - [ ] **Categorizar 606 conversas Claude.ai sem projeto** — CSV de candidatos em `data/processed/claude_ai_project_candidates.csv`. Curadoria manual usando URLs clicaveis. (parcialmente coberto pela rodada 1: 385 mapeadas via conversation_projects)
 
+**Bugs:**
+- [ ] **Claude Code parser: user messages ausentes em sessoes curtas** — 160 sessoes de 14/mar/2026 (path `/Users/mosx`) aparecem com 1 msg (so assistant) mas o JSONL raw contem a user message (ex: `9ec2c162...` tem "estou criando um overlay panel que fica na margem esquerda do editor..."). O parser nao extraiu o content do type `user` nessas sessoes. Afeta potencialmente outras sessoes curtas do Claude Code. Descoberto na dissecacao do group "Obsidian Qualia Coding, Obsidian Mirror Plugin".
+
 **Infra:**
 - [ ] **Criar `data/curated/`** como diretorio protegido pra anotacoes humanas. Pipeline le de la e mergeia no unified, nunca apaga.
 - [ ] **Passo de enrichment no pipeline** — pos-merge: (1) recalcular campos algoritmicos, (2) mergear anotacoes curadas de data/curated/ no unified.
