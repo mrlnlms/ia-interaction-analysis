@@ -72,7 +72,7 @@ Dois tipos de enrichment com arquiteturas diferentes:
 - [ ] **Categorizar 606 conversas Claude.ai sem projeto** — CSV de candidatos em `data/processed/claude_ai_project_candidates.csv`. Curadoria manual usando URLs clicaveis. (parcialmente coberto pela rodada 1: 385 mapeadas via conversation_projects)
 
 **Bugs:**
-- [ ] **Claude Code parser: user messages ausentes em sessoes curtas** — 160 sessoes de 14/mar/2026 (path `/Users/mosx`) aparecem com 1 msg (so assistant) mas o JSONL raw contem a user message (ex: `9ec2c162...` tem "estou criando um overlay panel que fica na margem esquerda do editor..."). O parser nao extraiu o content do type `user` nessas sessoes. Afeta potencialmente outras sessoes curtas do Claude Code. Descoberto na dissecacao do group "Obsidian Qualia Coding, Obsidian Mirror Plugin".
+- [x] **Claude Code parser: user messages ausentes em sessoes curtas** — Parser descartava user messages quando `content` era string direta (nao lista de blocos). Fix: 3 linhas em `src/parsers/claude_code.py`. Impacto: 238 sessoes human_ai corrigidas, 10.7k msgs recuperadas. Pipeline re-rodado, notebooks re-renderizados. Sessoes: 404 → 474 human_ai. Descoberto na dissecacao do group "Obsidian Qualia Coding, Obsidian Mirror Plugin".
 
 **Infra:**
 - [ ] **Criar `data/curated/`** como diretorio protegido pra anotacoes humanas. Pipeline le de la e mergeia no unified, nunca apaga.
