@@ -847,11 +847,6 @@ native_projects = db.query("""
 """)
 native_map = native_projects.set_index("conversation_id")
 
-# Progresso
-all_groups = sorted(df_proj["project_group"].unique())
-n_dissecados = len(groups_dissecados)
-
-display(Markdown(f"**Progresso:** {n_dissecados} de {len(all_groups)} project_groups dissecados, {len(topic_assignments)} topics explicitos atribuidos"))
 ```
 
 #### Mapa de tipos
@@ -902,19 +897,24 @@ if len(multi_df) > 0:
     multi_summary = multi_summary[["group_type", "project_groups", "groups", "conversas", "dissecados"]]
     type_summary = pd.concat([type_summary, multi_summary], ignore_index=True)
 
-def highlight_dissecados(val):
+def row_color_by_dissecados(row):
+    val = row["dissecados"]
     if not isinstance(val, str) or "/" not in val:
-        return ""
+        return [""] * len(row)
     done, total = val.split("/")
     if done == total:
-        return "color: #28a745"
+        bg = "background-color: #e8f5e9"
+        label = "background-color: #e8f5e9; color: #1b7a2b; font-weight: bold"
     elif int(done) > 0:
-        return "color: #d48806"
-    return ""
+        bg = "background-color: #fff8e1"
+        label = "background-color: #fff8e1; color: #b8860b; font-weight: bold"
+    else:
+        return [""] * len(row)
+    return [bg if c != "dissecados" else label for c in row.index]
 
 display(HTML(type_summary.style.hide(axis="index").format({
     "groups": "{:,}", "conversas": "{:,}",
-}).map(highlight_dissecados, subset=["dissecados"]).to_html()))
+}).apply(row_color_by_dissecados, axis=1).to_html()))
 ```
 
 ### Checklist
@@ -938,17 +938,30 @@ checklist_df = pd.DataFrame(checklist_rows)
 checklist_df["_sort"] = checklist_df["status"].map({"pendente": 0, "dissecado": 1})
 checklist_df = checklist_df.sort_values(["_sort", "group_type", "conversas"], ascending=[True, True, False]).drop(columns="_sort")
 
-def highlight_status(val):
+def row_color_by_status(row):
+    val = row["status"]
     if val == "dissecado":
-        return "color: #28a745"
-    return ""
+        bg = "background-color: #e8f5e9"
+        label = "background-color: #e8f5e9; color: #1b7a2b; font-weight: bold"
+    else:
+        return [""] * len(row)
+    return [bg if c != "status" else label for c in row.index]
 
 display(HTML(checklist_df.style.hide(axis="index").format({
     "conversas": "{:,}",
-}).map(highlight_status, subset=["status"]).to_html()))
+}).apply(row_color_by_status, axis=1).to_html()))
 ```
 
 :::
+
+```{python}
+#| label: dissection-progress
+#| code-summary: "Progresso da dissecacao"
+
+all_groups = sorted(df_proj["project_group"].unique())
+n_dissecados = len(groups_dissecados)
+display(Markdown(f"**Progresso:** {n_dissecados} de {len(all_groups)} project_groups dissecados, {len(topic_assignments)} topics explicitos atribuidos"))
+```
 
 #### Resultados da dissecacao
 
