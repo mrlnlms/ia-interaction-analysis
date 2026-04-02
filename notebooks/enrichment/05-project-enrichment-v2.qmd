@@ -869,6 +869,31 @@ topic_assignments = {
     "7e98285d-2954-4502-9e3d-12395846b938": "MCA",                           # "ACM: Análise de Correspondência"
     "70329d53-ed4c-4212-a33c-5e95f9878ac2": "MCA",                           # "Interview Data MCA Guide"
 
+    # --- Dasa - Classificação de Pesquisas (project) ---
+    "644aeb59-3188-45fd-8242-38f46dedd93e": "Dasa - Classificação de Pesquisas",  # "Research Methodology Inference"
+
+    # --- Conjoint (learning) ---
+    "b3c9e595-b9b4-4259-a2f3-4de2dfba4f2e": "Conjoint",                      # "Dúvidas sobre ferramenta Conjoint"
+
+    # --- Basic Statistics (statistics) ---
+    "c15eb571-7f2b-445a-8acb-feee05995a71": "Basic Statistics",               # "Tabela 3 Vias Independência"
+
+    # --- Estatistica_ESPM (mais 1) ---
+    "1e4a6a0c-5ba7-41c2-96c1-a346eb75e530": "Estatistica_ESPM",              # "Creating Statistical Problems"
+
+    # --- Word Association Test (research-analysis-methods) ---
+    "cc2da8ac-1fb5-4df9-bdfe-28385124b5d5": "Word Association Test",         # "Associação livre teste"
+
+    # --- Conjoint (mais 1, grunt-work) ---
+    "cfe8434f-0e27-4096-bfa3-83ead0c8791d": "Conjoint",                      # "Academic Resources on Marketing"
+
+    # --- Scientific Methodology (mais 2) ---
+    "1856b846-8818-489e-a1b2-4f5b4189ee31": "Scientific Methodology",        # "Market Research Tools"
+    "48621657-dbea-4819-8713-e1dd621c6635": "Scientific Methodology",        # "Lógica: Indução, Dedução, Abdução"
+
+    # --- EDA (learning) ---
+    "6813800f-8569-4402-9356-7b12e2e5ba60": "EDA",                           # "Explorando dados de pesquisa"
+
     # === SICREDI — 93 conversas, 5 sub-projects ===
 
     # --- Sicredi - Desk Research (22 convs, fev-mar/2025) ---
@@ -998,6 +1023,11 @@ topic_type_map = {
     "Sicredi - Plano de Pesquisa": "sub-project",
     "Sicredi - Portfolio Case": "sub-project",
     "MCA": "deep-dive",
+    "Dasa - Classificação de Pesquisas": "project",
+    "EDA": "learning",
+    "Conjoint": "learning",
+    "Basic Statistics": "statistics",
+    "Word Association Test": "research-analysis-methods",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1076,6 +1106,24 @@ topic_secondary = {
     "67f59164-c28c-800c-87fa-accb8dd3859e": "MCA",               # "Apresentação sobre MCA"
     # TCC MBA (mais 1)
     "052b4b33-c7f6-4dd7-a895-32d659a8d6a7": "MCA",               # "Dicas ACM Segmentação"
+    # MCA learning
+    # Dasa - Classificação de Pesquisas
+    "644aeb59-3188-45fd-8242-38f46dedd93e": "research-methods",   # "Research Methodology Inference"
+    # Conjoint
+    "b3c9e595-b9b4-4259-a2f3-4de2dfba4f2e": "statistics",        # "Dúvidas sobre ferramenta Conjoint"
+    # Basic Statistics
+    "c15eb571-7f2b-445a-8acb-feee05995a71": "EDA",               # "Tabela 3 Vias Independência"
+    # Estatistica_ESPM (mais 1)
+    "1e4a6a0c-5ba7-41c2-96c1-a346eb75e530": "statistics",        # "Creating Statistical Problems"
+    # Word Association Test
+    "cc2da8ac-1fb5-4df9-bdfe-28385124b5d5": "sensory-analysis",  # "Associação livre teste"
+    # Conjoint (grunt-work)
+    "cfe8434f-0e27-4096-bfa3-83ead0c8791d": "grunt-work",        # "Academic Resources on Marketing"
+    # Scientific Methodology (mais 2)
+    "1856b846-8818-489e-a1b2-4f5b4189ee31": "statistics",        # "Market Research Tools"
+    "48621657-dbea-4819-8713-e1dd621c6635": "statistics",        # "Lógica: Indução, Dedução, Abdução"
+    # EDA
+    "6813800f-8569-4402-9356-7b12e2e5ba60": "statistics",         # "Explorando dados de pesquisa"
     # MCA learning
     "7e98285d-2954-4502-9e3d-12395846b938": "statistics",         # "ACM: Análise de Correspondência"
     "70329d53-ed4c-4212-a33c-5e95f9878ac2": "statistics",         # "Interview Data MCA Guide"

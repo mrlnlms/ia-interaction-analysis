@@ -160,18 +160,18 @@ A AI neste processo teve um papel ambíguo. Por um lado, acelerava a implementa�
 
 ## 11. Estado atual
 
-6 de 34 project_groups dissecados (incluindo Estatistica e Teoria parcial + Sicredi completo). A hierarquia `group_type → project_group → topic (topic_type, [topic_secondary]) → project (plataforma) → conversas` está implementada e validada com cases de complexidade crescente:
+6 de 34 project_groups dissecados (incluindo Estatistica e Teoria parcial 33/59 + Sicredi completo 93/93). A hierarquia `group_type → project_group → topic (topic_type, [topic_secondary]) → project (plataforma) → conversas` está implementada e validada com cases de complexidade crescente:
 
 - **Smiles, Whatsapp Interaction**: multi-membership, 2 conversas, 2 topics distintos
 - **TCC Mercado Pet**: 16 conversas, 2 topics (Estatistica_ESPM / learning, Questionário Review / survey-critique)
 - **Ernesto**: 5 conversas, 2 topics (Business Thinking / exploring-ideas, Grunt Work / grunt-work)
 - **Heatmap**: 15 conversas, topic único (Heatmap / deep-dive)
-- **Estatistica e Teoria** (parcial): 59 conversas, 24 classificadas em 12 topics. Revelou a necessidade de topic_secondary e a presenca de conversas cross-group (Sicredi, Goomer, Dasa, TCC MBA dentro de um group de "teoria")
+- **Estatistica e Teoria** (parcial): 59 conversas, 33 classificadas em 17 topics. Revelou a necessidade de topic_secondary e a presenca de conversas cross-group (Sicredi, Goomer, Dasa, TCC MBA dentro de um group de "teoria"). Topics incluem projetos (Goomer, Dasa, TCC MBA, Sicredi), learning (Math for Statistics, Probability Distributions, Conjoint, Basic Statistics, EDA), deep-dives (Amostragem, Hotjar, Isomorphism, MCA), research-analysis-methods (IRaMuTeQ, Word Association Test), e Scientific Methodology
 - **Sicredi**: 93 conversas, 5 sub-projects (Desk Research, Análise Heurística, Territórios de Experiência, Plano de Pesquisa, Portfolio Case). Primeiro group grande dissecado. Introduziu topic_type "sub-project" pra fases de projetos complexos.
 
-Topic_types emergentes: project, sub-project, survey-critique, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive.
+Topic_types emergentes: project, sub-project, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive.
 
-Topic_secondary values em uso: statistics, MCA, Amostragem, research-plan, heuristics-evaluation, desk-research, documentation, data-visualization, research-analysis-methods, research-analysis-discussions, business-design-research, MCA/PCA, survey-critique, google-sheets.
+Topic_secondary values em uso: statistics, MCA, Amostragem, research-plan, research-methods, heuristics-evaluation, desk-research, documentation, data-visualization, research-analysis-methods, research-analysis-discussions, business-design-research, MCA/PCA, survey-critique, sensory-analysis, grunt-work, EDA.
 
 ### 11.1 Evolucao do modelo: topic_secondary (02/abr/2026, sessao 2)
 
