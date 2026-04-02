@@ -211,9 +211,20 @@ Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group 
 NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .qmd pra "entender o estado". NAO recriar tabelas fora do notebook.
 
 **Como consultar dados:**
-- SEMPRE usar `from src.db import DuckDBManager` + `db = DuckDBManager('data/unified')` — ele registra todos os parquets como views automaticamente (conversations, messages, conversation_projects, project_metadata, etc.)
+- SEMPRE usar `from src.db import DuckDBManager` + `db = DuckDBManager('data/unified')` — ele registra todos os parquets como views automaticamente
 - O parquet de enrichment esta em `data/curated/enriched_projects.parquet` — ler com `pd.read_parquet()`, NAO via DuckDB
 - NUNCA usar `duckdb.connect()` direto ou `read_parquet()` no SQL — as views do DuckDBManager ja existem
 - Fechar com `db.close()` no final
+
+**Schema das views DuckDB (nomes exatos das colunas):**
+- `conversations`: conversation_id, source, title, created_at, updated_at, message_count, model, account, mode, project, url, interaction_type, parent_session_id
+- `messages`: message_id, conversation_id, source, sequence, role, content, model, created_at, account, token_count, word_count, attachment_names, content_types, thinking, tool_results
+- `conversation_projects`: conversation_id, project_tag, tagged_by, confidence (NAO tem project_name — usar project_tag)
+- `events`: event_id, conversation_id, message_id, source, event_type, tool_name, file_path, command, duration_ms, success, metadata_json
+
+**Schema do enriched_projects.parquet (pd.read_parquet):**
+- Colunas: conversation_id, project_group, method
+- O project_group e o valor exato (ex: "DataLab GAS, Estapar, Eduzz NPS", nao "multi-membership")
+- Multi-memberships usam virgula no nome — filtrar com `==` exato, nao `LIKE`
 
 **Remover esta secao quando a dissecacao estiver concluida.**
