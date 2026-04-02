@@ -201,6 +201,12 @@ Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group 
 - **NUNCA** adicionar em topic_secondary sem topic_assignments — conversa fica invisivel
 - **SEMPRE** render+open apos QUALQUER edicao no .qmd — sem perguntar, sem acumular
 - **Registrar incrementalmente** — cada decisao do usuario vira edit+render imediato, nao esperar o group inteiro
+- **NUNCA** inferir remocao ou descarte de conversas sem investigar o conteudo primeiro. Toda conversa pode ter valor real. Sessoes "ghost" tinham 10.7k msgs reais. Sessoes de 174 msgs eram projetos completos.
+- **NUNCA** propor "vou remover" sem ter mostrado o conteudo ao usuario. Investigar SEMPRE antes de qualquer decisao.
+- **Groups CLI com centenas de sessoes**: usar bloco Python programatico pra popular topic_assignments em bulk. Tabela de Registro agrega automaticamente quando >10 conversas do mesmo topic+group.
+- **Titulos nan**: o Registro usa fallback (primeira user msg truncada ou conversation_id) pra sessoes sem titulo.
+- **Multi-memberships**: verificar conteudo real antes de confiar no mapeamento da rodada 1. Paths genericos (/Users/mosx) podem ter mapeamento incorreto.
+- **Ao finalizar sessao**: atualizar docs (processo-dissecacao-topics.md, backlog.md, CLAUDE.md numeros), memory (project_next_step_projects.md), e committar.
 
 NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .qmd pra "entender o estado". NAO recriar tabelas fora do notebook.
 
