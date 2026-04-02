@@ -187,4 +187,14 @@ Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group 
    - Resultados > Decomposicao — novo group no topo (mais recente primeiro)
    - Resultados > Registro — TODAS as conversas do group no topo
 
+**Fluxo de trabalho por sessao:**
+
+1. **Renderizar e abrir** o notebook `05-project-enrichment-v2.qmd` — NAO ler o notebook, NAO montar checklist manualmente, NAO "ver o estado atual". O notebook renderizado JA tem tudo.
+2. **Usuario escolhe** o group na checklist renderizada
+3. **Buscar conversas** do group escolhido no DuckDB (conversation_id, source, title, project, created_at, message_count). Mostrar pro usuario.
+4. **Usuario examina e decide** topics e topic_types — a AI mostra conteudo das conversas quando pedido
+5. **Registrar** no notebook seguindo os 4 passos acima (topic_assignments, topic_type_map, groups_dissecados, renderizar+verificar)
+
+NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .qmd pra "entender o estado". NAO recriar tabelas fora do notebook.
+
 **Remover esta secao quando a dissecacao estiver concluida.**
