@@ -220,4 +220,49 @@ Ao dissecar o multi-membership "Obsidian Qualia Coding, Obsidian Mirror Plugin" 
 
 O achado tambem revelou que o multi-membership desse group estava incorreto: soft-zooming-book trabalhava em `notion-projects`, nao em Obsidian plugins. O path generico `/Users/mosx` na rodada 1 foi mapeado incorretamente. Multi-memberships baseados em paths genericos precisam de verificacao de conteudo.
 
-O fluxo está rodando liso. O próximo passo é continuar a dissecação group a group, acumulando topics e topic_types que darão corpo ao Sankey e à inferência de órfãs.
+### 11.4 Estatistica e Teoria: o group mais heterogeneo (02/abr/2026, sessao 2)
+
+O group "Estatistica e Teoria" (59 conversas, todas ChatGPT + Claude.ai, dez/2022-out/2025) revelou-se o mais heterogeneo de todos. Sob o rotulo de "estatistica" viviam:
+
+- **Projetos reais**: Goomer (Pesquisa de Precos + Pesquisa de Lojas), Dasa (Alertas de Risco + Classificacao de Pesquisas), TCC MBA, Sicredi, WEG
+- **Learning**: Math for Statistics, Probability Distributions, Conjoint, Basic Statistics, Lean Analytics, Psicologia Social, Regression and Factor Analysis, Bayesian Inference, Usability Testing, UX Metrics, Kano Model, Scientific Methodology
+- **Deep-dives**: Amostragem, Hotjar, Isomorphism and Mixed Methods, MCA, Small Sample UX
+- **Methods**: IRaMuTeQ, Word Association Test, Multiple Response Analysis, Data Cleaning, EDA
+- **Tooling**: GSheets Frequency Tables (embriao do DataLab)
+
+25 topics em 59 conversas — media de 2.4 conversas por topic. Isso confirma que o group era um catch-all tematico, nao um projeto. A dissecacao separou conversas que pertenciam a projetos especificos (cross-group) de exploracoes intelectuais genuinas.
+
+O topic_secondary foi essencial aqui: conversas de projeto (Goomer) que eram fundamentalmente sobre um metodo (Amostragem) precisavam de ambas dimensoes. Sem o secondary, a informacao do tema transversal se perderia.
+
+### 11.5 Multi-memberships e catch-alls: o custo da ambiguidade (02/abr/2026, sessao 2)
+
+A dissecacao de 4 multi-memberships e 2 catch-alls revelou padroes distintos:
+
+**Multi-memberships (Obsidian QDA/Mirror, Estapar/GT, Sicredi/GT):**
+- O mapeamento da rodada 1 juntou projetos que compartilhavam paths genericos ou tinham relacao tematica vaga
+- O multi-membership "Obsidian QDA, Obsidian Mirror Plugin" (162 convs) continha 160 micro-sessions de CM6 development (todas Qualia Coding, zero Mirror), 1 sessao de notion-projects (nada a ver com Obsidian), e 1 sessao de arqueologia do Qualia
+- Multi-memberships baseados em paths genericos (`/Users/mosx`) sao unreliable por definicao
+
+**Catch-alls (CLI Exploration, Obsidian Vault Exploration):**
+- "CLI Exploration" (17 convs) escondia 3 conversas do TQSA, 6 de AI Interaction Analysis (/insights), 2 de Profile Backup, 1 de Obsidian Qualia Coding (synthetic market research com 174 msgs!), e 4 sessoes trash
+- A classificacao exigiu investigar o conteudo de CADA conversa — titulos como "nan" e slugs como "frolicking-herding-rabbit" nao dizem nada sobre o conteudo
+
+**Licao:** groups com nomes genericos (Exploration, CLI, Desktop) sao os que mais escondem heterogeneidade. A dissecacao deles e mais trabalhosa mas tambem mais reveladora.
+
+### 11.6 Evolucao tecnica do notebook (02/abr/2026, sessao 2)
+
+O notebook ganhou mecanismos novos pra lidar com escala:
+
+1. **Bulk population**: bloco Python que popula topic_assignments programaticamente pra groups com centenas de micro-sessions (ex: 160 sessoes CM6). Evita 160 linhas manuais no dict.
+2. **Agregacao no Registro**: quando >10 conversas compartilham o mesmo topic+group, a tabela mostra 1 linha "[N sessoes agregadas]" em vez de N linhas individuais.
+3. **Fallback de titulo**: sessoes sem titulo (null/nan) mostram os primeiros 60 chars da primeira user message, ou o conversation_id truncado como ultimo recurso.
+4. **Secondary composto**: valores como "estapar, MCA" capturam quando uma conversa mistura projeto + metodo.
+5. **Tag "trash"**: sessoes abortadas (/exit sem contexto, sessoes de 2 msgs sem conteudo) recebem secondary "trash" pra filtragem futura.
+
+### 11.7 O ciclo de descoberta continua
+
+O padrao observado na sessao 1 (decidir → implementar → ver → corrigir) se repetiu mas com um novo sabor: **a investigacao do conteudo revela contextos que o pesquisador nao lembrava**. "Goose Skills" parecia ruido mas era um projeto de market research de 174 msgs. "Ghost sessions" pareciam lixo mas tinham 10.7k msgs reais com bug no parser. Sessoes "/insights" pareciam descartaveis mas sao dados de AI Interaction Analysis.
+
+A premissa "toda conversa pode ter valor real" se provou correta repetidamente. O custo de investigar e baixo; o custo de descartar sem investigar e potencialmente alto.
+
+O fluxo esta rodando liso. 14/34 groups dissecados, 20 pendentes. Proximo passo: continuar a dissecacao, priorizando os groups grandes e heterogeneos (Club Smiles, Studies, Portfolio, My Projects).
