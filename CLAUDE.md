@@ -197,4 +197,10 @@ Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group 
 
 NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .qmd pra "entender o estado". NAO recriar tabelas fora do notebook.
 
+**Como consultar dados:**
+- SEMPRE usar `from src.db import DuckDBManager` + `db = DuckDBManager('data/unified')` — ele registra todos os parquets como views automaticamente (conversations, messages, conversation_projects, project_metadata, etc.)
+- O parquet de enrichment esta em `data/curated/enriched_projects.parquet` — ler com `pd.read_parquet()`, NAO via DuckDB
+- NUNCA usar `duckdb.connect()` direto ou `read_parquet()` no SQL — as views do DuckDBManager ja existem
+- Fechar com `db.close()` no final
+
 **Remover esta secao quando a dissecacao estiver concluida.**
