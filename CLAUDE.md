@@ -227,4 +227,10 @@ NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .
 - O project_group e o valor exato (ex: "DataLab GAS, Estapar, Eduzz NPS", nao "multi-membership")
 - Multi-memberships usam virgula no nome — filtrar com `==` exato, nao `LIKE`
 
+**Dicas DuckDB (evitar erros comuns):**
+- `content` pode ser NULL — usar `COALESCE(content, '')` antes de funcoes de string
+- Truncar texto: usar `content[:300]` (slice Python-style) ou `LEFT(COALESCE(content, ''), 300)`
+- Strings: aspas simples `'texto'`, nao aspas duplas
+- Schema completo das tabelas: ver `docs/pipeline-overview.md` (diagrama ER com todas as colunas)
+
 **Remover esta secao quando a dissecacao estiver concluida.**
