@@ -93,10 +93,16 @@ class ClaudeCodeParser(BaseParser):
             if etype == "user":
                 # Verificar se e user real (text) ou tool_result (continuacao)
                 content = evt.get("message", {}).get("content", [])
-                if not isinstance(content, list):
+
+                # content pode ser string direta ou lista de blocos
+                if isinstance(content, str):
+                    text_parts = [content] if content.strip() else []
+                elif isinstance(content, list):
+                    text_parts = [item.get("text", "") for item in content
+                                  if isinstance(item, dict) and item.get("type") == "text"]
+                else:
                     continue
-                text_parts = [item.get("text", "") for item in content
-                              if isinstance(item, dict) and item.get("type") == "text"]
+
                 if not text_parts:
                     continue  # So tem tool_result, nao gera Message
 
