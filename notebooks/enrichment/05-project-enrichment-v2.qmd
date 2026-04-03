@@ -1566,6 +1566,147 @@ topic_secondary["441ba958-81b8-4577-bcaf-e141ad034149"] = "dev"
 topic_secondary["8b16a256-f8e3-44f1-81f6-e62c8233f8f5"] = "dev"
 topic_secondary["ae7e4d3d-4cb6-48c1-8532-1bae983bb92c"] = "dev"
 
+# === GT MIXED ANALYSIS (117 convs — 3 fases + reclassificacoes) ===
+
+# --- Pre-GT Mixed Analysis (52 convs, 14/mai → 1/jun/2025 23h) ---
+# Exploracao, ideacao, treinamento. EITA.md como documento central. Antes do MAIN.md.
+_pre_gt_ids = [
+    "6824f5c1-64dc-800c-b7c8-bb7adbb4622a",  # GPT MM Studies | "Análise Quali com ACM"
+    "68333f03-3e14-800c-94ec-87ab69c51dbd",  # GPT MM Studies | "Conversão quali-quanti em pesquisa"
+    "a0c70815-e9ff-4882-8052-2820a8ad6716",  # CL.ai Integração Q/Q | "Exploring Mixed Analysis Approaches"
+    "68356c5b-3f94-800c-86c3-c5a4c3d9c0fe",  # GPT Criador Pesquisas Mixas | "Métodos em Design Research"
+    "68356ffa-dad0-800c-8837-76bd7fbd5d7e",  # GPT Criador Pesquisas Mixas | "Aplicação do Framework UX"
+    "6835cb71-a150-800c-ba3b-135a75284d63",  # GPT Criador Pesquisas Mixas | "Produtores e Plataformas Digitais"
+    "6835d2c8-194c-800c-8906-f7a5a7d3e92c",  # GPT Criador Pesquisas Mixas | "Desenho de Estudo Misto" (163 msgs)
+    "8fe75e9b-af38-4c7e-8b0b-1ab74b72a7b0",  # CL.ai Integração Q/Q | "Structuring Methodological Rigor"
+    "22cbc725-f0da-4892-b57c-79b99459a214",  # CL.ai Ideário | "Research Areas for Socio-Semantic Framework" (117 msgs)
+    "7d11ad53-8bfd-47c6-b12b-02c08c394053",  # CL.ai Ideário | "3 PKM Research Topics"
+    "6836c313-d270-800c-8e13-65fdc38094ed",  # GPT Escalonamento | "Metodologia Escalonamento Conceitual"
+    "6837a28b-1d98-800c-8f40-071115631d0d",  # GPT Programa GT | "Treinando Grounded Theory"
+    "6837a921-b5c4-800c-9f4d-35f815a0bf87",  # GPT Programa GT | "Recortes GT Personalizados" (160 msgs)
+    "6837bb24-91e8-800c-867b-daacc5d0904d",  # GPT GT QuantiQual | "Marcia 2015"
+    "6837c9fa-deac-800c-92eb-b789eb1bbed1",  # GPT GT QuantiQual | "GT Análise Amorin 2006"
+    "6837cd70-a140-800c-92cd-d2f93de3873c",  # GPT GT QuantiQual | "Tabela de Codificação"
+    "6837d91d-1354-800c-b427-a945a0fb5714",  # GPT GT QuantiQual | "Análise qualitativa e quantitativa"
+    "6837d97f-4098-800c-be2c-cbe0845a16fc",  # GPT GT QuantiQual | "Análise de Clustering Qualitativo"
+    "6837e414-3e1c-800c-80f3-2cc9e2c851a5",  # GPT GT QuantiQual | "Codificação e análise qualitativa"
+    "6838dc57-0fa0-800c-8e11-d6bb64668221",  # GPT MM Studies | "Genealogia do termo qualitizar"
+    "6838e411-16ac-800c-b72a-cf2bf3028a73",  # GPT Programa GT | "Pesquisa Qualitativa e Quantitativa"
+    "6838eabd-cd64-800c-a031-fb277cf6b7b1",  # GPT Programa GT | "Memo Teórico Crítico"
+    "68391555-2234-800c-8fd6-199b117613b5",  # GPT Programa GT | "Análise crítica do memo"
+    "683963b0-a7c4-800c-9966-c850b08e2172",  # GPT Programa GT | "Sensibilização Teórica e Métodos"
+    "a43b306d-2a56-467f-9c5b-18961507f2a1",  # CL.ai GT-QQ | "Quantitizing and Qualitizing Research"
+    "683a4f56-0c00-800c-80ea-31bcd380c1a3",  # GPT MM Studies | "Quantitização e Transformação de Dados"
+    "648e70c8-bbd1-4e6e-a7ec-338a8a2615aa",  # CL.ai GT-QQ | "Quantitizing and Qualitizing Methods"
+    "1350abd2-c7ad-405b-8068-b8d034ec9ae0",  # CL.ai GT-QQ | "Quantitizing and Qualitizing Social Research"
+    "3d271ca2-b332-4dc4-bc70-10fd54756b45",  # CL.ai GT-QQ | "Quantitizing and Qualitizing Methods"
+    "f1864b70-7e6b-4f4e-8ded-1fc235003c09",  # CL.ai GT-QQ | "Quantitative and Qualitative Research Methods"
+    "ef57f982-62d5-4f08-a17b-808686c29962",  # CL.ai GT-QQ | "Mixed Methods Research Analysis Strategy"
+    "a327807e-5cf5-4b61-bfaf-4c39adbb8681",  # CL.ai GT-QQ | "Representational Bias in User Learning"
+    "30666fdc-a669-49e8-a804-adefd206059e",  # CL.ai GT-QQ | "Research Data as Artifacts"
+    "ac0406cc-e0b5-48ac-8ea9-c13573d85b23",  # CL.ai GT-QQ | "Qualitative Research Methodology Analysis"
+    "683ab5dd-5be0-800c-8c0a-947df1648445",  # GPT MM Studies | "Análise de UX Research"
+    "5f6ac9b3-ad0a-4bad-b091-a5d460b13ade",  # CL.ai GT-QQ | "ACM Data Treatment Report"
+    "33800ea1-3628-4b40-a86d-af650226d8d3",  # CL.ai GT-QQ | "UX Research Correspondence Analysis"
+    "1862ac60-e3e0-4d9c-8664-a5698c6ec649",  # CL.ai GT-QQ | "Aqui vai dois resultados da qu..."
+    "cbb9bd12-2fe9-4104-a545-6d21a611ead6",  # CL.ai GT-QQ | "Territorial Cross-Analysis Themes"
+    "8b4505af-3eaa-434b-a8c2-f4b40cd88dea",  # CL.ai GT-QQ | "Research Topic Organization Strategy"
+    "89ba593b-2251-4418-b4bf-2b3d69a9fb4b",  # CL.ai GT-QQ | "Reorganizing Research Section on Interpretations"
+    "683b9eb7-11c8-800c-8f6e-a631e3458778",  # GPT MM Studies | "Métodos mistos e conversões"
+    "90d33e6c-547f-45d7-a386-c4e628a4a2a4",  # CL.ai GT-QQ | "Documento de Pesquisa: Estrutura e Storytelling"
+    "34a3ee53-be21-46cd-8955-5b44831e3d69",  # CL.ai GT-QQ | "Academic Article Structure Review"
+    "7099e417-1d46-4f98-8ba9-a9d9e326b80c",  # CL.ai GT-QQ | "Crítica Acadêmica Detalhada"
+    "683bdc49-d8f4-800c-9dde-b4ff317aa234",  # GPT MM Studies | "Qualitização e Interpretação Cognitiva"
+    "683beac2-8388-800c-b382-c3cd60a9984f",  # GPT MM Studies | "Codificação e Regressão Logística"
+    "683c0d62-8294-800c-a5e0-8a1babb07918",  # GPT MM Studies | "Espectro de Transformação de Dados"
+    "683c78df-9308-800c-8cbe-c5a647bbc01a",  # GPT MM Studies | "Análise Correspondência Múltipla Documentos"
+    "aaa60b70-8060-4764-ac11-8f7b62289c3a",  # CL.ai GT-QQ | "Dados de Segunda Ordem: Fonte Verificação"
+    "2557c0aa-cd1b-42b1-85e0-aa4f8dc0e25f",  # CL.ai GT-QQ | "Dupla Hermenêutica in Research Methods"
+    "683cdec6-1920-800c-8765-ee99cf5dc5f2",  # GPT MM Studies | "Dupla Hermenêutica em Dados" — EITA.md!
+]
+for _cid in _pre_gt_ids:
+    topic_assignments[_cid] = "Pre-GT Mixed Analysis"
+    topic_secondary[_cid] = "GT Mixed Analysis"
+
+# --- GT Mixed Analysis ativo (61 convs, 2/jun/2025 → mar/2026) ---
+# MAIN.md → Foundations.md. Escrita academica, revisoes, autores, bot pesquisador. Retomadas.
+_gt_ids = [
+    "ca1fdc82-74f4-4b8c-b8b0-d9072695b5ce",  # CL.ai ## | "Research Repository Analysis"
+    "b147f4ac-60b8-442d-b45a-794a39308be7",  # CL.ai ## | "Project Tracking and Gap Analysis"
+    "5e19e389-768a-4db2-b37d-209ead429d3e",  # CL.ai ## | "Blog Articles on Research Project"
+    "2cc66307-4d4c-417a-ab2f-d332ea5a9b40",  # CL.ai ## | "Academic Blog Audience Reactions"
+    "08a67dd3-4ba5-4709-9acb-581e479c093b",  # CL.ai ## | "Documento Analysis and Theoretical Insights"
+    "0baeb0dd-3dcd-4a60-885e-296bece1e1c9",  # CL.ai ## | "Insight Process: Quantitizing and Qualitizing"
+    "fef1b912-7269-426b-821b-fbefb4ace6f5",  # CL.ai ## | "UX and Perceived Quality Theory"
+    "55ec8790-a4d0-4025-bb67-2727dc416abe",  # CL.ai ## | "Epistemological Research Methods Analysis"
+    "c2b5cae3-e380-4851-8c3d-2dee6b71e140",  # CL.ai ## | "Projeto de Continuidade de Conversa"
+    "683dfadc-24c0-800c-b1ec-65f2185f879d",  # GPT MM Studies | "Análise de Repositórios MCA"
+    "e43069dd-fbd2-4e6c-9821-955ce1ec29f6",  # CL.ai QQ-Update | "On quantitizing revisited"
+    "687a3ff8-af78-45e5-8b1e-38ce4522a0d8",  # CL.ai QQ-Update | "(REVER) Mixed Methods Research Analysis"
+    "683eb43b-7db0-800c-bbd1-0fcaf0acda40",  # GPT MM Studies | "Métodos Mistos Análise Crítica"
+    "940747a5-4e93-4d6a-9d06-4b510546c251",  # CL.ai QQ-Update | "Theoretical Research Document Review"
+    "b1827e59-0cce-4cf4-96ac-84481c147388",  # CL.ai QQ-Update | "Theoretical Foundations Assessment"
+    "7226d4ce-276d-404e-86a4-35bad1400e14",  # CL.ai QQ-Update | "Native Researcher Insider Perspective"
+    "60ff6a12-83d3-4ea0-9e4e-b29c24e95d11",  # CL.ai QQ-Update | "Mixed Methods Research Analysis"
+    "335664ef-3374-4ba6-bcf1-5943118b2e64",  # CL.ai QQ-Update | "Methodological Bricolage Research Framework"
+    "5e6cec93-af42-4b7b-b2d0-89aa009a3a36",  # CL.ai QQ-Update | "Mixed Methods Research Analysis"
+    "2bae9d6b-4c64-442c-9135-da457ed4faff",  # CL.ai QQ-Update | "Critical Analysis of Foundations Project"
+    "683f4254-1cfc-800c-b13a-11b4cd147310",  # GPT MM Studies | "Análise crítica de pesquisa"
+    "fff161ba-00f2-4754-bab4-0e595ac1c2ea",  # CL.ai QQ-Update | "Referencial Document Critical Analysis"
+    "14c63307-7a05-4034-9dc8-d5f3f9a36225",  # CL.ai QQ-Update | "Research Document Section 8 Review"
+    "0af1ccee-3cb4-498a-bef8-ad61a700f526",  # CL.ai QQ-Update 2 | "Saldanha"
+    "1918e2cd-1efe-49c6-aff8-4389fea227f4",  # CL.ai QQ-Update 2 | "Géring"
+    "057470b3-80ac-404f-84ec-896d763e7384",  # CL.ai QQ-Update 2 | "Dickinson"
+    "5878c4e5-e199-4cd9-ae31-49fbe04abb85",  # CL.ai Prof. MM | "Data Classification and Types"
+    "39a3c1b3-a8bb-4c1e-ba83-982b61454162",  # CL.ai Prof. MM | "Epistemological Transformations in Research"
+    "684091a6-d9a8-800c-8299-b7867f0b76fa",  # GPT MM Studies | "Fragment-Based Correspondence Analysis FCA"
+    "53989dd9-1eb8-49ac-80cd-da6851c6a5eb",  # CL.ai Prof. MM | "Unidades de Análise: Desafios de Seleção"
+    "fccf7c98-fea9-4f7b-8d7d-b95c1fa588df",  # CL.ai Prof. MM | "Grounded Theory Interview Coding Challenges"
+    "ddd29263-73bf-4735-a913-fe30a92d75ce",  # CL.ai Prof. MM | "Mixed Methods Research Analysis"
+    "8475d975-a43d-4a7d-a28d-69fe71ceeb9d",  # CL.ai Prof. MM | "Documento: Continuação de Tópicos"
+    "08f0ac12-167d-4479-815c-6c2ddafdca15",  # CL.ai Prof. MM | "Dados de Segunda Mão: Detalhes Essenciais"
+    "cdffa6ce-7b0b-43b0-a9d4-7ee43c1fadd3",  # CL.ai Prof. MM | "Dados de Segunda Mão: Perspectivas Interdisciplinares"
+    "842a44eb-910a-44b5-a53f-debf1d3dd8a9",  # CL.ai Prof. MM | "Research Methods and Secondary Data"
+    "ed6f95d8-00f3-48d0-8772-20f2d28ae196",  # CL.ai Prof. MM | "Meta-Agregação: Artigo Explicativo"
+    "68411168-83b0-800c-9781-4fe18d63f34d",  # GPT MM Studies | "Dados primários ou base de dados"
+    "684118b8-9a18-800c-968c-2b57a63cc16f",  # GPT MM Studies | "Curso Métodos Mistos"
+    "68411bca-55c0-800c-871b-99329ce70b0e",  # GPT MM Studies | "Fonte do projeto metodológico"
+    "8b91ebc0-23bb-42bd-aa6b-87ecb99ce51b",  # CL.ai Prof. MM | "Crítica da Pesquisa em Fundações"
+    "f61edc02-8eaa-455a-952e-14858b55a144",  # CL.ai MM-Researcher-Bot | "Cluster Analysis in Mixed Methods Research"
+    "2beaf020-4742-4e67-b1b3-b8f272530057",  # CL.ai MM-Researcher-Bot | "Cluster 2"
+    "b4f07510-139d-41cc-98de-79a7194b64cb",  # CL.ai MM-Researcher-Bot | "Correspondence Analysis in Mixed Methods"
+    "c29831c0-6b9d-40f8-8f0f-8ab214ad4e6a",  # CL.ai MM-Researcher-Bot | "Correspondence Analysis Research Methods"
+    "0cfa4dcb-38a7-4e1b-a721-c09c563e1c5f",  # CL.ai MM-Researcher-Bot | "Correspondence Analysis in Qualitative Research"
+    "4ab6a435-e0be-4e10-bb47-87281908e7f4",  # CL.ai MM-Researcher-Bot | "Mixed Analysis Research Methods"
+    "615e6e88-46a4-45e1-ac65-c4bb0ee7d106",  # CL.ai MM-Researcher-Bot | "Ethnographic Decision Models Research"
+    "813dacd4-b757-4c10-a54d-eece6f477ea5",  # CL.ai MM-Researcher-Bot | "Cluster Analysis in Mixed Methods Research"
+    "684248a9-0550-800c-8466-c189af8aed00",  # GPT MM Studies | "Análise de Clusters Misto"
+    "25d02f96-7e1a-4477-ac67-26537965b29d",  # CL.ai MM-Researcher-Bot | "Qualitative Comparative Analysis"
+    "cb68b964-613c-4777-9798-be3ab4962fa1",  # CL.ai MM-Researcher-Bot | "Academic Citation and Reference Formatting"
+    "bd562dfc-fdaa-4a0e-ada0-55becd98c816",  # CL.ai MM-Researcher-Bot | "Correspondence Analysis Research Methods"
+    "684334cb-d564-800c-8c99-eed4992cf291",  # GPT MM Studies | "Análise de Foundations.md"
+    "6844519e-81c4-800c-accb-327d4f8c7473",  # GPT MM Studies | "Análise crítica do projeto"
+    "ed22baf4-96d9-4515-9dca-a918083b0789",  # CL.ai GT-QQ | "Dados Secundários em Análise"
+    "af7c3c3f-051f-47c4-b581-05dfa3da9947",  # CL.ai Prof. MM | "Fontes de Dados Secundários"
+    "684d54a0-7ffc-800c-8788-5b8c37452874",  # GPT MM Studies | "Genealogia de repositórios"
+    "3730d046-9e4c-4ec5-9f4f-098ee37480da",  # CL.ai Prof. MM | "Entendendo multi data em profundidade"
+    "7e9033c4-d956-41b4-b176-c776a59bd999",  # CC Mixed methods path | "curried-waddling-wadler"
+    "8e6c9650-b7bb-4f6c-b95c-e60c6c67fe4f",  # CC Mixed methods path | "giggly-munching-gray"
+]
+for _cid in _gt_ids:
+    topic_assignments[_cid] = "GT Mixed Analysis"
+# curried-waddling = trash secondary
+topic_secondary["7e9033c4-d956-41b4-b176-c776a59bd999"] = "trash"
+
+# --- Isomorfismo (3 convs, 9/jul/2025 — tangente, topic existente) ---
+topic_assignments["20f5440d-3895-4941-940f-8c66a5547bf7"] = "Isomorphism and Mixed Methods"  # "Isomorfismo em Psicobiologia"
+topic_assignments["79e82782-3ca7-4fb2-b51c-80018fdbcd06"] = "Isomorphism and Mixed Methods"  # "Oxford Handbook Isomorphism Reference"
+topic_assignments["17688122-2d9a-4945-877f-b087b8cd5679"] = "Isomorphism and Mixed Methods"  # "Razão e Emoção: Falsa Dicotomia"
+
+# --- Obsidian Qualia Coding (1 conv, 21/fev/2026 — CodeMarker apresentado ao Prof. MM) ---
+topic_assignments["c5e3e730-c41b-4861-8eee-ff9514a32585"] = "Obsidian Qualia Coding"  # "CodeMarker: qualitative research in Obsidian"
+topic_secondary["c5e3e730-c41b-4861-8eee-ff9514a32585"] = "GT Mixed Analysis"
+
 # --- Groups dissecados (ja revisados) ---
 groups_dissecados = [
     "Smiles, Whatsapp Interaction",
@@ -1583,6 +1724,7 @@ groups_dissecados = [
     "Obsidian Vault Exploration",
     "DataLab GAS, Estapar, Eduzz NPS",
     "DataLab GAS",
+    "GT Mixed Analysis",
 ]
 
 # Buscar project nativo e source

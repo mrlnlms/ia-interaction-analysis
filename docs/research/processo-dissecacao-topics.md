@@ -304,3 +304,27 @@ Cada fase alimenta a proxima: aprender GAS com extrato bancario → aplicar GAS 
 ### 12.3 Novo topic_type: exploration
 
 O Pre-GT Mixed Analysis nao se encaixava em nenhum type existente — nao era learning puro (tinha dados reais), nao era project (nao tinha entrega), nao era deep-dive (era mais amplo). `exploration` captura o carater de investigacao aberta com pratica e teoria misturadas.
+
+### 12.4 GT Mixed Analysis — o maior group da sessao (117 convs → 4 topics)
+
+O group "GT Mixed Analysis" e o maior dissecado ate agora: 117 conversas unicas em 3 sources (Claude.ai, ChatGPT, Claude Code), 14 projetos nativos, ~2.400 mensagens. Sprint principal de 12 dias (27/mai-7/jun/2025).
+
+**O achado central foi a genealogia documental:** EITA.md (1/jun, germe) → MAIN.md (2/jun, construcao) → Foundations.md (5/jun, consolidacao). O Foundations.md sobreviveu como referencia permanente no GitHub, citado em 68 conversas e 6+ plataformas ao longo de 10 meses. O corte entre Pre-GT e GT ativo segue essa transicao documental — onde aparece EITA.md e anterior ao projeto; onde aparece MAIN.md/Foundations.md ja e o projeto vivo.
+
+**Categorizacao:**
+- **Pre-GT Mixed Analysis** (52 convs, exploration): 14/mai → 1/jun 23h. Soma-se as 10 do group anterior = 62 Pre-GT total
+- **GT Mixed Analysis** (58 convs, deep-dive): 2/jun → mar/2026. Core do projeto + retomadas
+- **Isomorphism and Mixed Methods** (3 convs): tangente jul/2025, topic ja existente do group Estatistica e Teoria
+- **Obsidian Qualia Coding** (1 conv): CodeMarker apresentado ao Prof. MM, secondary GT Mixed Analysis
+
+**Padroes observados:**
+- Uso simultaneo de Claude.ai e ChatGPT no mesmo dia, com papeis diferentes (Claude.ai pra revisao/escrita, ChatGPT pra exploracoes e pesquisa)
+- Projetos Claude.ai como personas especializadas (Prof. MM, MM-Researcher-Bot, GT-QQ)
+- Fragmentacao temporal: 110 convs em 12 dias + 7 retomadas esparsas ao longo de 10 meses
+- O MM-Researcher-Bot: 11 conversas em 6 horas buscando referencias sistematicamente — uso de AI como pesquisador bibliografico
+
+Timeline detalhada salva em `docs/research/timeline-gt-mixed-analysis.md`.
+
+### 12.5 Progresso atualizado
+
+16/34 groups dissecados. Os groups "tema" (GT Mixed Analysis, Estatistica e Teoria, Heatmap, Ernesto) estao todos fechados — o GT era o ultimo pendente dessa categoria. 18 groups restantes.
