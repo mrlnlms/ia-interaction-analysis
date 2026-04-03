@@ -1707,6 +1707,34 @@ topic_assignments["17688122-2d9a-4945-877f-b087b8cd5679"] = "Isomorphism and Mix
 topic_assignments["c5e3e730-c41b-4861-8eee-ff9514a32585"] = "Obsidian Qualia Coding"  # "CodeMarker: qualitative research in Obsidian"
 topic_secondary["c5e3e730-c41b-4861-8eee-ff9514a32585"] = "GT Mixed Analysis"
 
+# === WHATSAPP INTERACTION (21 convs — pipeline Python+Quarto nov-dez/2025 + CLI mar/2026) ===
+_whatsapp_ids = [
+    "d5fbc76a-01b6-4fa5-9ee3-226cbaffafe6",  # CL.ai | "Organização de projeto de análise de dados WhatsApp"
+    "8a81d100-d94a-42e7-ad85-ec2e939bff82",  # CL.ai | "Processando histórico do WhatsApp com Python e Quarto"
+    "4f5311ac-f765-4ab3-b103-c57ec52d440d",  # CL.ai | "Implementar funções Python em documento Quarto" (336 msgs)
+    "8a3d6931-ade0-4d34-8c40-cc7304ace0de",  # CL.ai | "Origem técnica de snippets executáveis em markdown"
+    "575b1268-a5df-4c45-87f3-caa862f4d3fc",  # CL.ai | "Pipeline e processo criado"
+    "0d667511-0274-4569-8dc1-eeffa4d09214",  # CL.ai | "Revisão de documentação do projeto" (575 msgs)
+    "31715bca-59de-42f8-849d-224ff5a9bdbb",  # CL.ai | "Análise de disparos e respostas de pesquisas recorrentes"
+    "c982a7a5-6107-43cf-ac12-7eb23b34a77d",  # CL.ai | "Retomando a sprint de trabalho"
+    "f9d1e139-dc6c-4ffb-a508-505e3e3aa21b",  # CL.ai | "Análise de features legais no QMD"
+    "8f631f6c-f198-4c31-8c2d-05679934446b",  # CL.ai | "Localizar etapa do script no pipeline de ML"
+    "49a11a7a-5a8f-46a9-b5c7-d60b713d237b",  # CL.ai | "Análise exploratória de variáveis do feature engineering" (448 msgs)
+    "4aee1d3d-93cd-472c-afac-8b08b786b727",  # CC | whatsapp-ds-analytics backup
+    "64c23c59-c4d0-494d-b3ea-3bb20baf2f06",  # CC | whats-le
+    "019d34a3-310e-7e50-97b8-04c92bd6db6d",  # Codex | whatsapp-ds-analytics worktree
+    "c2e550e4-2c1c-4c53-a477-5ab6e069bad9",  # Gemini CLI | whatsapp-ds-analytics worktree
+    "962666e3-1bba-4c4d-8484-dbc2af0eb84d",  # CC | whatsapp-ds-analytics worktree
+    "42ea3ada-f43a-4ba2-b252-0850b8a2b094",  # CC | whatsapp-ds-analytics worktree
+    "019d363c-8da7-76f2-aa5b-0ef982fdc5e6",  # Codex | whatsapp-ds-analytics worktree
+    "a5f3a52b-008f-43b4-bc0c-f1d03ba8ea7d",  # Gemini CLI | whatsapp-ds-analytics worktree
+    "57dd8131-0281-456b-aab3-ed612f823a15",  # CC | whatsapp-interaction-analysis
+    "e2784f60-a9c8-45dd-9f6b-0eeecc727bc3",  # CC | whatsapp-interaction-analysis (463 msgs)
+]
+for _cid in _whatsapp_ids:
+    topic_assignments[_cid] = "Whatsapp Interaction"
+    topic_secondary[_cid] = "dev"
+
 # --- Groups dissecados (ja revisados) ---
 groups_dissecados = [
     "Smiles, Whatsapp Interaction",
@@ -1725,6 +1753,7 @@ groups_dissecados = [
     "DataLab GAS, Estapar, Eduzz NPS",
     "DataLab GAS",
     "GT Mixed Analysis",
+    "Whatsapp Interaction",
 ]
 
 # Buscar project nativo e source
