@@ -328,3 +328,33 @@ Timeline detalhada salva em `docs/research/timeline-gt-mixed-analysis.md`.
 ### 12.5 Progresso atualizado
 
 16/34 groups dissecados. Os groups "tema" (GT Mixed Analysis, Estatistica e Teoria, Heatmap, Ernesto) estao todos fechados — o GT era o ultimo pendente dessa categoria. 18 groups restantes.
+
+### 12.6 Varredura dos groups restantes (03/abr/2026, sessao 3 cont.)
+
+Apos o GT Mixed Analysis, a sessao continuou com uma varredura rapida dos groups monoliticos — projetos profissionais e de desenvolvimento onde todas as conversas pertencem ao mesmo topic sem necessidade de decomposicao.
+
+**Projects profissionais (UX Research):**
+- Eduzz NPS (35, project + data-analysis)
+- Unimed Meiuca (22, project + ux-research)
+- Caju (17, project + ux-research)
+- Estapar (12, project + ux-research)
+- Print Meiuca (44, project + ux-research)
+- Indrive Try (64, project + ux-research)
+
+**Smiles ecosystem:**
+- Onboarding Smiles (45, project + documentation)
+- Onboarding More (2, project + documentation)
+- Club Smiles (45, project + data-analysis)
+- TQSA + Observatorio + DeepVoC → Observatorio VoC unificado (75, project). Cadeia evolutiva: TQSA (framework Python+Quarto) → Observatorio (consolidacao) → DeepVoC (branch NLP, absorveu do WhatsApp). Cross-reference nos secondaries.
+
+**Desenvolvimento de plugins/ferramentas:**
+- Qualia Core (+transcript) (76, project + dev)
+- Obsidian Qualia Coding (143, project + dev) — type mudou de micro-session pra project
+- Obsidian Mirror Plugin (105, project + dev) — idem
+
+**Outros:**
+- Whatsapp Interaction (21, project + dev)
+- AI Interaction Analysis (15, project) — este proprio estudo
+- DataLab GAS standalone (12, project + dev) — macro-projeto completo
+
+**Resultado final sessao 3:** 33/34 groups dissecados. 6 groups standalone pendentes: Academics (5), Dasa (88), Personal (146), Portfolio (172), Studies (195), Work and Jobs (75). Sao os grandes heterogeneos que vao exigir investigacao conversa a conversa.

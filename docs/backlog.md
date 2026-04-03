@@ -1,6 +1,6 @@
 # Backlog do Projeto
 
-Estado em 03/abr/2026. Atualizar conforme itens forem concluidos.
+Estado em 03/abr/2026 (sessao 3 dissecacao). Atualizar conforme itens forem concluidos.
 
 ---
 
@@ -67,7 +67,7 @@ Dois tipos de enrichment com arquiteturas diferentes:
 **Curado** (decisao humana, persiste em `data/curated/`, NUNCA sobrescrito pelo pipeline):
 - [ ] **topic_id** — agrupar conversas que sao continuacao do mesmo assunto em chats diferentes. Hipotese: fragmentacao por limite de contexto — usuario copia trecho final pra novo chat. Detectavel via: mesmo tema no titulo + criacao sequencial + primeiro prompt contem trecho de resposta anterior. Nota: Claude Code com 1M de contexto mudou essa dinamica — comparar pre e pos.
 - [x] **project_group — rodada 1** — 34 groups cross-plataforma mapeados manualmente a partir de 5 fontes (Claude.ai, ChatGPT, Claude Code, Codex, Gemini CLI). 166 mapeamentos individuais. Cobertura de project_group: 60.8% (1.944 de 3.198 conversas human_ai). Notebook: `notebooks/enrichment/04-project-enrichment.qmd`. Doc: `docs/research/project-enrichment-process.md`.
-- [ ] **project_group — rodada 2 (em andamento, 16/34 groups)** — dissecacao de groups: atribuir `topic`, `topic_type` e opcionalmente `topic_secondary` a cada conversa dentro dos project_groups. Hierarquia: `group_type → project_group → topic (topic_type, [topic_secondary]) → conversations`. O `topic_secondary` captura uma dimensao transversal (ex: conversa de projeto Goomer cujo assunto e amostragem). Topic_types emergentes: project, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive, exploration, personal, pkm, survey-critique, sub-project, micro-project, micro-session, statistics. Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`. Doc de processo: `docs/research/processo-dissecacao-topics.md`.
+- [ ] **project_group — rodada 2 (em andamento, 33/34 groups + 6 standalone pendentes)** — dissecacao de groups: atribuir `topic`, `topic_type` e opcionalmente `topic_secondary` a cada conversa dentro dos project_groups. Hierarquia: `group_type → project_group → topic (topic_type, [topic_secondary]) → conversations`. O `topic_secondary` captura uma dimensao transversal (ex: conversa de projeto Goomer cujo assunto e amostragem). Topic_types emergentes: project, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive, exploration, personal, pkm, survey-critique, sub-project, micro-project, micro-session, statistics. Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`. Doc de processo: `docs/research/processo-dissecacao-topics.md`.
 - [ ] **project_group — rodada 3** — inferencia assistida pra conversas orfas (146 ChatGPT + 612 Claude.ai + 496 web) usando `project_candidates.csv` e `project_suggestions.csv`.
 - [ ] **Categorizar 606 conversas Claude.ai sem projeto** — CSV de candidatos em `data/processed/claude_ai_project_candidates.csv`. Curadoria manual usando URLs clicaveis. (parcialmente coberto pela rodada 1: 385 mapeadas via conversation_projects)
 
