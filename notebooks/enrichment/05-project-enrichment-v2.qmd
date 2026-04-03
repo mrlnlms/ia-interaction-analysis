@@ -1217,6 +1217,36 @@ topic_assignments = {
     "67251f10-4f04-800c-afba-9129b3e0ad49": "PKM",                       # "Organização de Referências Acadêmicas"
     "672530db-5384-800c-8d32-df5e734a1393": "PKM",                       # "Organização de Pastas Design"
     "6839d0a9-2cd4-800c-b1ed-1341ea5ec625": "PKM",                       # "Organização de Referências Pessoais"
+    # Misc Projects — reclassificados (lote 2, final)
+    "d317e8ec-55e7-4343-8b4b-e05efcceb08a": "Finances C6 GAS",           # "Automating Uber Ride Data"
+    "3df10761-c4dc-4a34-a205-65e17b275778": "IA Ethics",                  # "IA Ethical Studies Path"
+    "935e157c-c207-4341-8309-d5afff27b1cf": "Obsidian Mirror Plugin",     # "Criar arquivo Markdown n8n."
+    "fc38abaa-9500-424f-ada7-46ac88eb6d7f": "Figma Plugin",               # "Construir Plugin Figma"
+    "8090d2d8-4aa7-487e-8fd9-5cce5df98140": "DaVinci Resolve",            # "Reduzindo tamanho de arquivos"
+    "48880d45-9ae8-4c56-9049-a792ff2a45b2": "DataLab GAS",                # "Exibindo conteúdo vazio ou digitado."
+    "79eb4749-7172-44ac-82b8-3e0ece4ded38": "Obsidian Mirror Plugin",     # "Obfuscation code clarification."
+    "fc1e2984-0e43-4357-84ce-b251e13738a4": "Chrome Bookmarks Exporter",  # "Obter URL da Pasta"
+    "3f927d19-ec27-4a8b-866a-ceb717a54d2b": "Grunt Work",                 # "Convertendo CSV para JSON"
+    "658329bd-0228-4ea0-b092-e8d27281af1b": "Chrome Bookmarks Exporter",  # "Extrair URL de Arquivos"
+    "96a694ba-c12d-4c64-9703-4290a14d9039": "Inversores de Controle",     # "Inversores de Controle: Eficiência Industrial"
+    "df05e3db-c464-428f-ba2f-10f05c5b128d": "DaVinci Resolve",            # "Compilation Video Creation"
+    "6a73f7dd-564f-48b1-8fcb-d60f297ae70a": "Youtube Video",              # "Desenvolvimento IA Público"
+    "670043af-6728-800c-9ebc-309c01f6afd2": "Newsletter UX",              # "Dicas para resenhas de livros"
+    # Misc Projects — reclassificados (lote 1)
+    "765073b5-e1f3-4ea1-a776-fc6cf8dc599f": "Finances C6 GAS",           # "Padronização de Datas."
+    "9592d181-2bbe-4e52-b4cc-edce1c643b45": "Finances C6 GAS",           # "Corrigindo data em planilha."
+    "dc2db579-adeb-4e40-b97d-1a6bccb91201": "Chrome Bookmarks Exporter",  # "Salvar Bookmarks no Obsidian"
+    "df1f4953-a373-4f2d-a0dd-8d1c595da239": "Briefing",                  # "Plano de Pesquisa Estruturado"
+    "a823bfa7-469e-4e1d-ae9c-10b9493aedba": "Notion Projects",           # "Projetos de Pesquisa Resumidos"
+    "e52702f8-e03d-4c08-8437-e5b3aa4b874b": "Notion Projects",           # "Consolidação de Autobiografias"
+    "b8dcead9-0320-46bb-9ebe-833de6ea666d": "Basic Statistics",           # "Análise Estatística Questionário Designers"
+    "67157047-e8d0-800c-b3ec-ae12a4e27e40": "DataLab GAS",               # "Soma condicional no Google Sheets"
+    "67f1c867-9ab4-800c-b62e-827aadeee8ac": "PKM",                       # "Projetos com Grounded Theory"
+    "67f3e37f-6eb0-800c-b6e1-e3421f163f13": "DataLab GAS",               # "Análise de Comentários com GAS"
+    # Portfolio/carreira + exploring-ideas
+    "a62491c5-6cc6-435b-9df6-2e4bc7049c1b": "Notion Projects",           # "GitHub como portfólio de UX Research"
+    "d36638cf-6cd3-49eb-8772-ee0f17257710": "Notion Projects",           # "UI Designer Portfolio Project"
+    "01f37c06-95ae-45d8-86d8-765b370e73d9": "Newsletter UX",             # "Newsletter UX Research & Strategy"
     # Misc KM reclassificados
     "2cf78699-0445-4692-96b1-2f961094e915": "PKM",                       # "O que é Anacronismo"
     "44ceddc6-b1d1-4cc8-8c21-4253362ead9a": "Notion Projects",           # "Notion: Large Database Limits."
@@ -1432,6 +1462,13 @@ topic_type_map = {
     "Chrome Bookmarks Exporter": "project",
     "Uplift": "learning",
     "PKM": "learning",
+    "Newsletter UX": "exploring-ideas",
+    "Briefing": "project",
+    "IA Ethics": "learning",
+    "Figma Plugin": "exploring-ideas",
+    "DaVinci Resolve": "project",
+    "Inversores de Controle": "project",
+    "Youtube Video": "exploring-ideas",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1790,6 +1827,36 @@ topic_secondary = {
     "672530db-5384-800c-8d32-df5e734a1393": "Notion Projects",
     "6839d0a9-2cd4-800c-b1ed-1341ea5ec625": "Notion Projects",
 
+    # === PORTFOLIO — secondaries misc Projects (lote 2, final) ===
+    "d317e8ec-55e7-4343-8b4b-e05efcceb08a": "dev",
+    # IA Ethics — sem secondary
+    "935e157c-c207-4341-8309-d5afff27b1cf": "dev",
+    # Figma Plugin — sem secondary
+    # DaVinci Resolve — sem secondary
+    "48880d45-9ae8-4c56-9049-a792ff2a45b2": "dev",
+    "79eb4749-7172-44ac-82b8-3e0ece4ded38": "pkm",
+    "fc1e2984-0e43-4357-84ce-b251e13738a4": "dev",
+    "3f927d19-ec27-4a8b-866a-ceb717a54d2b": "dev",
+    "658329bd-0228-4ea0-b092-e8d27281af1b": "dev",
+    "96a694ba-c12d-4c64-9703-4290a14d9039": "ux-research",
+    # Compilation Video — sem secondary
+    # Youtube Video — sem secondary
+    # Newsletter UX (Dicas resenhas) — sem secondary
+    # === PORTFOLIO — secondaries misc Projects (lote 1) ===
+    "765073b5-e1f3-4ea1-a776-fc6cf8dc599f": "dev",
+    "9592d181-2bbe-4e52-b4cc-edce1c643b45": "dev",
+    "dc2db579-adeb-4e40-b97d-1a6bccb91201": "dev",
+    "df1f4953-a373-4f2d-a0dd-8d1c595da239": "Notion Projects",
+    "a823bfa7-469e-4e1d-ae9c-10b9493aedba": "portfolio-organization",
+    "e52702f8-e03d-4c08-8437-e5b3aa4b874b": "portfolio-organization",
+    "b8dcead9-0320-46bb-9ebe-833de6ea666d": "ux-research",
+    "67157047-e8d0-800c-b3ec-ae12a4e27e40": "dev",
+    "67f1c867-9ab4-800c-b62e-827aadeee8ac": "GT Mixed Analysis",
+    "67f3e37f-6eb0-800c-b6e1-e3421f163f13": "dev",
+    # === PORTFOLIO — secondaries portfolio/carreira ===
+    "a62491c5-6cc6-435b-9df6-2e4bc7049c1b": "portfolio-organization",
+    "d36638cf-6cd3-49eb-8772-ee0f17257710": "portfolio-organization",
+    # Newsletter UX — sem secondary
     # === PORTFOLIO — secondaries misc KM ===
     "2cf78699-0445-4692-96b1-2f961094e915": "learning",
     "44ceddc6-b1d1-4cc8-8c21-4253362ead9a": "dev",
@@ -2445,6 +2512,7 @@ groups_dissecados = [
     "Obsidian Qualia Coding",
     "Obsidian Mirror Plugin",
     "Dasa",
+    "Portfolio",
 ]
 
 # Buscar project nativo e source
