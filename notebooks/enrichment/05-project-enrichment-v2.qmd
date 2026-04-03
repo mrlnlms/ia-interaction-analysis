@@ -1117,6 +1117,9 @@ topic_type_map = {
     "Eduzz NPS": "project",
     "Unimed Meiuca": "project",
     "Caju": "project",
+    "Estapar": "project",
+    "Print Meiuca": "project",
+    "Indrive Try": "project",
     # DataLab GAS, Estapar, Eduzz NPS
     "Finances C6 GAS": "personal",
     "Obsidian Calendar Integration": "pkm",
@@ -1741,6 +1744,27 @@ for _cid in _aia_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "AI Interaction Analysis"
 
+# === ESTAPAR (12 convs — codificação entrevistas, análise quali, mai/2025) ===
+_estapar_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Estapar']['conversation_id'].unique().tolist()
+for _cid in _estapar_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Estapar"
+        topic_secondary[_cid] = "ux-research"
+
+# === PRINT MEIUCA (44 convs — service design, recompra, cancelamento, ago-nov/2024) ===
+_print_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Print Meiuca']['conversation_id'].unique().tolist()
+for _cid in _print_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Print Meiuca"
+        topic_secondary[_cid] = "ux-research"
+
+# === INDRIVE TRY (64 convs — etnografia ride-hailing, personas, dez/2023-jan/2024) ===
+_indrive_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Indrive Try']['conversation_id'].unique().tolist()
+for _cid in _indrive_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Indrive Try"
+        topic_secondary[_cid] = "ux-research"
+
 # === WHATSAPP INTERACTION (21 convs — pipeline Python+Quarto nov-dez/2025 + CLI mar/2026) ===
 _whatsapp_ids = [
     "d5fbc76a-01b6-4fa5-9ee3-226cbaffafe6",  # CL.ai | "Organização de projeto de análise de dados WhatsApp"
@@ -1792,6 +1816,9 @@ groups_dissecados = [
     "Unimed Meiuca",
     "Caju",
     "AI Interaction Analysis",
+    "Estapar",
+    "Print Meiuca",
+    "Indrive Try",
 ]
 
 # Buscar project nativo e source
