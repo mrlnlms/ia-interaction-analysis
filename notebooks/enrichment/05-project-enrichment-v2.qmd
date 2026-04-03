@@ -1748,6 +1748,13 @@ for _cid in _aia_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "AI Interaction Analysis"
 
+# === QUALIA CORE (+TRANSCRIPT) (76 convs — framework bare metal + dev CLI, jun/2025-mar/2026) ===
+_qualia_core_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Qualia Core (+transcript)']['conversation_id'].unique().tolist()
+for _cid in _qualia_core_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Qualia Core"
+        topic_secondary[_cid] = "dev"
+
 # === TQSA (65 convs — framework Python+Quarto survey quality, out/2025-jan/2026) ===
 _tqsa_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'TQSA']['conversation_id'].unique().tolist()
 for _cid in _tqsa_convs:
@@ -1879,6 +1886,7 @@ groups_dissecados = [
     "TQSA",
     "Observatorio",
     "DeepVoC",
+    "Qualia Core (+transcript)",
 ]
 
 # Buscar project nativo e source
