@@ -1107,7 +1107,8 @@ topic_type_map = {
     "Youtube_Gemini Skill": "micro-project",
     "obsidian-e2e-visual-test-kit": "micro-project",
     "Notion Projects": "micro-project",
-    "Obsidian Qualia Coding": "micro-session",
+    "Obsidian Qualia Coding": "project",
+    "Obsidian Mirror Plugin": "project",
     "GT Mixed Analysis": "deep-dive",
     "TQSA": "sub-project",
     "Profile Backup": "grunt-work",
@@ -1748,6 +1749,20 @@ for _cid in _aia_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "AI Interaction Analysis"
 
+# === OBSIDIAN QUALIA CODING (143 convs — plugin QDA, 5 sources, mai/2025-mar/2026) ===
+_oqc_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Obsidian Qualia Coding']['conversation_id'].unique().tolist()
+for _cid in _oqc_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Obsidian Qualia Coding"
+        topic_secondary[_cid] = "dev"
+
+# === OBSIDIAN MIRROR PLUGIN (105 convs — plugin mirror notes, 3 sources, nov/2024-mar/2026) ===
+_omp_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Obsidian Mirror Plugin']['conversation_id'].unique().tolist()
+for _cid in _omp_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Obsidian Mirror Plugin"
+        topic_secondary[_cid] = "dev"
+
 # === QUALIA CORE (+TRANSCRIPT) (76 convs — framework bare metal + dev CLI, jun/2025-mar/2026) ===
 _qualia_core_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Qualia Core (+transcript)']['conversation_id'].unique().tolist()
 for _cid in _qualia_core_convs:
@@ -1887,6 +1902,8 @@ groups_dissecados = [
     "Observatorio",
     "DeepVoC",
     "Qualia Core (+transcript)",
+    "Obsidian Qualia Coding",
+    "Obsidian Mirror Plugin",
 ]
 
 # Buscar project nativo e source
