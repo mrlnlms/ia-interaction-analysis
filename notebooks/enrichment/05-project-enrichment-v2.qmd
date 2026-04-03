@@ -1055,6 +1055,273 @@ topic_assignments = {
     # 2 sessoes reais com titulo.
     "566f7b1f-267f-450e-9258-8091d15dcadf": "Notion Projects",                # "soft-zooming-book" (notion-projects)
     "e4791747-c4c1-4c19-8394-54ed75991f61": "Obsidian Qualia Coding",          # "tingly-sleeping-mango" (obsidian-plugins-workbench)
+
+    # === DASA (88 convs — UX Research Nav Pro, jan/2023-mar/2025) ===
+    # Todas ChatGPT, projeto Dasa nativo. 7 sub-projects + PDI.
+
+    # --- Dasa_Nav Pro (14 convs, jan/2023 — pesquisa UX produto Nav Pro) ---
+    "755165d8-852e-427b-ac05-57a5ff86f3f0": "Dasa_Nav Pro",            # "Segmentation Methodology Steps"
+    "f6c05ae4-7ab2-45b4-9bf7-530cde5a0dbb": "Dasa_Nav Pro",            # "Sugestões para lista pacientes"
+    "d643dc3b-a0ef-46f8-9485-be213a667e03": "Dasa_Nav Pro",            # "Melhorar sistema de filtragem e favoritos"
+    "f3753f77-c495-4b7a-b7c7-a590d0ac2ddf": "Dasa_Nav Pro",            # "Organizing Medical Exam Results"
+    "16be6fb1-5322-49dc-8de3-62f689ebcd35": "Dasa_Nav Pro",            # "Melhoria de Busca de Pacientes"
+    "7afc7639-5012-4659-9f23-3ef7d9d2a3b8": "Dasa_Nav Pro",            # "Melhorar a experiência de uso"
+    "be72ecf2-92a1-40fb-922f-2e16b7eff0ce": "Dasa_Nav Pro",            # "Medical app usage feedback"
+    "60b6c869-47e1-45ed-b90d-2ebf0be08c0c": "Dasa_Nav Pro",            # "Researcher Working on Nav Pro"
+    "41c9e2dd-28ba-4cd0-95a5-b7b329e24944": "Dasa_Nav Pro",            # "Researcher entende papel Nav Pro"
+    "6d315803-8341-4cad-9c65-9bb29d7c0ecf": "Dasa_Nav Pro",            # "Pesquisa UX Nav Pro"
+    "36873d53-b9f1-40cd-b880-ae1460488f7a": "Dasa_Nav Pro",            # "UX Researcher Sumário Executivo"
+    "4dc2978a-3bdc-42a3-b173-24fa80bc3db7": "Dasa_Nav Pro",            # "Contexto Motivações Expectativas Barreiras"
+    "efa66505-836c-4367-bcb4-704375425825": "Dasa_Nav Pro",            # "Executivo de Planilha Nav Pro"
+    "3c72bafc-c9ab-4b6b-ab25-5621010372f1": "Dasa_Nav Pro",            # "Papel do Nav Pro"
+
+    # --- Dasa_Notificações (7 convs, fev-mai/2023 — central notificações assistenciais) ---
+    "9b4d9040-e0a7-47fb-9278-44330f664473": "Dasa_Notificações",       # "Notifications Research Project"
+    "d9ade5dd-a72d-441e-8d7c-8e21a23ef404": "Dasa_Notificações",       # "Integração Nav Exames-Painel."
+    "94ed16df-4251-4b9d-9fa1-9d4817bc0987": "Dasa_Notificações",       # "Central de Notificações - Teste"
+    "19d27fe2-9c6c-4be2-9592-a633d0342f83": "Dasa_Notificações",       # "Expansion of Lab Notifications"
+    "a6d53892-c10f-484c-9815-ddee56dd53ec": "Dasa_Notificações",       # "Notificações médicas."
+    "100a085b-0696-470f-a4f5-1c54530d50db": "Dasa_Notificações",       # "Notificações Assistenciais Aprimoradas"
+    "cf6a9159-aa6a-42c8-923c-0cda7ee133cb": "Dasa_Notificações",       # "Integração Higia e NAV."
+
+    # --- Dasa_UX Roadmap (20 convs, fev-mai/2023 — metas tribo, escopo, engajamento) ---
+    "14335754-12e0-44c3-965c-3772064926c6": "Dasa_UX Roadmap",         # "UX Researcher's Product Strategy."
+    "a30f1d62-45d0-42f7-85a4-862957c25335": "Dasa_UX Roadmap",         # "Compreensão do Setor Saúde"
+    "4fb28c47-4541-46bc-a931-58f29138b957": "Dasa_UX Roadmap",         # "UX Research OPS Inspiration."
+    "10801ae8-5637-4fb4-82be-d28dc88e6199": "Dasa_UX Roadmap",         # "UX Research Approaches"
+    "2c6993fc-12cf-4d0a-abf4-406a411b56fb": "Dasa_UX Roadmap",         # "Spotify UX Research Models"
+    "d3d439ac-f364-4194-9d05-ec4546431cd2": "Dasa_UX Roadmap",         # "UXR scope in squads & tribes"
+    "cb0a2644-5ba2-43c1-8bcf-820a4283303c": "Dasa_UX Roadmap",         # "UX Researcher seeking guidance."
+    "57490df1-c712-4f44-bfd8-6f74d64013c1": "Dasa_UX Roadmap",         # "UX Research Roadmap."
+    "89cc3aa5-d5cc-4be8-95d5-8252dd65afd1": "Dasa_UX Roadmap",         # "Definição de metas de UX."
+    "31c58f20-e35e-4637-b989-2feed15dd201": "Dasa_UX Roadmap",         # "Tribo de saúde: Pesquisa"
+    "3d7a13d9-2740-4499-8805-a81ab13356cd": "Dasa_UX Roadmap",         # "Metas de UX."
+    "b3069239-71d6-4c62-92b6-af48019529b6": "Dasa_UX Roadmap",         # "UX Goals for Healthcare Company"
+    "a0567cfe-3fa5-42f8-9969-0cd197f1c1b2": "Dasa_UX Roadmap",         # "Métricas de UX."
+    "356730ea-5c18-4eec-9660-61e8630bcd73": "Dasa_UX Roadmap",         # "Engagement Roadmap for Medical Professionals"
+    "2c5af271-7e77-47b7-92ef-0a7a11210744": "Dasa_UX Roadmap",         # "Engajamento Médico - Metas"
+    "9832be48-187e-4e83-b1b1-52d7aa186a04": "Dasa_UX Roadmap",         # "UX roadmap for medical tribe."
+    "670efa03-508c-4276-9742-a72d6074d17e": "Dasa_UX Roadmap",         # "Metas de UX tribo."
+    "d0e828df-21a4-400f-a490-12c9c9bff471": "Dasa_UX Roadmap",         # "UX Research Roadmap."
+    "4bb61733-ace8-4b1c-9f1c-e76cf32b56b5": "Dasa_UX Roadmap",         # "Roadmap Pesquisa Tribo."
+    "1d062e69-678a-45f9-8f8e-5035b8052271": "Dasa_UX Roadmap",         # "Tribo UX Roadmap Proposal."
+
+    # --- Dasa_Hotjar (5 convs, mai/2023 — implantação metodológica do Hotjar) ---
+    "f4604ed6-0b39-4cce-a3fd-25b80f6ebe73": "Dasa_Hotjar",            # "Hotjar research for module migration."
+    "10f382fc-c76e-4452-b786-8cd2fdee0698": "Dasa_Hotjar",            # "Hotjar survey for user migration"
+    "98eaf6ea-097d-4878-a767-878fd5f8318d": "Dasa_Hotjar",            # "Hotjar Implementation Restructure."
+    "c658bf41-07c8-4794-bc38-76cc9d654b77": "Dasa_Hotjar",            # "Hotjar para pesquisas quantitativas"
+    "610e8a38-5413-4278-88e9-bc95bc76b897": "Dasa_Hotjar",            # "Hotjar Stakeholder Discussions"
+
+    # --- Dasa_Engajamento Médico (6 convs, mai/2023 — metas receita, régua, atratividade) ---
+    "a4d1141b-a7d3-4e28-9259-18c2095ceb80": "Dasa_Engajamento Médico",  # "Aumento de receita médica."
+    "be256cf9-fd62-4272-8121-4e78f3864942": "Dasa_Engajamento Médico",  # "Aumentando engajamento médico."
+    "8a118e19-0e34-47af-882d-df946549edc8": "Dasa_Engajamento Médico",  # "Oportunidades de Engajamento Médico"
+    "72350564-16d9-4ed4-a9d0-b0610c188f31": "Dasa_Engajamento Médico",  # "Aumento do engajamento"
+    "584d0ad1-6c80-431b-af8c-4db952278ecf": "Dasa_Engajamento Médico",  # "Medindo Impacto Chamado ao Survey"
+    "8ef766c8-810a-45d0-8fa4-a35c3a51f1e8": "Dasa_Engajamento Médico",  # "Régua Médicos Incompletos"
+    "f5c9d020-6766-4db8-9292-29f8e9fce3b7": "Dasa_Engajamento Médico",  # "Fórmula Atratividade: Detetive Reverso"
+
+    # --- Dasa_Labels (12 convs, mai-jun/2023 — pesquisa nomenclatura, rótulos, ontologia) ---
+    "ee1a28a0-c96b-4954-ad9b-79d854d79962": "Dasa_Labels",            # "Definir Pesquisa UX."
+    "119f2f8c-e055-4b26-ad56-7c1c81965ee0": "Dasa_Labels",            # "Pesquisa de Nomenclatura"
+    "80cbbab2-8e49-48e3-a2b5-6180abd85adc": "Dasa_Labels",            # "Pesquisa de Label do Produto"
+    "142c1822-ce47-425f-8a52-9c2b691b78a9": "Dasa_Labels",            # "Problems in Market Research"
+    "ca38ad8e-0b20-437c-8b39-06e2bfd0cdf4": "Dasa_Labels",            # "Classificar pesquisas UX."
+    "4635d115-b8ad-4d3d-8b7d-dfae8510e31e": "Dasa_Labels",            # "Pesquisa sobre rótulos médicos."
+    "7de235e6-a06a-4a9d-a379-a37d80d2649d": "Dasa_Labels",            # "Validação rótulos - Ontologia"
+    "a9ffff16-0b9a-46ba-9529-be0068485288": "Dasa_Labels",            # "Problema Labels Inadequadas."
+    "5fc03392-faf6-4dba-947e-43236af689bf": "Dasa_Labels",            # "Labels inadequadas - alterações necessárias."
+    "79e11fb3-809e-4f35-941e-e160fa22728c": "Dasa_Labels",            # "Micro-questionário para avaliar entendimento das labels."
+    "c16f60c7-443d-473d-a945-4a368e242ae4": "Dasa_Labels",            # "Agrupamento de Tópicos"
+    "21cf0ac4-de44-479d-b503-c0101a488740": "Dasa_Labels",            # "Diferenças em Negócios e Pesquisa"
+    "a95ae6eb-4755-4140-a44b-e6e3e62c11b8": "Dasa_Labels",            # "Problemas de rótulos confusos."
+    "925ffcee-b304-4fd5-a103-89fe516b35a1": "Dasa_Labels",            # "Ambiguidades no Plano de Pesquisa"
+
+    # --- Dasa_Painel Médico (14 convs, jun/2023+jan/2024 — redesign home, métricas, briefing) ---
+    "207d8583-2c59-40c9-8dc3-85b24d9fac2d": "Dasa_Painel Médico",     # "Visão Home Médicos"
+    "4efb3f7b-0ed4-4371-9a0d-419e7adb28e9": "Dasa_Painel Médico",     # "Motivação e Expectativas."
+    "9f521ccb-5a8f-4a13-ad80-394404b8c47a": "Dasa_Painel Médico",     # "Redesign Home Logada."
+    "689db0a4-12f0-4a73-8094-752d198056dd": "Dasa_Painel Médico",     # "Reunião: Widget, Personalização, Engajamento"
+    "8a96e9ba-7157-44db-a72c-58cd9ff2ea06": "Dasa_Painel Médico",     # "Metas e problemas da Home"
+    "42676911-9292-4852-b57e-8530d3ec0677": "Dasa_Painel Médico",     # "Redesign Home Nav Pro."
+    "7baaaeed-8a60-4731-83e6-34589c0288d9": "Dasa_Painel Médico",     # "Redesign Home Médicos"
+    "3269cd86-94ee-4985-b8a0-5fe19a8a1bbe": "Dasa_Painel Médico",     # "Redesign Home: User Objectives"
+    "584125d9-aad3-44e5-acb5-020e083544cf": "Dasa_Painel Médico",     # "Redesign Home Médica."
+    "b2cbfb31-e7fb-44cb-ba6a-d4688df935f4": "Dasa_Painel Médico",     # "Consolidando Textos"
+    "2c11fa11-9843-402d-b81f-ad5f5099528d": "Dasa_Painel Médico",     # "Consolidating Texts: UX Improvements."
+    "824470b2-e291-48ed-b59b-7ebba170c418": "Dasa_Painel Médico",     # "Preenchendo briefing redesign."
+    "1faf7934-b8b0-4fc8-a520-8779f62761aa": "Dasa_Painel Médico",     # "Pesquisa inicial para redesign."
+    "6acf8099-b589-47f9-b8f3-5430cd8d2f31": "Dasa_Painel Médico",     # "Create UX Metrics" (jan/2024, DAU)
+
+    # --- Dasa_PDI (4 convs, jun/2023 — PDI, OKRs, skills senior UX) ---
+    "59e0b72a-9761-4cfc-8054-6b016087cb8b": "Dasa_PDI",               # "PDI baseado nas metas"
+    "12528764-60e5-4545-aa5b-26894ad51266": "Dasa_PDI",               # "Desafio: PDI UX Researcher"
+    "52be72b6-1700-4ad4-8210-b52679b5def5": "Dasa_PDI",               # "Aligning OKRs with PDP"
+    "a93d0993-f048-405d-8a13-34eef9abeb8e": "Dasa_PDI",               # "Skills for Senior UX"
+    # portfolio/retrospectiva (mar/2024-mar/2025)
+    "e169a654-6a26-49a6-9d13-c59cb3e4f281": "Dasa_PDI",               # "Desestruturada análise agrupada" (LinkedIn)
+    "946e222a-0ea9-4dbc-8f02-eda857df8500": "Dasa_PDI",               # "Plataforma Nav Pro Essencial" (LinkedIn)
+    "67e99557-034c-800c-abb9-7bab9ce99bbf": "Dasa_PDI",               # "Timeline de Projetos UX" (mar/2025)
+
+    # === PORTFOLIO (parcial — clusters resolvidos) ===
+
+    # --- Notion Project Management (14 convs, jan/2023 — task manager no Notion) ---
+    "13c342fa-1d58-4798-8122-db7346be8b96": "Notion Project Management",  # "Project Management Conditional Formula"
+    "ab1c739a-6938-44ec-8e50-f7129d5e5e0e": "Notion Project Management",  # "Notion Subtask Level Counting"
+    "0cf013ad-43c6-4939-9cd0-04cc19c55bd6": "Notion Project Management",  # "Notion Sub-Tarefas Max-Level"
+    "298dc57f-fb36-4518-abd1-9a48100f6a1a": "Notion Project Management",  # "Rollup Tarefa Sub-tarefa"
+    "32198c67-0a9a-4e90-bef8-2f7edaa70090": "Notion Project Management",  # "Notion Task and Subtasks"
+    "2d6f1608-d746-4e1c-bddd-d71c388670ad": "Notion Project Management",  # "Notion Tarefas Hierarquia"
+    "5bb55404-4033-45ea-b682-fb68b8e26dd4": "Notion Project Management",  # "Creating task management Notion.so"
+    "aee8e9bf-6239-4d55-b60c-c4e226e8ae06": "Notion Project Management",  # "Gerenciador de tarefas Notion.so"
+    "7251f2f4-6429-4daa-b619-dd84e5152840": "Notion Project Management",  # "Gerenciador de Tarefas Notion.so"
+    "7cc98a63-4fe9-4e9f-94e6-988b9ac61dd4": "Notion Project Management",  # "Gerenciador de tarefas Notion"
+    "bebc9da5-a084-4bdf-bdf1-9c158aaa501f": "Notion Project Management",  # "Task Manager Notion Design"
+    "830b2f63-7629-450d-8f67-3ae5b850dcc6": "Notion Project Management",  # "Task Management on Notion.so"
+    "278f2c02-585b-475c-8011-df0f7a250f47": "Notion Project Management",  # "Task Hierarchy Analysis"
+    "6d04ced8-581b-48eb-bada-7f014a2b7b30": "Notion Project Management",  # "Hierarchical Task Manager Notion"
+
+    # --- Chrome Bookmarks Exporter (3 convs, jul/2024 — extensão Chrome JS) ---
+    "ae533ed6-6c94-4645-8495-5716e7d14b4a": "Chrome Bookmarks Exporter",  # "API de Bookmarks do Chrome"
+    "2d3533f8-70c3-4f88-861d-4a7e1350c475": "Chrome Bookmarks Exporter",  # "Exportador de Favoritos Chrome"
+    "c1a44b6f-b79c-41c0-84d1-38b43d099c37": "Chrome Bookmarks Exporter",  # "Exportador de Favoritos"
+
+    # --- Finances C6 GAS (10 convs, jul/2023 — parsing extrato bancário, já existente) ---
+    "d14e7e5a-d9f0-463b-af2f-c49d7bc0665d": "Finances C6 GAS",           # "Data Transformation in CSV"
+    "723da15f-a725-4ccd-b888-ca5d89ed04db": "Finances C6 GAS",           # "Delete Lines with SALDO DISPONIVEL"
+    "15775794-feab-4800-9025-3a58cc68a001": "Finances C6 GAS",           # "Transform to CSV"
+    "a3554907-36fa-44f8-a793-c55f115f0fe2": "Finances C6 GAS",           # "Transform Data to CSV"
+    "1da5b3cf-4980-4660-b8e6-17c77b950c59": "Finances C6 GAS",           # "Extrato Bancário Simplificado"
+    "a6c78cec-7510-421c-bce5-df4e19081d4c": "Finances C6 GAS",           # "Conta Corrente - Extrato"
+    "5d27f6e9-753d-43e8-b4ad-379184accada": "Finances C6 GAS",           # "Consulta de Linha com Informações Específicas."
+    "d4b5d9bc-55c0-4a5e-a638-b8d96f2d97ee": "Finances C6 GAS",           # "Encontrar Cabeçalho na Planilha"
+    "5edf175f-e859-4e5b-8e6c-537d2b20ec17": "Finances C6 GAS",           # "Encontrar linha cabeçalho"
+    "1b2b3e02-6bd3-47ab-91db-762ef6a975d1": "Finances C6 GAS",           # "Encontrar linha do cabeçalho"
+
+    # --- PKM (22 convs — Zettelkasten + organização de pastas/arquivos pessoais) ---
+    # Organização de pastas/arquivos (jun/2023-mai/2025)
+    "3143683f-7460-46c8-81fd-29be11fd861d": "PKM",                       # "Folder Structure Optimization"
+    "bbe0198e-62ff-4401-8374-d678cdec5da8": "PKM",                       # "Configuração de rede e segurança"
+    "b8f5d73f-e7ce-4930-8d41-4523dcc4cdfb": "PKM",                       # "Padronização de arquivos."
+    "4f170553-a15f-4a2b-8050-a0d99dc2c93d": "PKM",                       # "Organização de arquivos: assets, resources, sources."
+    "a4580d87-b26c-4a31-b836-63b1c06e57b3": "PKM",                       # "Organização de arquivos."
+    "0f7690e9-e40f-432f-8972-9d1a94d5df8e": "PKM",                       # "Comparação de pastas UX."
+    "cbc7449c-fd09-42ab-bde5-eb5241b0e055": "PKM",                       # "Padronização de pastas projetos"
+    "06a2681f-1596-4d46-ade4-8b1237757993": "PKM",                       # "Organizing 700GB Files"
+    "9119c33e-b093-48fd-8e14-a66f84de6eb2": "PKM",                       # "Digital File Organization Strategies"
+    "28ac901c-03bb-4be0-89ce-fcb8435a831d": "PKM",                       # "Organizar Arquivos com Eficiência"
+    "4580b6b8-2e97-4b23-84dd-41280e5bf29d": "PKM",                       # "Gerenciamento de arquivos pessoais."
+    "50a6cac9-ab2f-4ad0-a878-a50c699de0b5": "PKM",                       # "Arquivos em Pastas: Verificação e Escaneamento"
+    "f3aca27e-593a-4efc-a1ce-eb9ebba70ce3": "PKM",                       # "Listar Pastas e Subpastas"
+    "67251f10-4f04-800c-afba-9129b3e0ad49": "PKM",                       # "Organização de Referências Acadêmicas"
+    "672530db-5384-800c-8d32-df5e734a1393": "PKM",                       # "Organização de Pastas Design"
+    "6839d0a9-2cd4-800c-b1ed-1341ea5ec625": "PKM",                       # "Organização de Referências Pessoais"
+    # Zettelkasten/second brain (jan/2023-jul/2024)
+    "b79a48a1-8712-4e4f-9400-b137690fe1e6": "PKM",                       # "Diferença entre tema, tópico e termo"
+    "704a41b5-801a-402d-8850-3adcdeba8a4f": "PKM",                       # "Zettelkasten organization method"
+    "ecab7337-5976-4dd3-a2ce-c026dfa0c2d2": "PKM",                       # "Federated wiki pode mudar a comunicação"
+    "29fd4012-35dd-4a37-8825-310eca28e1a3": "PKM",                       # "Second Brain Note Organization."
+    "9f4401e2-18aa-4ca5-a7bd-f371cafee1b7": "PKM",                       # "Zettelkasten: Notas Inteligentes"
+    "8afd2e8d-d6b2-4834-9d68-73c12232f1bb": "PKM",                       # "Zettelkasten Method Basics"
+
+    # --- Obsidian Mirror Plugin (11 convs, jul-nov/2023 — YAML metadata, categorização, precursor do plugin) ---
+    "0b6d5660-b2ea-4a2e-9415-ee7ffdcf574f": "Obsidian Mirror Plugin",    # "Transformação de links YAML"
+    "698c5b8d-44f2-48cf-b70b-242f79fa68b8": "Obsidian Mirror Plugin",    # "Dynamic YAML with Templater"
+    "457d2544-f680-41f0-828f-2e6d2e114828": "Obsidian Mirror Plugin",    # "Custom Icons HTML"
+    "938bebd6-d8e5-42c0-8fb4-bce0319c1ace": "Obsidian Mirror Plugin",    # "Organização YAML Simplificada"
+    "a7b627b6-77a5-474e-af81-fda6be132ead": "Obsidian Mirror Plugin",    # "English Course Module Translation"
+    "5d2875aa-f6c9-420e-a35a-dcb944641e34": "Obsidian Mirror Plugin",    # "Categorização de Cursos"
+    "7fede63e-f88c-4d19-a7f7-d173037104b7": "Obsidian Mirror Plugin",    # "Preenchendo informações de curso."
+    "278fed45-fa6d-4d5d-97c3-4e7589665611": "Obsidian Mirror Plugin",    # "Categorizando Cursos em Inglês"
+    "95be99bc-0dd6-4feb-8be9-10d164a7f413": "Obsidian Mirror Plugin",    # "Tabela de Dados Markdown"
+    "2bc171c4-83f4-41f6-8d5f-8bad6fad57e4": "Obsidian Mirror Plugin",    # "Catalogação vs Tabulação"
+    "3ddb4c71-1c05-4d1f-ace8-c0518b521410": "Obsidian Mirror Plugin",    # "Sistema de Categorização: Sugestões"
+
+    # --- Notion Projects (5 convs, carreira/organização profissional) ---
+    "76649644-b142-4b67-9079-57b305bb45e3": "Notion Projects",           # "Processo seletivo nos EUA"
+    "a1dde210-87f9-4971-9a93-6dbe777cf9c7": "Notion Projects",           # "Hiring and Terminating Employees"
+    "de1b83cc-b215-4af6-bbef-87ea19ef16dd": "Notion Projects",           # "Recruitment and Selection Basics"
+    "361a2a6d-c149-4042-9a4d-d76bb408f263": "Notion Projects",           # "Career Self-Assessment Frameworks"
+    "f81863d7-46b9-4f68-99d8-3bfda2a27534": "Notion Projects",           # "Trabalho: CLT, Freelance, Pro-bono"
+
+    # --- Goomer reclassificados (do group Portfolio, projeto nativo Goomer no ChatGPT) ---
+    "83fecdef-9a97-49f7-b87b-d1e4127e3440": "Goomer - Pesquisa de Preços",  # "Pesquisa quantitativa orientação"
+    "a5d5e3e7-0022-48c3-b346-94c7411896ca": "Goomer - Pesquisa de Preços",  # "Plan Selection Analysis"
+    "d05d0b1a-db4c-4a45-9442-43f77e4a8e45": "Goomer - Pesquisa de Preços",  # "Pesquisa Assinaturas: Resultados"
+
+    # --- ICP reclassificado → Dasa_Nav Pro ---
+    "2c91b3c7-dd58-433b-8d65-136eab06c2ab": "Dasa_Nav Pro",               # "Perfil de Cliente Ideal." (ICP médico)
+
+    # --- TCC MBA reclassificado ---
+    "32cc6555-f93d-4c96-a6f0-c77ba7579e13": "TCC MBA",                    # "Preferências de entrega e pagamentos" (dados MCA)
+
+    # --- Uplift (learning standalone) ---
+    "c7a0db05-0d07-42bc-99c6-0696f08a4dc8": "Uplift",                     # "Uplift em Negócios Digitais"
+
+    # --- Notion Projects (58 convs — portfolio building + Archaeologist) ---
+    # Fase 1: portfolio building manual (Claude.ai + ChatGPT, jun-ago/2025)
+    "05e21234-1e48-4c96-9760-8770eb6eba14": "Notion Projects",           # "Comprehensive Performance Dossier"
+    "a0d7745c-d8d7-472b-87fd-974d9ad9f328": "Notion Projects",           # "Systematic Knowledge Accumulation"
+    "684e22af-62a0-800c-bd2f-be1a251e7838": "Notion Projects",           # "Comparação de Planos de Pesquisa"
+    "699fb13f-a182-4162-9045-5c8ae7f74b50": "Notion Projects",           # "Exploring Personal Project Archives"
+    "c6e72bf3-889d-4408-a60f-cc29b40cc23f": "Notion Projects",           # "Network Graph of Project Themes"
+    "6d7ddf66-0b03-4928-8f7a-7c7e4ce49724": "Notion Projects",           # "Portfolio Project Categorization"
+    "a732caf6-5dab-4477-b92f-4c5e95cf2612": "Notion Projects",           # "Portfolio Project CSV Analysis"
+    "fc5b849d-6bd4-4e9f-afb9-480ff34c0268": "Notion Projects",           # "Notion Data Migration CSV Refinement"
+    "f4229baa-c8eb-47ce-92cb-277327a1bdf9": "Notion Projects",           # "Database Relationship Analysis"
+    "af54660f-110d-448b-a8cd-bc470ea8bcec": "Notion Projects",           # "Career Organization in Obsidian"
+    "bcc49d2a-d6f3-4bb9-a13a-8e5861fd2b89": "Notion Projects",           # "Professional Referral and Career Transition"
+    "a44cfe5c-ee82-462c-a556-82d6d72165b4": "Notion Projects",           # "LinkedIn Resume Update Strategy"
+    "6de9c307-7619-49ab-8d0d-f4063b0f77c5": "Notion Projects",           # "FCA Sensory Project Resume Development"
+    "02a6cfaa-a5e7-4f99-936b-3751bdeac1c5": "Notion Projects",           # "Eduzz VoC Reporting Methodology"
+    "7daea576-da26-40ad-a685-dd04d3a5f241": "Notion Projects",           # "Projeto Portfolio: Análise Crítica"
+    "373676d5-1f72-43b6-b4db-b18bfc3b1004": "Notion Projects",           # "Com base na minha trajetoria, ..."
+    "a1ba2ce6-4466-4e7d-bd96-a9971bbe8177": "Notion Projects",           # "Qualia Project Portfolio Evolution"
+    "b40eff9b-f38a-4f84-819b-f54b3bff2a30": "Notion Projects",           # "Qualia Project Research Framework"
+    "e507869f-92ce-4c85-b616-8ae5c8ba3e97": "Notion Projects",           # "Qualia Project Data Integration"
+    "9ddfed4f-c8e2-43c3-9be4-1e6e795a1d1b": "Notion Projects",           # "LinkedIn Portfolio Revision Strategy"
+    "f4916ac3-942c-4e06-84e1-9961115fb165": "Notion Projects",           # "Software Projects Portfolio 2025"
+    "b3309323-ddb8-4d6d-bb21-3041c5057500": "Notion Projects",           # "Research Methodology Projects 2025"
+    "cd939946-116f-41e3-9302-e158453918ce": "Notion Projects",           # "Goomer Research Analysis 2022"
+    "91db6471-6236-4106-9a84-933e9062b042": "Notion Projects",           # "Goomer Project Research Analysis"
+    "4ae42411-b25f-440b-a8a7-7624458eff39": "Notion Projects",           # "Ararazul Project Portfolio Review"
+    "664585a4-5ab3-42b4-8e16-58e342e24d34": "Notion Projects",           # "Personal Life Timeline Project"
+    "11db5955-a987-4073-8f83-80120f157ae9": "Notion Projects",           # "Obsidian Plugin Documentation Evolution"
+    "24c2a485-ae73-4585-8f10-d25b8ff7ddd9": "Notion Projects",           # "Projeto: Estratégia de Organização"
+    "b0a91467-6c17-4e19-a8c4-d41c4dc444a8": "Notion Projects",           # "Marlon's Epistemological Project Timeline"
+    "232c2135-5afc-474d-b209-5875f001354b": "Notion Projects",           # "Consumer Insights Career Opportunity"
+    "b87c06dc-d3f0-46e2-a9ac-6f424aa7c781": "Notion Projects",           # "HP Job Previewer Migration Guide"
+    "32f1c45e-a829-44ca-95b1-b4a43d4ae291": "Notion Projects",           # "Job Previewer Migration Guide"
+    "c2b446f3-7eb8-41ef-bf4e-6738f12a3b5e": "Notion Projects",           # "HP Job Previewer Migration Guide"
+    "c6bb1e35-42a4-4613-b92a-b4232225116e": "Notion Projects",           # "UI Design Project File Analysis"
+    "98fd8014-9c24-493c-acee-ffaffdf97148": "Notion Projects",           # "HP Job Previewer Project Documents Review"
+    "c1dad5d6-77af-430d-8070-6fe691169730": "Notion Projects",           # "Technical Document Accessibility"
+    "3caeb9bb-4114-43e0-b9da-547e53323bc2": "Notion Projects",           # "CESAR Project Portfolio Review"
+    "a25a3ad1-bd04-46a1-90e2-4b2dccfd3851": "Notion Projects",           # "LG Wellness Workplace Project"
+    # Fase 2: Archaeologist CLI (mar/2026)
+    # Desktop sessions (archaeologist skills no vault notion-projects)
+    "71ed36ce-73eb-49a2-9ac1-fb4d1589eb0f": "Notion Projects",           # "sleepy-knitting-wall" — archaeologist plan
+    "c7274f86-3de2-4ea1-bccd-42c1d12aa3d7": "Notion Projects",           # "lovely-petting-knuth" — archaeologist skill
+    "b5ec8463-9caa-47f5-9633-ee9e9ccacaec": "Notion Projects",           # "tender-leaping-widget" — archaeologist-sources
+    "849a2730-4130-4ffb-84d2-e5d058cf22e5": "Notion Projects",           # "snappy-wondering-kazoo" — archaeologist-dig
+    "0cc03359-004b-41a1-9f7d-f18ff6e21935": "Notion Projects",           # "pure-snacking-snowflake" — archaeologist-sources
+    "5eef1203-dbbf-43c9-b2d9-1c5ea4438561": "Notion Projects",           # "wobbly-singing-valley" — archaeologist-discover
+    "81c4139f-880d-48c9-8e54-e4ffc6572cab": "Notion Projects",           # "pure-snacking-snowflake" — archaeologist-sources plan
+    "095e6994-e5ea-4204-b481-08f4a5ed82e0": "Notion Projects",           # "crispy-squishing-walrus" — Desktop
+    # notion-projects CLI sessions
+    "9d58c3ac-92d7-4e78-adaf-111d21c1e071": "Notion Projects",           # "quirky-herding-fern"
+    "a0b268a5-5ed2-4f49-98d6-e3629f2b97a7": "Notion Projects",           # "mellow-mapping-gem"
+    "7e72a97f-72e5-423a-ab2d-d48dbbbefb30": "Notion Projects",           # "imperative-yawning-curry"
+    "04fcd825-7de1-414b-a84a-3c8c5c49f608": "Notion Projects",           # "twinkly-waddling-dawn" — ethnographer batch
+    "e9157a3c-db84-45d5-a676-18edc2a932b8": "Notion Projects",           # "dapper-popping-russell"
+    "0297ac44-8e1e-485f-b75d-d8e2cf931b9d": "Notion Projects",           # nan
+    "019cfc31-8ef9-7940-837d-28770464d904": "Notion Projects",           # nan (codex)
+    "019cfc9f-a942-75e1-8273-8dbff7ee83c0": "Notion Projects",           # nan (codex)
+    "7f1758d1-4f3c-48b7-bba0-55afea5bb1b6": "Notion Projects",           # "wiggly-sprouting-cupcake"
+    "91e53ada-57aa-427a-8f59-e0ac67b84fc1": "Notion Projects",           # "swift-brewing-rossum"
+    "cbe53c61-4a89-438a-9027-4b2bff905c91": "Notion Projects",           # "generic-beaming-barto"
+    "88baaa26-663d-44b4-85a1-5715061eaf87": "Notion Projects",           # "partitioned-strolling-hearth"
 }
 
 # --- Tipagem dos topics (natureza semantica de cada topic) ---
@@ -1106,7 +1373,7 @@ topic_type_map = {
     "GSheets Frequency Tables": "project",
     "Youtube_Gemini Skill": "micro-project",
     "obsidian-e2e-visual-test-kit": "micro-project",
-    "Notion Projects": "micro-project",
+    "Notion Projects": "project",
     "Obsidian Qualia Coding": "project",
     "Obsidian Mirror Plugin": "project",
     "GT Mixed Analysis": "deep-dive",
@@ -1132,6 +1399,20 @@ topic_type_map = {
     "Google Photos Organize": "personal",
     "Pre-GT Mixed Analysis": "exploration",
     "Qualia Core": "project",
+    # Dasa
+    "Dasa_Nav Pro": "project",
+    "Dasa_Notificações": "project",
+    "Dasa_UX Roadmap": "project",
+    "Dasa_Hotjar": "project",
+    "Dasa_Engajamento Médico": "project",
+    "Dasa_Labels": "project",
+    "Dasa_Painel Médico": "project",
+    "Dasa_PDI": "career",
+    # Portfolio (parcial)
+    "Notion Project Management": "project",
+    "Chrome Bookmarks Exporter": "project",
+    "Uplift": "learning",
+    "PKM": "learning",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1380,6 +1661,226 @@ topic_secondary = {
     # Obsidian Qualia Coding, Obsidian Mirror Plugin
     "566f7b1f-267f-450e-9258-8091d15dcadf": "notion-projects",   # "soft-zooming-book"
     "e4791747-c4c1-4c19-8394-54ed75991f61": "git-archaeologist",  # "tingly-sleeping-mango"
+
+    # === DASA — secondaries ===
+    # Dasa_Nav Pro → ux-research
+    "755165d8-852e-427b-ac05-57a5ff86f3f0": "ux-research",
+    "f6c05ae4-7ab2-45b4-9bf7-530cde5a0dbb": "ux-research",
+    "d643dc3b-a0ef-46f8-9485-be213a667e03": "ux-research",
+    "f3753f77-c495-4b7a-b7c7-a590d0ac2ddf": "ux-research",
+    "16be6fb1-5322-49dc-8de3-62f689ebcd35": "ux-research",
+    "7afc7639-5012-4659-9f23-3ef7d9d2a3b8": "ux-research",
+    "be72ecf2-92a1-40fb-922f-2e16b7eff0ce": "ux-research",
+    "60b6c869-47e1-45ed-b90d-2ebf0be08c0c": "ux-research",
+    "41c9e2dd-28ba-4cd0-95a5-b7b329e24944": "ux-research",
+    "6d315803-8341-4cad-9c65-9bb29d7c0ecf": "ux-research",
+    "36873d53-b9f1-40cd-b880-ae1460488f7a": "ux-research",
+    "4dc2978a-3bdc-42a3-b173-24fa80bc3db7": "ux-research",
+    "efa66505-836c-4367-bcb4-704375425825": "ux-research",
+    "3c72bafc-c9ab-4b6b-ab25-5621010372f1": "ux-research",
+    # Dasa_Notificações → ux-research
+    "9b4d9040-e0a7-47fb-9278-44330f664473": "ux-research",
+    "d9ade5dd-a72d-441e-8d7c-8e21a23ef404": "ux-research",
+    "94ed16df-4251-4b9d-9fa1-9d4817bc0987": "ux-research",
+    "19d27fe2-9c6c-4be2-9592-a633d0342f83": "ux-research",
+    "a6d53892-c10f-484c-9815-ddee56dd53ec": "ux-research",
+    "100a085b-0696-470f-a4f5-1c54530d50db": "ux-research",
+    "cf6a9159-aa6a-42c8-923c-0cda7ee133cb": "ux-research",
+    # Dasa_UX Roadmap → ux-research
+    "14335754-12e0-44c3-965c-3772064926c6": "ux-research",
+    "a30f1d62-45d0-42f7-85a4-862957c25335": "ux-research",
+    "4fb28c47-4541-46bc-a931-58f29138b957": "ux-research",
+    "10801ae8-5637-4fb4-82be-d28dc88e6199": "ux-research",
+    "2c6993fc-12cf-4d0a-abf4-406a411b56fb": "ux-research",
+    "d3d439ac-f364-4194-9d05-ec4546431cd2": "ux-research",
+    "cb0a2644-5ba2-43c1-8bcf-820a4283303c": "ux-research",
+    "57490df1-c712-4f44-bfd8-6f74d64013c1": "ux-research",
+    "89cc3aa5-d5cc-4be8-95d5-8252dd65afd1": "ux-research",
+    "31c58f20-e35e-4637-b989-2feed15dd201": "ux-research",
+    "3d7a13d9-2740-4499-8805-a81ab13356cd": "ux-research",
+    "b3069239-71d6-4c62-92b6-af48019529b6": "ux-research",
+    "a0567cfe-3fa5-42f8-9969-0cd197f1c1b2": "ux-research",
+    "356730ea-5c18-4eec-9660-61e8630bcd73": "ux-research",
+    "2c5af271-7e77-47b7-92ef-0a7a11210744": "ux-research",
+    "9832be48-187e-4e83-b1b1-52d7aa186a04": "ux-research",
+    "670efa03-508c-4276-9742-a72d6074d17e": "ux-research",
+    "d0e828df-21a4-400f-a490-12c9c9bff471": "ux-research",
+    "4bb61733-ace8-4b1c-9f1c-e76cf32b56b5": "ux-research",
+    "1d062e69-678a-45f9-8f8e-5035b8052271": "ux-research",
+    # Dasa_Hotjar → Hotjar Deep-dive
+    "f4604ed6-0b39-4cce-a3fd-25b80f6ebe73": "Hotjar Deep-dive",
+    "10f382fc-c76e-4452-b786-8cd2fdee0698": "Hotjar Deep-dive",
+    "98eaf6ea-097d-4878-a767-878fd5f8318d": "Hotjar Deep-dive",
+    "c658bf41-07c8-4794-bc38-76cc9d654b77": "Hotjar Deep-dive",
+    "610e8a38-5413-4278-88e9-bc95bc76b897": "Hotjar Deep-dive",
+    # Dasa_Engajamento Médico → ux-research
+    "a4d1141b-a7d3-4e28-9259-18c2095ceb80": "ux-research",
+    "be256cf9-fd62-4272-8121-4e78f3864942": "ux-research",
+    "8a118e19-0e34-47af-882d-df946549edc8": "ux-research",
+    "72350564-16d9-4ed4-a9d0-b0610c188f31": "ux-research",
+    "584d0ad1-6c80-431b-af8c-4db952278ecf": "ux-research",
+    "8ef766c8-810a-45d0-8fa4-a35c3a51f1e8": "ux-research",
+    "f5c9d020-6766-4db8-9292-29f8e9fce3b7": "ux-research",
+    # Dasa_Labels → ux-research
+    "ee1a28a0-c96b-4954-ad9b-79d854d79962": "ux-research",
+    "119f2f8c-e055-4b26-ad56-7c1c81965ee0": "ux-research",
+    "80cbbab2-8e49-48e3-a2b5-6180abd85adc": "ux-research",
+    "142c1822-ce47-425f-8a52-9c2b691b78a9": "ux-research",
+    "ca38ad8e-0b20-437c-8b39-06e2bfd0cdf4": "ux-research",
+    "4635d115-b8ad-4d3d-8b7d-dfae8510e31e": "ux-research",
+    "7de235e6-a06a-4a9d-a379-a37d80d2649d": "ux-research",
+    "a9ffff16-0b9a-46ba-9529-be0068485288": "ux-research",
+    "5fc03392-faf6-4dba-947e-43236af689bf": "ux-research",
+    "79e11fb3-809e-4f35-941e-e160fa22728c": "ux-research",
+    "c16f60c7-443d-473d-a945-4a368e242ae4": "ux-research",
+    "21cf0ac4-de44-479d-b503-c0101a488740": "ux-research",
+    "a95ae6eb-4755-4140-a44b-e6e3e62c11b8": "ux-research",
+    "925ffcee-b304-4fd5-a103-89fe516b35a1": "ux-research",
+    # Dasa_Painel Médico → ux-research
+    "207d8583-2c59-40c9-8dc3-85b24d9fac2d": "ux-research",
+    "4efb3f7b-0ed4-4371-9a0d-419e7adb28e9": "ux-research",
+    "9f521ccb-5a8f-4a13-ad80-394404b8c47a": "ux-research",
+    "689db0a4-12f0-4a73-8094-752d198056dd": "ux-research",
+    "8a96e9ba-7157-44db-a72c-58cd9ff2ea06": "ux-research",
+    "42676911-9292-4852-b57e-8530d3ec0677": "ux-research",
+    "7baaaeed-8a60-4731-83e6-34589c0288d9": "ux-research",
+    "3269cd86-94ee-4985-b8a0-5fe19a8a1bbe": "ux-research",
+    "584125d9-aad3-44e5-acb5-020e083544cf": "ux-research",
+    "b2cbfb31-e7fb-44cb-ba6a-d4688df935f4": "ux-research",
+    "2c11fa11-9843-402d-b81f-ad5f5099528d": "ux-research",
+    "824470b2-e291-48ed-b59b-7ebba170c418": "ux-research",
+    "1faf7934-b8b0-4fc8-a520-8779f62761aa": "ux-research",
+    "6acf8099-b589-47f9-b8f3-5430cd8d2f31": "ux-research",
+    # Dasa_PDI — sem secondary
+
+    # === PORTFOLIO — secondaries PKM (organização pastas) → Notion Projects ===
+    "3143683f-7460-46c8-81fd-29be11fd861d": "Notion Projects",
+    "bbe0198e-62ff-4401-8374-d678cdec5da8": "Notion Projects",
+    "b8f5d73f-e7ce-4930-8d41-4523dcc4cdfb": "Notion Projects",
+    "4f170553-a15f-4a2b-8050-a0d99dc2c93d": "Notion Projects",
+    "a4580d87-b26c-4a31-b836-63b1c06e57b3": "Notion Projects",
+    "0f7690e9-e40f-432f-8972-9d1a94d5df8e": "Notion Projects",
+    "cbc7449c-fd09-42ab-bde5-eb5241b0e055": "Notion Projects",
+    "06a2681f-1596-4d46-ade4-8b1237757993": "Notion Projects",
+    "9119c33e-b093-48fd-8e14-a66f84de6eb2": "Notion Projects",
+    "28ac901c-03bb-4be0-89ce-fcb8435a831d": "Notion Projects",
+    "4580b6b8-2e97-4b23-84dd-41280e5bf29d": "Notion Projects",
+    "50a6cac9-ab2f-4ad0-a878-a50c699de0b5": "Notion Projects",
+    "f3aca27e-593a-4efc-a1ce-eb9ebba70ce3": "Notion Projects",
+    "67251f10-4f04-800c-afba-9129b3e0ad49": "Notion Projects",
+    "672530db-5384-800c-8d32-df5e734a1393": "Notion Projects",
+    "6839d0a9-2cd4-800c-b1ed-1341ea5ec625": "Notion Projects",
+
+    # === PORTFOLIO — secondaries Obsidian Mirror Plugin (pkm) ===
+    "0b6d5660-b2ea-4a2e-9415-ee7ffdcf574f": "pkm",
+    "698c5b8d-44f2-48cf-b70b-242f79fa68b8": "pkm",
+    "457d2544-f680-41f0-828f-2e6d2e114828": "pkm",
+    "938bebd6-d8e5-42c0-8fb4-bce0319c1ace": "pkm",
+    "a7b627b6-77a5-474e-af81-fda6be132ead": "pkm",
+    "5d2875aa-f6c9-420e-a35a-dcb944641e34": "pkm",
+    "7fede63e-f88c-4d19-a7f7-d173037104b7": "pkm",
+    "278fed45-fa6d-4d5d-97c3-4e7589665611": "pkm",
+    "95be99bc-0dd6-4feb-8be9-10d164a7f413": "pkm",
+    "2bc171c4-83f4-41f6-8d5f-8bad6fad57e4": "pkm",
+    "3ddb4c71-1c05-4d1f-ace8-c0518b521410": "pkm",
+    # Notion Projects (carreira) → portfolio-organization
+    "76649644-b142-4b67-9079-57b305bb45e3": "portfolio-organization",
+    "a1dde210-87f9-4971-9a93-6dbe777cf9c7": "portfolio-organization",
+    "de1b83cc-b215-4af6-bbef-87ea19ef16dd": "portfolio-organization",
+    "361a2a6d-c149-4042-9a4d-d76bb408f263": "portfolio-organization",
+    "f81863d7-46b9-4f68-99d8-3bfda2a27534": "portfolio-organization",
+
+    # === PORTFOLIO — secondaries reclassificados ===
+    # Goomer reclassificados → Amostragem
+    "83fecdef-9a97-49f7-b87b-d1e4127e3440": "Amostragem",
+    "a5d5e3e7-0022-48c3-b346-94c7411896ca": "Amostragem",
+    "d05d0b1a-db4c-4a45-9442-43f77e4a8e45": "Amostragem",
+    # ICP → ux-research
+    "2c91b3c7-dd58-433b-8d65-136eab06c2ab": "ux-research",
+    # TCC MBA → MCA
+    "32cc6555-f93d-4c96-a6f0-c77ba7579e13": "MCA",
+
+    # === PORTFOLIO (parcial) — secondaries ===
+    # Notion Project Management → dev (formulas Notion)
+    "13c342fa-1d58-4798-8122-db7346be8b96": "dev",
+    "ab1c739a-6938-44ec-8e50-f7129d5e5e0e": "dev",
+    "0cf013ad-43c6-4939-9cd0-04cc19c55bd6": "dev",
+    "298dc57f-fb36-4518-abd1-9a48100f6a1a": "dev",
+    "32198c67-0a9a-4e90-bef8-2f7edaa70090": "dev",
+    "2d6f1608-d746-4e1c-bddd-d71c388670ad": "dev",
+    "5bb55404-4033-45ea-b682-fb68b8e26dd4": "dev",
+    "aee8e9bf-6239-4d55-b60c-c4e226e8ae06": "dev",
+    "7251f2f4-6429-4daa-b619-dd84e5152840": "dev",
+    "7cc98a63-4fe9-4e9f-94e6-988b9ac61dd4": "dev",
+    "bebc9da5-a084-4bdf-bdf1-9c158aaa501f": "dev",
+    "830b2f63-7629-450d-8f67-3ae5b850dcc6": "dev",
+    "278f2c02-585b-475c-8011-df0f7a250f47": "dev",
+    "6d04ced8-581b-48eb-bada-7f014a2b7b30": "dev",
+    # Chrome Bookmarks Exporter → dev (JS extension)
+    "ae533ed6-6c94-4645-8495-5716e7d14b4a": "dev",
+    "2d3533f8-70c3-4f88-861d-4a7e1350c475": "dev",
+    "c1a44b6f-b79c-41c0-84d1-38b43d099c37": "dev",
+    # Finances C6 GAS (já tem secondary dev no bloco DataLab) — skip
+    # Notion Projects (portfolio building, Claude.ai jun-ago/2025) → portfolio-organization
+    "05e21234-1e48-4c96-9760-8770eb6eba14": "portfolio-organization",
+    "a0d7745c-d8d7-472b-87fd-974d9ad9f328": "portfolio-organization",
+    "684e22af-62a0-800c-bd2f-be1a251e7838": "portfolio-organization",
+    "699fb13f-a182-4162-9045-5c8ae7f74b50": "portfolio-organization",
+    "c6e72bf3-889d-4408-a60f-cc29b40cc23f": "portfolio-organization",
+    "6d7ddf66-0b03-4928-8f7a-7c7e4ce49724": "portfolio-organization",
+    "a732caf6-5dab-4477-b92f-4c5e95cf2612": "portfolio-organization",
+    "fc5b849d-6bd4-4e9f-afb9-480ff34c0268": "portfolio-organization",
+    "f4229baa-c8eb-47ce-92cb-277327a1bdf9": "portfolio-organization",
+    "af54660f-110d-448b-a8cd-bc470ea8bcec": "portfolio-organization",
+    "bcc49d2a-d6f3-4bb9-a13a-8e5861fd2b89": "portfolio-organization",
+    "a44cfe5c-ee82-462c-a556-82d6d72165b4": "portfolio-organization",
+    "6de9c307-7619-49ab-8d0d-f4063b0f77c5": "portfolio-organization",
+    "02a6cfaa-a5e7-4f99-936b-3751bdeac1c5": "portfolio-organization",
+    "7daea576-da26-40ad-a685-dd04d3a5f241": "portfolio-organization",
+    "373676d5-1f72-43b6-b4db-b18bfc3b1004": "portfolio-organization",
+    "a1ba2ce6-4466-4e7d-bd96-a9971bbe8177": "portfolio-organization",
+    "b40eff9b-f38a-4f84-819b-f54b3bff2a30": "portfolio-organization",
+    "e507869f-92ce-4c85-b616-8ae5c8ba3e97": "portfolio-organization",
+    "9ddfed4f-c8e2-43c3-9be4-1e6e795a1d1b": "portfolio-organization",
+    "f4916ac3-942c-4e06-84e1-9961115fb165": "portfolio-organization",
+    "b3309323-ddb8-4d6d-bb21-3041c5057500": "portfolio-organization",
+    "cd939946-116f-41e3-9302-e158453918ce": "portfolio-organization",
+    "91db6471-6236-4106-9a84-933e9062b042": "portfolio-organization",
+    "4ae42411-b25f-440b-a8a7-7624458eff39": "portfolio-organization",
+    "664585a4-5ab3-42b4-8e16-58e342e24d34": "portfolio-organization",
+    "11db5955-a987-4073-8f83-80120f157ae9": "portfolio-organization",
+    "24c2a485-ae73-4585-8f10-d25b8ff7ddd9": "portfolio-organization",
+    "b0a91467-6c17-4e19-a8c4-d41c4dc444a8": "portfolio-organization",
+    "232c2135-5afc-474d-b209-5875f001354b": "portfolio-organization",
+    "b87c06dc-d3f0-46e2-a9ac-6f424aa7c781": "portfolio-organization",
+    "32f1c45e-a829-44ca-95b1-b4a43d4ae291": "portfolio-organization",
+    "c2b446f3-7eb8-41ef-bf4e-6738f12a3b5e": "portfolio-organization",
+    "c6bb1e35-42a4-4613-b92a-b4232225116e": "portfolio-organization",
+    "98fd8014-9c24-493c-acee-ffaffdf97148": "portfolio-organization",
+    "c1dad5d6-77af-430d-8070-6fe691169730": "portfolio-organization",
+    "3caeb9bb-4114-43e0-b9da-547e53323bc2": "portfolio-organization",
+    "a25a3ad1-bd04-46a1-90e2-4b2dccfd3851": "portfolio-organization",
+    # Notion Projects (CLI sessions) → portfolio-organization
+    "71ed36ce-73eb-49a2-9ac1-fb4d1589eb0f": "portfolio-organization",
+    "c7274f86-3de2-4ea1-bccd-42c1d12aa3d7": "portfolio-organization",
+    "b5ec8463-9caa-47f5-9633-ee9e9ccacaec": "portfolio-organization",
+    "849a2730-4130-4ffb-84d2-e5d058cf22e5": "portfolio-organization",
+    "0cc03359-004b-41a1-9f7d-f18ff6e21935": "portfolio-organization",
+    "5eef1203-dbbf-43c9-b2d9-1c5ea4438561": "portfolio-organization",
+    "81c4139f-880d-48c9-8e54-e4ffc6572cab": "portfolio-organization",
+    "095e6994-e5ea-4204-b481-08f4a5ed82e0": "portfolio-organization",
+    "9d58c3ac-92d7-4e78-adaf-111d21c1e071": "portfolio-organization",
+    "a0b268a5-5ed2-4f49-98d6-e3629f2b97a7": "portfolio-organization",
+    "7e72a97f-72e5-423a-ab2d-d48dbbbefb30": "portfolio-organization",
+    "04fcd825-7de1-414b-a84a-3c8c5c49f608": "portfolio-organization",
+    "e9157a3c-db84-45d5-a676-18edc2a932b8": "portfolio-organization",
+    "0297ac44-8e1e-485f-b75d-d8e2cf931b9d": "portfolio-organization",
+    "019cfc31-8ef9-7940-837d-28770464d904": "portfolio-organization",
+    "019cfc9f-a942-75e1-8273-8dbff7ee83c0": "portfolio-organization",
+    "7f1758d1-4f3c-48b7-bba0-55afea5bb1b6": "portfolio-organization",
+    "91e53ada-57aa-427a-8f59-e0ac67b84fc1": "portfolio-organization",
+    "cbe53c61-4a89-438a-9027-4b2bff905c91": "portfolio-organization",
+    "88baaa26-663d-44b4-85a1-5715061eaf87": "portfolio-organization",
 }
 
 # --- Bulk: 160 micro-sessions CM6 do group "Obsidian Qualia Coding, Obsidian Mirror Plugin" ---
@@ -1904,6 +2405,7 @@ groups_dissecados = [
     "Qualia Core (+transcript)",
     "Obsidian Qualia Coding",
     "Obsidian Mirror Plugin",
+    "Dasa",
 ]
 
 # Buscar project nativo e source
