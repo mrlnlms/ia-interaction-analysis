@@ -1120,6 +1120,9 @@ topic_type_map = {
     "Estapar": "project",
     "Print Meiuca": "project",
     "Indrive Try": "project",
+    "Onboarding Smiles": "project",
+    "Onboarding Môre": "project",
+    "Club Smiles": "project",
     # DataLab GAS, Estapar, Eduzz NPS
     "Finances C6 GAS": "personal",
     "Obsidian Calendar Integration": "pkm",
@@ -1744,6 +1747,27 @@ for _cid in _aia_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "AI Interaction Analysis"
 
+# === ONBOARDING SMILES (45 convs — onboarding, Qualtrics, reuniões, out/2025-fev/2026) ===
+_onb_smiles_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Onboarding Smiles']['conversation_id'].unique().tolist()
+for _cid in _onb_smiles_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Onboarding Smiles"
+        topic_secondary[_cid] = "documentation"
+
+# === ONBOARDING MÔRE (2 convs — onboarding Môre, Qualtrics, out/2025) ===
+_onb_more_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Onboarding Môre']['conversation_id'].unique().tolist()
+for _cid in _onb_more_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Onboarding Môre"
+        topic_secondary[_cid] = "documentation"
+
+# === CLUB SMILES (45 convs — BERTopic, clustering, meta-temas, relatório, jan-fev/2026) ===
+_club_smiles_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Club Smiles']['conversation_id'].unique().tolist()
+for _cid in _club_smiles_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Club Smiles"
+        topic_secondary[_cid] = "data-analysis"
+
 # === ESTAPAR (12 convs — codificação entrevistas, análise quali, mai/2025) ===
 _estapar_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Estapar']['conversation_id'].unique().tolist()
 for _cid in _estapar_convs:
@@ -1819,6 +1843,9 @@ groups_dissecados = [
     "Estapar",
     "Print Meiuca",
     "Indrive Try",
+    "Onboarding Smiles",
+    "Onboarding Môre",
+    "Club Smiles",
 ]
 
 # Buscar project nativo e source
