@@ -1217,6 +1217,25 @@ topic_assignments = {
     "67251f10-4f04-800c-afba-9129b3e0ad49": "PKM",                       # "Organização de Referências Acadêmicas"
     "672530db-5384-800c-8d32-df5e734a1393": "PKM",                       # "Organização de Pastas Design"
     "6839d0a9-2cd4-800c-b1ed-1341ea5ec625": "PKM",                       # "Organização de Referências Pessoais"
+    # Misc KM reclassificados
+    "2cf78699-0445-4692-96b1-2f961094e915": "PKM",                       # "O que é Anacronismo"
+    "44ceddc6-b1d1-4cc8-8c21-4253362ead9a": "Notion Projects",           # "Notion: Large Database Limits."
+    "858a9bdd-b16e-4038-9406-bafcec34e9e6": "Notion Projects",           # "Registrar Vida 1986-2030"
+    "79231dbb-0d45-4309-8482-0adb827e4359": "Chrome Bookmarks Exporter",  # "Node.js Programming Expert" (precursor)
+    # Projetos/portfolio reclassificados (fev-mar/2024)
+    "9e6de1ac-4df0-4e21-8a1a-50c5f017de33": "PKM",                       # "Project Management and Organization"
+    "464685c8-4377-4417-a434-e3154d73b3a6": "PKM",                       # "Projetos Amigáveis Organizados"
+    "d5d8005a-09fe-454b-8c7f-49b81671c427": "Notion Projects",           # "Estatísticas de Projetos UX"
+    "c256339e-b38a-4ac5-9cac-8f066592766c": "Notion Projects",           # "Pesquisa e Estratégia de Produto."
+    # Tradução/termos/categorização (jul-out/2023)
+    "fd1fd07c-952e-4c03-bd15-a4f22b1fd26e": "PKM",                       # "Termos inglês projetos: datas."
+    "c29a1750-f0aa-48f8-9faf-03c854e50860": "PKM",                       # "Classificador de Plataforma"
+    "c5ca7aef-93b2-4183-905b-deba11e95b06": "PKM",                       # "New chat" (FTE)
+    "931f877c-5a61-4534-b189-8d1d20a904a9": "PKM",                       # "Furniture Translation Solution"
+    "a6f9d933-126a-4b6a-aec3-6e7636ede10c": "PKM",                       # "Cielo não é fintech"
+    "f9f54bcc-129e-4289-b418-4579df8a6cde": "PKM",                       # "Listagem de Páginas Favoritas"
+    "516c8ed9-f078-405c-bcb0-0a685d91d247": "PKM",                       # "Opinion Journalism in English"
+    "5013cfcd-4283-4670-8c71-66c770368fe1": "PKM",                       # "Arquivologia: Conceitos Essenciais"
     # Zettelkasten/second brain (jan/2023-jul/2024)
     "b79a48a1-8712-4e4f-9400-b137690fe1e6": "PKM",                       # "Diferença entre tema, tópico e termo"
     "704a41b5-801a-402d-8850-3adcdeba8a4f": "PKM",                       # "Zettelkasten organization method"
@@ -1770,6 +1789,26 @@ topic_secondary = {
     "67251f10-4f04-800c-afba-9129b3e0ad49": "Notion Projects",
     "672530db-5384-800c-8d32-df5e734a1393": "Notion Projects",
     "6839d0a9-2cd4-800c-b1ed-1341ea5ec625": "Notion Projects",
+
+    # === PORTFOLIO — secondaries misc KM ===
+    "2cf78699-0445-4692-96b1-2f961094e915": "learning",
+    "44ceddc6-b1d1-4cc8-8c21-4253362ead9a": "dev",
+    "858a9bdd-b16e-4038-9406-bafcec34e9e6": "portfolio-organization",
+    "79231dbb-0d45-4309-8482-0adb827e4359": "dev",
+    # === PORTFOLIO — secondaries projetos/portfolio reclassificados ===
+    "9e6de1ac-4df0-4e21-8a1a-50c5f017de33": "learning",
+    "464685c8-4377-4417-a434-e3154d73b3a6": "Notion Projects",
+    "d5d8005a-09fe-454b-8c7f-49b81671c427": "pkm",
+    "c256339e-b38a-4ac5-9cac-8f066592766c": "pkm",
+    # === PORTFOLIO — secondaries PKM (tradução/termos) ===
+    "fd1fd07c-952e-4c03-bd15-a4f22b1fd26e": "portfolio-organization",
+    "c29a1750-f0aa-48f8-9faf-03c854e50860": "pkm",
+    "c5ca7aef-93b2-4183-905b-deba11e95b06": "portfolio-organization",
+    "931f877c-5a61-4534-b189-8d1d20a904a9": "learning",
+    "a6f9d933-126a-4b6a-aec3-6e7636ede10c": "portfolio-organization",
+    "f9f54bcc-129e-4289-b418-4579df8a6cde": "pkm",
+    "516c8ed9-f078-405c-bcb0-0a685d91d247": "learning",
+    "5013cfcd-4283-4670-8c71-66c770368fe1": "Notion Projects",
 
     # === PORTFOLIO — secondaries Obsidian Mirror Plugin (pkm) ===
     "0b6d5660-b2ea-4a2e-9415-ee7ffdcf574f": "pkm",
