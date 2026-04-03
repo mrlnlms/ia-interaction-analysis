@@ -1123,6 +1123,7 @@ topic_type_map = {
     "Onboarding Smiles": "project",
     "Onboarding Môre": "project",
     "Club Smiles": "project",
+    "Observatorio VoC": "project",
     # DataLab GAS, Estapar, Eduzz NPS
     "Finances C6 GAS": "personal",
     "Obsidian Calendar Integration": "pkm",
@@ -1747,6 +1748,35 @@ for _cid in _aia_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "AI Interaction Analysis"
 
+# === TQSA (65 convs — framework Python+Quarto survey quality, out/2025-jan/2026) ===
+_tqsa_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'TQSA']['conversation_id'].unique().tolist()
+for _cid in _tqsa_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Observatorio VoC"
+        topic_secondary[_cid] = "observatorio"
+
+# === OBSERVATORIO (7 convs — evolução do TQSA, análise crítica, dez/2025-mar/2026) ===
+_obs_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Observatorio']['conversation_id'].unique().tolist()
+for _cid in _obs_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Observatorio VoC"
+        topic_secondary[_cid] = "TQSA"
+
+# === DEEPVOC (3 convs — branch NLP do Observatório, absorveu do WhatsApp, fev-mar/2026) ===
+_deepvoc_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'DeepVoC']['conversation_id'].unique().tolist()
+for _cid in _deepvoc_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Observatorio VoC"
+        topic_secondary[_cid] = "whatsapp-ds"
+
+# Reclassificar as 3 TQSA já assignadas do CLI Exploration
+topic_assignments["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "Observatorio VoC"  # "Reorganizar layout de análise de reminders"
+topic_assignments["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "Observatorio VoC"  # "Texto introdutório para aba de conversão"
+topic_assignments["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "Observatorio VoC"  # "Estrutura padronizada para múltiplas abas"
+topic_secondary["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "observatorio"
+topic_secondary["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "observatorio"
+topic_secondary["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "observatorio"
+
 # === ONBOARDING SMILES (45 convs — onboarding, Qualtrics, reuniões, out/2025-fev/2026) ===
 _onb_smiles_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Onboarding Smiles']['conversation_id'].unique().tolist()
 for _cid in _onb_smiles_convs:
@@ -1846,6 +1876,9 @@ groups_dissecados = [
     "Onboarding Smiles",
     "Onboarding Môre",
     "Club Smiles",
+    "TQSA",
+    "Observatorio",
+    "DeepVoC",
 ]
 
 # Buscar project nativo e source
