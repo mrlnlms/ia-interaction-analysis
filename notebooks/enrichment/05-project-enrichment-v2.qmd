@@ -1540,6 +1540,32 @@ topic_assignments["684921dd-08bc-800c-86ba-95ee3112324f"] = "Qualia Core"       
 topic_secondary["682cd32b-313c-800c-88fc-51871323fdc0"] = "dev"
 topic_secondary["684921dd-08bc-800c-86ba-95ee3112324f"] = "dev"
 
+# === DATALAB GAS (12 convs — ferramenta GAS pra surveys, Claude.ai out/2025 + Claude Code mar/2026) ===
+topic_assignments["2be2b5d2-73a6-4c01-9e57-c2b49decb0d7"] = "DataLab GAS"                 # "Greeting" (Claude.ai)
+topic_assignments["516d67fe-0a8b-4cbd-b0b7-4d1af22f8abc"] = "DataLab GAS"                 # "Sidebar implementation in spreadsheet" (Claude.ai)
+topic_assignments["7c22856a-4ff8-4f14-a2e7-0f1a0209731b"] = "DataLab GAS"                 # "Sidebar implementation in spreadsheet" (Claude.ai)
+topic_assignments["5a5c7ac6-4b63-4778-93d2-1089d5beafff"] = "DataLab GAS"                 # "Google Sheets DataLab menu script" (Claude.ai)
+topic_assignments["c0179616-3262-4b74-be41-3b17c472c81b"] = "DataLab GAS"                 # "modular-foraging-cupcake" (Claude Code, /Desktop)
+topic_assignments["c6ccca5d-e928-4348-a6ca-25105047b29d"] = "DataLab GAS"                 # "quirky-orbiting-diffie" (gas-workbench/uxr-resources)
+topic_assignments["a15c3370-f415-4d83-862a-26684fdf60f8"] = "DataLab GAS"                 # "zazzy-tinkering-dusk" (gas-workbench/copy-of-uxr-resources)
+topic_assignments["628dc0b6-e70b-45f9-af0f-b2e21d71eaa2"] = "DataLab GAS"                 # "vectorized-frolicking-micali" (gas-workbench/create-markdown-file)
+topic_assignments["db1cca28-5066-4339-a3a3-598b8d1d3c42"] = "DataLab GAS"                 # "starry-chasing-torvalds" (gas-workbench/gmail-tasks)
+topic_assignments["441ba958-81b8-4577-bcaf-e141ad034149"] = "DataLab GAS"                 # "zesty-percolating-teacup" (gas-workbench/uxr-maze)
+topic_assignments["8b16a256-f8e3-44f1-81f6-e62c8233f8f5"] = "DataLab GAS"                 # "merry-crafting-platypus" (gas-workbench/uxr-resources-old)
+topic_assignments["ae7e4d3d-4cb6-48c1-8532-1bae983bb92c"] = "DataLab GAS"                 # "snappy-waddling-coral" (gas-workbench/uxr-utils)
+topic_secondary["2be2b5d2-73a6-4c01-9e57-c2b49decb0d7"] = "dev"
+topic_secondary["516d67fe-0a8b-4cbd-b0b7-4d1af22f8abc"] = "dev"
+topic_secondary["7c22856a-4ff8-4f14-a2e7-0f1a0209731b"] = "dev"
+topic_secondary["5a5c7ac6-4b63-4778-93d2-1089d5beafff"] = "dev"
+topic_secondary["c0179616-3262-4b74-be41-3b17c472c81b"] = "dev"
+topic_secondary["c6ccca5d-e928-4348-a6ca-25105047b29d"] = "dev"
+topic_secondary["a15c3370-f415-4d83-862a-26684fdf60f8"] = "dev"
+topic_secondary["628dc0b6-e70b-45f9-af0f-b2e21d71eaa2"] = "dev"
+topic_secondary["db1cca28-5066-4339-a3a3-598b8d1d3c42"] = "dev"
+topic_secondary["441ba958-81b8-4577-bcaf-e141ad034149"] = "dev"
+topic_secondary["8b16a256-f8e3-44f1-81f6-e62c8233f8f5"] = "dev"
+topic_secondary["ae7e4d3d-4cb6-48c1-8532-1bae983bb92c"] = "dev"
+
 # --- Groups dissecados (ja revisados) ---
 groups_dissecados = [
     "Smiles, Whatsapp Interaction",
@@ -1556,6 +1582,7 @@ groups_dissecados = [
     "CLI Exploration",
     "Obsidian Vault Exploration",
     "DataLab GAS, Estapar, Eduzz NPS",
+    "DataLab GAS",
 ]
 
 # Buscar project nativo e source
