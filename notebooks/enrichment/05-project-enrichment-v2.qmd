@@ -1113,6 +1113,10 @@ topic_type_map = {
     "Profile Backup": "grunt-work",
     "AI Interaction Analysis": "exploring-ideas",
     "CLI Exploration": "exploring-ideas",
+    # Eduzz NPS, Unimed Meiuca, Caju
+    "Eduzz NPS": "project",
+    "Unimed Meiuca": "project",
+    "Caju": "project",
     # DataLab GAS, Estapar, Eduzz NPS
     "Finances C6 GAS": "personal",
     "Obsidian Calendar Integration": "pkm",
@@ -1707,6 +1711,36 @@ topic_assignments["17688122-2d9a-4945-877f-b087b8cd5679"] = "Isomorphism and Mix
 topic_assignments["c5e3e730-c41b-4861-8eee-ff9514a32585"] = "Obsidian Qualia Coding"  # "CodeMarker: qualitative research in Obsidian"
 topic_secondary["c5e3e730-c41b-4861-8eee-ff9514a32585"] = "GT Mixed Analysis"
 
+# === EDUZZ NPS (35 convs — NPS, categorização, gráficos, ago/2023-abr/2025) ===
+# Buscar IDs programaticamente
+import pandas as _pd_eduzz
+_ep_eduzz = _pd_eduzz.read_parquet(curated_dir / 'enriched_projects.parquet')
+_eduzz_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Eduzz NPS']['conversation_id'].unique().tolist()
+for _cid in _eduzz_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Eduzz NPS"
+        topic_secondary[_cid] = "data-analysis"
+
+# === UNIMED MEIUCA (22 convs — UX research portal corretor, abr-mai/2024) ===
+_unimed_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Unimed Meiuca']['conversation_id'].unique().tolist()
+for _cid in _unimed_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Unimed Meiuca"
+        topic_secondary[_cid] = "ux-research"
+
+# === CAJU (17 convs — design principles, heurísticas, Figma, jun-jul/2024) ===
+_caju_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Caju']['conversation_id'].unique().tolist()
+for _cid in _caju_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "Caju"
+        topic_secondary[_cid] = "ux-research"
+
+# === AI INTERACTION ANALYSIS (15 convs — este projeto, CLI, mar/2026) ===
+_aia_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'AI Interaction Analysis']['conversation_id'].unique().tolist()
+for _cid in _aia_convs:
+    if _cid not in topic_assignments:
+        topic_assignments[_cid] = "AI Interaction Analysis"
+
 # === WHATSAPP INTERACTION (21 convs — pipeline Python+Quarto nov-dez/2025 + CLI mar/2026) ===
 _whatsapp_ids = [
     "d5fbc76a-01b6-4fa5-9ee3-226cbaffafe6",  # CL.ai | "Organização de projeto de análise de dados WhatsApp"
@@ -1754,6 +1788,10 @@ groups_dissecados = [
     "DataLab GAS",
     "GT Mixed Analysis",
     "Whatsapp Interaction",
+    "Eduzz NPS",
+    "Unimed Meiuca",
+    "Caju",
+    "AI Interaction Analysis",
 ]
 
 # Buscar project nativo e source
