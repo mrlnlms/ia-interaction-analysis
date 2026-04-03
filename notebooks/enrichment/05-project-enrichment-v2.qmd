@@ -1113,6 +1113,13 @@ topic_type_map = {
     "Profile Backup": "grunt-work",
     "AI Interaction Analysis": "exploring-ideas",
     "CLI Exploration": "exploring-ideas",
+    # DataLab GAS, Estapar, Eduzz NPS
+    "Finances C6 GAS": "personal",
+    "Obsidian Calendar Integration": "pkm",
+    "DataLab GAS": "project",
+    "Google Photos Organize": "personal",
+    "Pre-GT Mixed Analysis": "exploration",
+    "Qualia Core": "project",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1441,6 +1448,98 @@ topic_assignments["4231abe0-7f98-497f-a05b-e1fc4b864796"] = "Obsidian Qualia Cod
 topic_secondary["ae690100-daec-4c6f-8a7f-2f620da54632"] = "git-archaeologist"
 topic_secondary["4231abe0-7f98-497f-a05b-e1fc4b864796"] = "git-archaeologist"
 
+# === DATALAB GAS, ESTAPAR, EDUZZ NPS (39 convs — multi-membership) ===
+# Finances C6 GAS (9 convs — parsing extrato bancário pessoal, aprender GAS do zero, jul-ago/2023)
+topic_assignments["b7f8e532-255a-43a3-91c4-1c13adf00da1"] = "Finances C6 GAS"             # "New chat" — extrato Banco C6
+topic_assignments["82a0346f-44ce-4d7f-9979-582b4bc9f9d4"] = "Finances C6 GAS"             # "Cidades Sudeste Brasil."
+topic_assignments["7d7c1f8a-4971-4490-9b74-3785bd06265a"] = "Finances C6 GAS"             # "Conversão de Números Brasileiros"
+topic_assignments["9b6146cb-f556-4d68-b14d-db29fc518f3d"] = "Finances C6 GAS"             # "Explanação sobre função."
+topic_assignments["17758ebf-3460-4034-a1f3-3b94be382d0f"] = "Finances C6 GAS"             # "Data Parsing & Refactoring" — filtrosC6v1
+topic_assignments["d06da1c4-0309-4026-bca2-3fd9b177efc4"] = "Finances C6 GAS"             # "Verificar tipo de parâmetro."
+topic_assignments["e8af25d9-c61b-477f-97ea-18b521356468"] = "Finances C6 GAS"             # "Date Type Identification Fix"
+topic_assignments["86fe7041-f286-4dba-97d5-b9a6cbd4b369"] = "Finances C6 GAS"             # "Inserir Nova Linha"
+topic_assignments["b994db61-3be2-4bd5-b965-6b6666fe705b"] = "Finances C6 GAS"             # "Extensão automática de script."
+topic_secondary["b7f8e532-255a-43a3-91c4-1c13adf00da1"] = "dev"
+topic_secondary["82a0346f-44ce-4d7f-9979-582b4bc9f9d4"] = "dev"
+topic_secondary["7d7c1f8a-4971-4490-9b74-3785bd06265a"] = "dev"
+topic_secondary["9b6146cb-f556-4d68-b14d-db29fc518f3d"] = "dev"
+topic_secondary["17758ebf-3460-4034-a1f3-3b94be382d0f"] = "dev"
+topic_secondary["d06da1c4-0309-4026-bca2-3fd9b177efc4"] = "dev"
+topic_secondary["e8af25d9-c61b-477f-97ea-18b521356468"] = "dev"
+topic_secondary["86fe7041-f286-4dba-97d5-b9a6cbd4b369"] = "dev"
+topic_secondary["b994db61-3be2-4bd5-b965-6b6666fe705b"] = "dev"
+# Otimização Código Apps Script (ago/2023 — mesmas funções parseDataBrasileira do sprint C6)
+topic_assignments["abd42d51-1367-4e21-87e9-0b807dcadddf"] = "Finances C6 GAS"             # "Otimização de Código Apps Script"
+topic_secondary["abd42d51-1367-4e21-87e9-0b807dcadddf"] = "dev"
+
+# Obsidian Calendar Integration (1 conv — Templater + Google Calendar API, nov/2023)
+topic_assignments["ac3e8f9c-5c9e-4cb3-8bb4-5df99778d971"] = "Obsidian Calendar Integration"  # "Google Calendar API: Event Details"
+topic_secondary["ac3e8f9c-5c9e-4cb3-8bb4-5df99778d971"] = "dev"
+
+# DataLab GAS (16 convs — ferramenta GAS pra surveys UX Research, jun-out/2024)
+topic_assignments["a8e5c636-ad92-4df2-8d87-be7eae46487b"] = "DataLab GAS"                 # "Padronização de Cidades."
+topic_assignments["b68880cc-c46e-4eb5-aad7-ad8a1c7d183b"] = "DataLab GAS"                 # "Automatização de Dados de Surveys"
+topic_assignments["aadaec4b-d9fa-4748-af16-3a13628e53c3"] = "DataLab GAS"                 # "Processamento de Dados e Funções"
+topic_assignments["045a7275-28a2-4331-a3cd-e74f5834c753"] = "DataLab GAS"                 # "Listar Funções de Arquivo."
+topic_assignments["4af954df-3e50-41b5-9d64-73912e95ecf2"] = "DataLab GAS"                 # "Dropdowns automáticos com Google Apps Script"
+topic_assignments["c04679b5-8bdd-450f-b3d5-290d802f6eb2"] = "DataLab GAS"                 # "Planilhas Google com Apps Script."
+topic_assignments["71732a6b-a8f5-4e46-a80e-826da757b7a6"] = "DataLab GAS"                 # "Criar Dropdowns Dinâmicos"
+topic_assignments["e960fa5d-79b1-4444-8f93-ad80d2a2b9a1"] = "DataLab GAS"                 # "Automatização de planilha."
+topic_assignments["f688d099-dce7-4c8d-b890-337cc66315e0"] = "DataLab GAS"                 # "Limpeza de Células dinâmicas"
+topic_assignments["f4ccdfb4-92c4-4a48-a41e-c9fc76f24f69"] = "DataLab GAS"                 # "Adicionar dropdowns e checkbox."
+topic_assignments["d732dcd9-e635-443d-acf0-f1d129471e92"] = "DataLab GAS"                 # "Tabulação Automática de Dados"
+topic_assignments["49d225ef-c841-4b47-9bcd-d1a9d0f153d0"] = "DataLab GAS"                 # "Acionar GAS por Botão"
+topic_assignments["68bbbad3-b4f9-49e0-9cfb-719f68d715c7"] = "DataLab GAS"                 # "Trigger GAS via Obsidian"
+topic_assignments["48b7c026-fd3b-4d20-bd38-3a3df1048ac1"] = "DataLab GAS"                 # "Preencher selects dinâmicos"
+topic_assignments["6716d867-91e0-800c-adae-f36aa8305cd1"] = "DataLab GAS"                 # "Projeto Google Apps Script" — recap o1-preview
+topic_secondary["a8e5c636-ad92-4df2-8d87-be7eae46487b"] = "dev"
+topic_secondary["b68880cc-c46e-4eb5-aad7-ad8a1c7d183b"] = "dev"
+topic_secondary["aadaec4b-d9fa-4748-af16-3a13628e53c3"] = "dev"
+topic_secondary["045a7275-28a2-4331-a3cd-e74f5834c753"] = "dev"
+topic_secondary["4af954df-3e50-41b5-9d64-73912e95ecf2"] = "dev"
+topic_secondary["c04679b5-8bdd-450f-b3d5-290d802f6eb2"] = "dev"
+topic_secondary["71732a6b-a8f5-4e46-a80e-826da757b7a6"] = "dev"
+topic_secondary["e960fa5d-79b1-4444-8f93-ad80d2a2b9a1"] = "dev"
+topic_secondary["f688d099-dce7-4c8d-b890-337cc66315e0"] = "dev"
+topic_secondary["f4ccdfb4-92c4-4a48-a41e-c9fc76f24f69"] = "dev"
+topic_secondary["d732dcd9-e635-443d-acf0-f1d129471e92"] = "dev"
+topic_secondary["49d225ef-c841-4b47-9bcd-d1a9d0f153d0"] = "dev"
+topic_secondary["68bbbad3-b4f9-49e0-9cfb-719f68d715c7"] = "dev"
+topic_secondary["48b7c026-fd3b-4d20-bd38-3a3df1048ac1"] = "dev"
+topic_secondary["6716d867-91e0-800c-adae-f36aa8305cd1"] = "dev"
+
+# Google Photos Organize (1 conv — ajustar datas de fotos pessoais, primeiro Python no terminal, mai/2025)
+topic_assignments["681bc92e-5940-800c-917b-c0b323b2a8b9"] = "Google Photos Organize"      # "Alterar data de criação de arquivos"
+topic_secondary["681bc92e-5940-800c-917b-c0b323b2a8b9"] = "dev"
+
+# Pre-GT Mixed Analysis (10 convs — exploração metodológica com dados Estapar como sandbox, mai-jun/2025)
+topic_assignments["6824c45e-45d0-800c-b5e0-3387f9d573a5"] = "Pre-GT Mixed Analysis"       # "Identificar perguntas roteiro"
+topic_assignments["68251859-eae0-800c-a52b-5f64eac0c663"] = "Pre-GT Mixed Analysis"       # "Quantitativo e Qualitativo Integrados"
+topic_assignments["6825811d-22a0-800c-ab26-dd7f44c309fb"] = "Pre-GT Mixed Analysis"       # "MDS ACM Cluster Comparação" (165 msgs)
+topic_assignments["68258145-4d40-800c-9bae-fba7377d8ac4"] = "Pre-GT Mixed Analysis"       # "Metodologia de Análise Progressiva"
+topic_assignments["682fbd93-3364-800c-b952-d934770987d1"] = "Pre-GT Mixed Analysis"       # "Quantitative Análise de Códigos" (150 msgs)
+topic_assignments["68314274-1378-800c-afd6-b83f8db5efe0"] = "Pre-GT Mixed Analysis"       # "Análises Quantitativas em Codificação"
+topic_assignments["6833eadd-028c-800c-b5f8-bf24d78ad09e"] = "Pre-GT Mixed Analysis"       # "Qualitização e Quantitativização" (90 msgs)
+topic_assignments["68379f46-bae8-800c-a7e2-19dc1f1ed538"] = "Pre-GT Mixed Analysis"       # "Análise qualitativa e quantitativa"
+topic_assignments["683a154d-a9e0-800c-82ed-706f00f1b4ff"] = "Pre-GT Mixed Analysis"       # "Análise fatorial e conteúdo"
+topic_assignments["6840c825-390c-800c-85a0-cd10dfe37d64"] = "Pre-GT Mixed Analysis"       # "Dados de Segunda Ordem"
+topic_secondary["6824c45e-45d0-800c-b5e0-3387f9d573a5"] = "GT Mixed Analysis"
+topic_secondary["68251859-eae0-800c-a52b-5f64eac0c663"] = "GT Mixed Analysis"
+topic_secondary["6825811d-22a0-800c-ab26-dd7f44c309fb"] = "GT Mixed Analysis"
+topic_secondary["68258145-4d40-800c-9bae-fba7377d8ac4"] = "GT Mixed Analysis"
+topic_secondary["682fbd93-3364-800c-b952-d934770987d1"] = "GT Mixed Analysis"
+topic_secondary["68314274-1378-800c-afd6-b83f8db5efe0"] = "GT Mixed Analysis"
+topic_secondary["6833eadd-028c-800c-b5f8-bf24d78ad09e"] = "GT Mixed Analysis"
+topic_secondary["68379f46-bae8-800c-a7e2-19dc1f1ed538"] = "GT Mixed Analysis"
+topic_secondary["683a154d-a9e0-800c-82ed-706f00f1b4ff"] = "GT Mixed Analysis"
+topic_secondary["6840c825-390c-800c-85a0-cd10dfe37d64"] = "GT Mixed Analysis"
+
+# Qualia Core (2 convs — libs JS pra gráficos + framework bare metal, mai-jun/2025)
+topic_assignments["682cd32b-313c-800c-88fc-51871323fdc0"] = "Qualia Core"                  # "Comparação bibliotecas gráficos JS"
+topic_assignments["684921dd-08bc-800c-86ba-95ee3112324f"] = "Qualia Core"                  # "Qualia Core Arquitetura e Refinamento"
+topic_secondary["682cd32b-313c-800c-88fc-51871323fdc0"] = "dev"
+topic_secondary["684921dd-08bc-800c-86ba-95ee3112324f"] = "dev"
+
 # --- Groups dissecados (ja revisados) ---
 groups_dissecados = [
     "Smiles, Whatsapp Interaction",
@@ -1456,6 +1555,7 @@ groups_dissecados = [
     "Sicredi, GT Mixed Analysis",
     "CLI Exploration",
     "Obsidian Vault Exploration",
+    "DataLab GAS, Estapar, Eduzz NPS",
 ]
 
 # Buscar project nativo e source

@@ -266,3 +266,41 @@ O padrao observado na sessao 1 (decidir → implementar → ver → corrigir) se
 A premissa "toda conversa pode ter valor real" se provou correta repetidamente. O custo de investigar e baixo; o custo de descartar sem investigar e potencialmente alto.
 
 O fluxo esta rodando liso. 14/34 groups dissecados, 20 pendentes. Proximo passo: continuar a dissecacao, priorizando os groups grandes e heterogeneos (Club Smiles, Studies, Portfolio, My Projects).
+
+## 12. Sessao 3 — multi-memberships complexos e genealogia (03/abr/2026)
+
+### 12.1 "DataLab GAS, Estapar, Eduzz NPS" — o multi-membership mais rico
+
+O group mais complexo ate agora: 39 conversas, todas ChatGPT, vindas de 2 projetos nativos ("Data Cleaning Automate Sheets" e "DataTransf Toolbox"). Periodo: jul/2023 a jun/2025 — quase 2 anos de historia.
+
+A investigacao conversa a conversa revelou **6 topics distintos** com uma **genealogia temporal clara**:
+
+1. **Finances C6 GAS** (9 convs, jul-ago/2023, personal + dev) — parsing de extrato bancario pessoal do Banco C6 via GAS. O usuario aprendeu Google Apps Script do zero resolvendo um problema pessoal. Funcoes de parsing de datas e numeros brasileiros. Sprint intenso de 1 semana (26/jul: 5 conversas no mesmo dia). A funcao se chamava literalmente `filtrosC6v1`.
+
+2. **Obsidian Calendar Integration** (1 conv, nov/2023, pkm + dev) — integracao Templater + Google Calendar API. Avulsa, contexto PKM.
+
+3. **DataLab GAS** (16 convs, jun-out/2024, project + dev) — o mesmo GAS agora aplicado profissionalmente: ferramenta pra processar dados de surveys de UX Research (Maze, Hotjar). Dropdowns dinamicos, tabulacao automatica, sidebar HTML, triggers. A habilidade adquirida com o extrato bancario foi transferida pro trabalho.
+
+4. **Google Photos Organize** (1 conv, mai/2025, personal + dev) — ajustar metadados de datas de fotos pessoais. **Primeiro contato com Python no terminal.** 73 msgs porque foi aprendendo a rodar scripts pela primeira vez.
+
+5. **Pre-GT Mixed Analysis** (10 convs, mai-jun/2025, exploration + GT Mixed Analysis) — exploracao metodologica usando dados antigos da Estapar como sandbox. O usuario havia trabalhado com ACM no projeto Sicredi (repositorios de pesquisa) e quis testar se os mesmos metodos se aplicavam a codigos qualitativos. Sprint de 30h sem dormir (14-15/mai): coocorrencia → cluster → MDS → ACM. Frustacao com erros de visualizacao do GPT. Depois, busca epistemologica: qualitizacao/quantitativizacao, analise fatorial, dados de segunda ordem. Este movimento *antecede e alimenta* o GT Mixed Analysis.
+
+6. **Qualia Core** (2 convs, mai-jun/2025, project + dev) — pesquisa de bibliotecas JS pra graficos + arquitetura do framework bare metal pra transformacao de dados qualitativos.
+
+### 12.2 O achado: genealogia de competencias
+
+O grupo revelou um arco de desenvolvimento de competencias do usuario ao longo de 2 anos:
+
+```
+Financas pessoais (C6, GAS, jul/2023)
+  → Ferramenta profissional (DataLab, GAS, jun/2024)
+    → Exploracao metodologica (Mixed Methods, dados Estapar, mai/2025)
+      → GT Mixed Analysis (group separado)
+        → Qualia Core (framework, jun/2025)
+```
+
+Cada fase alimenta a proxima: aprender GAS com extrato bancario → aplicar GAS em surveys → aplicar metodos quanti em dados quali → fundamentar teoricamente → construir ferramenta. O multi-membership existia porque o ChatGPT agrupa por "projeto" (pasta), mas o *significado* evolui ao longo do tempo dentro da mesma pasta.
+
+### 12.3 Novo topic_type: exploration
+
+O Pre-GT Mixed Analysis nao se encaixava em nenhum type existente — nao era learning puro (tinha dados reais), nao era project (nao tinha entrega), nao era deep-dive (era mais amplo). `exploration` captura o carater de investigacao aberta com pratica e teoria misturadas.
