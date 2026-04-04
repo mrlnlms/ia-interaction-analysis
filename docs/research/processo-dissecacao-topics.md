@@ -263,9 +263,23 @@ A hierarquia `group_type → project_group → topic (topic_type, [topic_seconda
   - **Decolonizacao** (1 conv)
   - **Comedia e Design** (1 conv)
 
+### Revisao de topics (04/abr/2026, continuacao)
+
+Apos a classificacao completa, revisao dos topics que estavam como buckets genericos:
+- **UX Research** (42 convs) → quebrado em 15 topics: KLM (2), Personas (3), Design Research History (5), Behavior Analytics (1), Insights (2), Saturação (2), Feedback Tools (3), UX Metrics (8), Affordances (1), Sensemaking (1), Research Planning (3), SDT (1), Game Theory (1), Design Thinking Critique (4)
+- **Curiosidades** (9 convs) → dissolvido: Produção Musical (3), Geografia (2), Livros e Resumos (1), Business Design (1), Tech-Dev (1), Design Research History (1)
+- Reclassificacoes: video codecs → DaVinci Resolve, Wardley Maps → Business Design, HEART → Business Design, EXQUAL/NPS → CX, Hotjar → Hotjar (learning), Cathy O'Neil → Ética Aplicada, Matriz de Territórios → Sicredi, Card Sort → Research Methods
+
 ### Estado final — rodada 2 completa
 
-**38/38 project_groups dissecados.** Todos os groups com topic assignments explicitos. Nenhum pendente.
+**39 groups dissecados (38 originais + Academics como grupo separado). 78 topics distintos. ~533 topic assignments explicitos.** Conversas sem topic explicito herdam `topic = project_group` por default.
+
+Distribuicao por topic_type:
+- **project** (180 convs, 9 topics): renderYAML, Mirror Plugin, Qualia Coding, DataLab GAS, Briefing, etc.
+- **theme** (80 convs, 5 topics): CV & LinkedIn, SENAC Teaching, Job Search, Financeiro, Meiuca
+- **learning** (169 convs, 33 topics): Tech-Dev, Data Governance, Research Methods, Antropologia, Ontologia do Design, Filosofia, etc.
+- **exploring-ideas** (24 convs, 5 topics): Blog Ideas, AI Interaction Analysis, CLI Exploration, etc.
+- **deep-dive** (10), **exploration** (10), **study** (6), **sub-project** (6), **personal** (11), **grunt-work** (4), **statistics** (1), **pkm** (1)
 
 Topic_types emergentes: project, sub-project, micro-project, micro-session, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive, exploration, personal, pkm, career, theme, study.
 

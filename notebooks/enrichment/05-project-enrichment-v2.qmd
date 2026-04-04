@@ -1484,7 +1484,8 @@ topic_type_map = {
     "Livros e Resumos": "learning",
     "Tech-Dev": "learning",
     "UX Research": "learning",
-    "Curiosidades": "learning",
+    "Produção Musical": "learning",
+    "Geografia": "learning",
     "KLM": "learning",
     "Personas": "learning",
     "Design Research History": "learning",
@@ -2843,15 +2844,15 @@ topic_assignments["ba55fada-8449-4fd9-8fc7-5557d103d7ed"] = "Design Thinking Cri
 topic_assignments["66df2e28-9528-800c-9b11-5d432726ebb1"] = "Design Thinking Critique"        # "Resistindo a Suponhasões"
 
 # === STUDIES + ACADEMICS — Curiosidades (8 convs) ===
-topic_assignments["4942453e-0ad4-44bd-8d7b-c7a36740c223"] = "Curiosidades"       # "Curiosidade Interessante Sobre Brasil."
+topic_assignments["4942453e-0ad4-44bd-8d7b-c7a36740c223"] = "Geografia"       # "Curiosidade Interessante Sobre Brasil."
 topic_assignments["382602e7-302c-4ebf-b54d-630535264e77"] = "Ética Aplicada"     # "Cathy O'Neil IA Author"
-topic_assignments["16aa48f2-50e4-470b-bb87-e404a416dd0b"] = "Curiosidades"       # "Critérios de Boa Música"
-topic_assignments["754cd6a7-b37d-46eb-9092-479e0ea4eaa6"] = "Curiosidades"       # "História do CAPTCHA"
-topic_assignments["59a02351-e7d4-45bf-824d-49396504c29e"] = "Curiosidades"       # "Léntourloop: Artistas Desconhecidos."
-topic_assignments["8a8a4e9d-75a7-4531-b960-643c485c2a5a"] = "Curiosidades"       # "Vinil: Místico ou Moderno?"
-topic_assignments["0532e827-c364-45d9-8fd9-f65402cd1783"] = "Curiosidades"       # "Velocímetro: Evolução e Inovação"
-topic_assignments["4e358b08-b42a-400a-aebf-7a47d3e444e8"] = "Curiosidades"       # "Mudança da capital."
-topic_assignments["67cf8ca9-8730-800c-9283-e079309c4354"] = "Curiosidades"       # "Sorte e azar análise"
+topic_assignments["16aa48f2-50e4-470b-bb87-e404a416dd0b"] = "Produção Musical"       # "Critérios de Boa Música"
+topic_assignments["754cd6a7-b37d-46eb-9092-479e0ea4eaa6"] = "Tech-Dev"       # "História do CAPTCHA"
+topic_assignments["59a02351-e7d4-45bf-824d-49396504c29e"] = "Produção Musical"       # "Léntourloop: Artistas Desconhecidos."
+topic_assignments["8a8a4e9d-75a7-4531-b960-643c485c2a5a"] = "Produção Musical"       # "Vinil: Místico ou Moderno?"
+topic_assignments["0532e827-c364-45d9-8fd9-f65402cd1783"] = "Design Research History"       # "Velocímetro: Evolução e Inovação"
+topic_assignments["4e358b08-b42a-400a-aebf-7a47d3e444e8"] = "Geografia"       # "Mudança da capital."
+topic_assignments["67cf8ca9-8730-800c-9283-e079309c4354"] = "Livros e Resumos"       # "Sorte e azar análise"
 
 # === STUDIES + ACADEMICS — Avulsos (restante) ===
 topic_assignments["e8da37cb-537c-494c-8b9d-d2ea23a648a7"] = "Design Research History"        # "Utilização de IAs em pesquisas qualitativas"
@@ -2860,7 +2861,7 @@ topic_assignments["08d3edf7-e3a9-4214-9e6f-93c7593a4269"] = "Antropologia"      
 topic_assignments["6a73bb1b-7b15-4d43-bb7e-4a769b5d0faa"] = "Epistemologia da Ciência"  # "Exemplos Tipo Ideal Weber"
 topic_assignments["04a256f0-2ab1-4fe5-845b-5d2b3c13de6a"] = "Epistemologia da Ciência"  # "Ciência da informação."
 topic_assignments["08e1e4f9-451e-473b-8701-6a3d94b02c0d"] = "Filosofia"          # "Simulacros e Hiperrealidade."
-topic_assignments["50e2ce60-a77a-4cde-86ae-619716b79d3a"] = "Curiosidades"       # "Criação de organização multifacetada."
+topic_assignments["50e2ce60-a77a-4cde-86ae-619716b79d3a"] = "Business Design"       # "Criação de organização multifacetada."
 topic_assignments["944d6d09-cafa-49f3-b632-73fcc34710e5"] = "Tech-Dev"           # "MAP: função de ordem"
 topic_assignments["81d68e7b-d074-4e65-b1ab-d00d2bfe5871"] = "Psicologia"         # "Genealogia da Cognição"
 topic_assignments["6812dbf0-cae4-800c-b31d-43bfd7280157"] = "Tech-Dev"           # "XY Problem Explicado"
@@ -3393,6 +3394,51 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 ```
+
+## 5. Resumo geral — rodada 2
+
+```{python}
+#| label: summary-table
+#| code-summary: "Tabela resumo: todos os topics por topic_type"
+
+from collections import Counter as _Counter
+
+# Count all assignments directly from the dict
+_counts = _Counter(topic_assignments.values())
+
+_rows = []
+for _topic, _count in _counts.items():
+    _ttype = topic_type_map.get(_topic, "?")
+    _rows.append({"topic_type": _ttype, "topic": _topic, "convs": _count})
+
+_summary = pd.DataFrame(_rows).sort_values(["topic_type", "convs"], ascending=[True, False])
+_type_order = ["project", "sub-project", "theme", "study", "deep-dive", "exploration",
+               "exploring-ideas", "learning", "personal", "grunt-work", "statistics", "pkm"]
+_summary["topic_type"] = pd.Categorical(_summary["topic_type"], categories=_type_order, ordered=True)
+_summary = _summary.sort_values(["topic_type", "convs"], ascending=[True, False]).reset_index(drop=True)
+
+_total = _summary["convs"].sum()
+display(Markdown(f"**Rodada 2 completa.** {len(groups_dissecados)} groups dissecados, {len(_counts)} topics distintos, {_total} topic assignments explícitos."))
+
+_styled = (_summary.style
+    .set_properties(**{"text-align": "left"})
+    .set_properties(subset=["convs"], **{"text-align": "right"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+## 6. Próximos passos
+
+1. **Revisão geral das categorias** — validar os ~78 topics emergentes antes de avançar. Alguns topics têm 1 conversa (SDT, Game Theory, Affordances, Sensemaking) — avaliar se merecem topic próprio ou se podem ser agrupados. Outros (Tech-Dev com 18, Research Methods com 14) podem esconder heterogeneidade interna que precisa de revisão.
+
+2. **Conversas órfãs — rodada 3** — 923 conversas com project_group mas sem topic explícito (herdam project_group como topic por default). Verificar se a herança faz sentido ou se precisam de topic específico.
+
+3. **Conversas sem project_group** — 146 ChatGPT + 612 Claude.ai + 496 web = ~1.254 conversas fora do enriched. Usar `project_candidates.csv` e `project_suggestions.csv` pra inferência assistida.
+
+4. **Salvar em parquet** — persistir os topic assignments como `data/curated/enriched_topics.parquet` (ou adicionar ao enriched_projects existente).
+
+5. **Visualizações** — Sankey group_type → project_group → topic quando a massa crítica permitir. Timeline de topics por período.
 
 ```{python}
 #| label: cleanup
