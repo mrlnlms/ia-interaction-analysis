@@ -1469,6 +1469,18 @@ topic_type_map = {
     "DaVinci Resolve": "project",
     "Inversores de Controle": "project",
     "Youtube Video": "exploring-ideas",
+    # Personal
+    "Disk Cleanup": "grunt-work",
+    "Learning": "learning",
+    "AI Exploration": "exploring-ideas",
+    "Blog Ideas": "exploring-ideas",
+    "Financeiro": "theme",
+    "Mestrado": "study",
+    # Work and Jobs
+    "CV & LinkedIn": "theme",
+    "SENAC Teaching": "theme",
+    "Job Search": "theme",
+    "Meiuca": "theme",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -2476,6 +2488,153 @@ for _cid in _whatsapp_ids:
     topic_assignments[_cid] = "Whatsapp Interaction"
     topic_secondary[_cid] = "dev"
 
+# === PERSONAL — CLI (4 convs) ===
+topic_assignments["096f4512-5025-42fe-b255-54fd88849dca"] = "Qualia Core"       # "kind-sniffing-popcorn" — brainstorm plugin transcrição offline
+topic_assignments["3460817a-b425-4a88-b926-54a89c368fd2"] = "Profile Backup"    # "sleepy-knitting-wall" — backup completo do perfil
+topic_secondary["3460817a-b425-4a88-b926-54a89c368fd2"] = "AI-interaction"
+topic_assignments["5125d746-121e-42f0-8c35-26722a6b2609"] = "Learning"          # pensamento sistêmico entre designers/devs/PMs
+topic_assignments["659dbb33-b3d0-4aa9-a06f-bdf9e45e463b"] = "Disk Cleanup"      # limpeza de HD — listar pastas/arquivos pesados
+
+# --- AI Exploration (3 convs) ---
+topic_assignments["67be9dbe-0a7c-800c-8509-197838eb6074"] = "AI Exploration"    # "Psicoterapeuta virtual" — só imagens DALL-E, sem user content
+topic_secondary["67be9dbe-0a7c-800c-8509-197838eb6074"] = "trash"
+topic_assignments["67e99945-620c-800c-aa79-a373a24f7c04"] = "AI Exploration"    # "Exemplos de uso Projects"
+topic_assignments["67f2e4dc-2744-800c-a549-67903361ef03"] = "AI Exploration"    # "Memória e Personalização"
+
+# --- Blog Ideas (9 convs — 8 do projeto 💡Blog ideas + Especialistas em generalidades) ---
+topic_assignments["6823c5e4-7bc0-800c-9cc0-4ca75b82068b"] = "Blog Ideas"       # "Epistemologia do Design"
+topic_assignments["68322573-5380-800c-8abe-bb72c9f654a4"] = "Blog Ideas"       # "Planejamento de Blog Pessoal"
+topic_assignments["683382af-6060-800c-8dee-43271288b5a9"] = "Blog Ideas"       # "Perfil e Traços Psicológicos"
+topic_assignments["68349b59-20f4-800c-bc5e-bda987cbea8a"] = "Blog Ideas"       # "Profundidade vs Amplitude"
+topic_assignments["683ebc55-7434-800c-ae36-db1dbce0aa4b"] = "Blog Ideas"       # "Métodos mistos na pesquisa"
+topic_assignments["684c84c7-e154-800c-ab93-65c4e0f7e25b"] = "Blog Ideas"       # "Perfil de Marlon Lemes"
+topic_assignments["684ca48f-9c48-800c-acca-c1eecf383eab"] = "Blog Ideas"       # "Dossiê Profissional e Pessoal"
+topic_assignments["684d2c89-bbf0-800c-afa5-66ec88e354a2"] = "Blog Ideas"       # "Marlon of None Resumo"
+topic_assignments["67f1c4ae-4fe4-800c-9c9f-f3157e751fcf"] = "Blog Ideas"       # "Especialistas em generalidades"
+
+# --- Mestrado (1 conv, secondary: research-project) ---
+topic_assignments["67f32f19-d818-800c-b4c9-3dbd61c58a8f"] = "Mestrado"         # "Persona UX Researcher" — projeto pesquisa UnB, SERVQUAL/KANO/QFD
+topic_secondary["67f32f19-d818-800c-b4c9-3dbd61c58a8f"] = "research-project"
+
+# --- Financeiro (5 convs) ---
+topic_assignments["68227479-3bc8-800c-8b5c-c29030195b18"] = "Financeiro"       # "Saque aniversário e PJ"
+topic_assignments["6822880b-da4c-800c-b83a-25e5b302964c"] = "Financeiro"       # "Antecipação FGTS C6 Bank"
+topic_assignments["6822895a-97e0-800c-9229-f5971675252f"] = "Financeiro"       # "Antecipação FGTS C6 Bank"
+topic_assignments["68229097-56c0-800c-ad7a-93d0fcc21338"] = "Financeiro"       # "Análise financeira e dívidas"
+topic_assignments["6822b3a7-648c-800c-92f1-efd61f9b2bdd"] = "Financeiro"       # "Prazo saque aniversário FGTS"
+
+# === WORK AND JOBS (75 convs — CV, LinkedIn, SENAC, job search, Meiuca) ===
+# --- CV & LinkedIn (44 convs) ---
+topic_assignments["b6e0e9f7-b1f9-4eac-8d90-3cc23292a2a8"] = "CV & LinkedIn"  # "LinkedIn job offer declined."
+topic_assignments["74e62c8c-f93a-431f-bc3f-d23a38ad6325"] = "CV & LinkedIn"  # "UX Update Request."
+topic_assignments["0cc2174c-25f2-41c6-9fe5-213c1ccde471"] = "CV & LinkedIn"  # "Updating LinkedIn About Section"
+topic_assignments["e31d12aa-33cc-4a7c-9ba8-0753ad2d2be6"] = "CV & LinkedIn"  # "Tradução: Metas e Objetivos"
+topic_assignments["89116386-6577-4b04-b551-831ee9d82ab4"] = "CV & LinkedIn"  # "UX Designer and Researcher"
+topic_assignments["20f55e85-9f71-4a34-bdbb-487890cb0cb4"] = "CV & LinkedIn"  # "Reduza o Conteúdo"
+topic_assignments["4f41a2cc-869d-419f-a5bc-bf76a6a7cdee"] = "CV & LinkedIn"  # "LinkedIn Job Seeker Update"
+topic_assignments["97663cda-e99d-4546-bd6f-10823ce0d924"] = "CV & LinkedIn"  # "Análise de Conteúdo no LinkedIn"
+topic_assignments["e11d2182-cab1-45e7-baa9-50aeed4c8b4b"] = "CV & LinkedIn"  # "Estruturação de Banco de Dados"
+topic_assignments["a3577acf-eee9-4a5e-9345-909b6d7695bc"] = "CV & LinkedIn"  # "Pesquisa UX e métodos."
+topic_assignments["d008d129-eee7-450c-918a-e414c4e96680"] = "CV & LinkedIn"  # "UX Researcher @ Dasa"
+topic_assignments["0446186f-f04a-4206-8c82-5445e04a56ad"] = "CV & LinkedIn"  # "Goomer: Revolução no Food-Service"
+topic_assignments["af72dcb3-86cf-4786-b94b-109875e777d0"] = "CV & LinkedIn"  # "UX Research Cross-Squad Leadership"
+topic_assignments["8fa3e17c-ee96-41ed-9433-a16de77bb7a6"] = "CV & LinkedIn"  # "Empower UX Research Leadership."
+topic_assignments["fcf77bbd-beb5-4036-99c3-633b02edd80e"] = "CV & LinkedIn"  # "Análise de Pesquisa Mistos"
+topic_assignments["10b44836-4826-446a-99fe-407ffaac8dfc"] = "CV & LinkedIn"  # "Análise crítica dos textos"
+topic_assignments["1904b1c3-a80a-4e04-b0ae-101c5bb09af9"] = "CV & LinkedIn"  # "Problems in CX Research"
+topic_assignments["6436c87d-1c14-4406-a7f8-a381a04cfa56"] = "CV & LinkedIn"  # "Pesq. Experiência Cliente Cielo"
+topic_assignments["4955047b-a54e-44c2-892b-b12cbfce3836"] = "CV & LinkedIn"  # "Analista Recrut UX: Considerações"
+topic_assignments["a1ac3af8-b8a3-443c-b3fc-63f7096c678c"] = "CV & LinkedIn"  # "Análise do Texto."
+topic_assignments["773734eb-0dfe-4835-9066-72ac8b7680c3"] = "CV & LinkedIn"  # "UX Researcher Solo at Goomer"
+topic_assignments["2ff94413-2a26-402b-a49a-0e07c433b375"] = "CV & LinkedIn"  # "Pesquisa estratégica de UX."
+topic_assignments["a42dd920-0f94-43bb-b5c2-ff7c6b5287cb"] = "CV & LinkedIn"  # "UX Researcher na Goomer"
+topic_assignments["54fc7276-b095-4616-8e28-917f1c11fd0e"] = "CV & LinkedIn"  # "Bio Update: New Experience"
+topic_assignments["ee8692f9-b9a9-4e2b-9b5d-1a995be8e8f3"] = "CV & LinkedIn"  # "Analyse do perfil profissional"
+topic_assignments["7f2aa449-ec09-4c00-a214-4b80f8e50d71"] = "CV & LinkedIn"  # "Pesquisa UX em Saúde"
+topic_assignments["07fca2eb-ad5c-467d-8f24-35350b8654de"] = "CV & LinkedIn"  # "Melhorias na Bio"
+topic_assignments["c25b70f6-320b-4464-a396-32236dc785c7"] = "CV & LinkedIn"  # "Organização de Experiência Profissional"
+topic_assignments["e6f6970b-e538-4475-ac90-565663cd7553"] = "CV & LinkedIn"  # "Clientes e setores."
+topic_assignments["371d4a1d-115c-458a-adb1-fd0425a600e2"] = "CV & LinkedIn"  # "Diverse Innovation Experience"
+topic_assignments["1082fa06-6a27-47d4-a5f4-8e2252429af5"] = "CV & LinkedIn"  # "Experiências Profissionais e Marcas"
+topic_assignments["694818fc-3404-4b23-abf2-51e87958a3ae"] = "CV & LinkedIn"  # "Formação MBA + Design"
+topic_assignments["df5ef6cc-6660-4c1e-9a85-bae460b8b493"] = "CV & LinkedIn"  # "Web Development and Design"
+topic_assignments["12be9925-ef4e-4c48-9ebc-78033163815f"] = "CV & LinkedIn"  # "Insightful Design MBA"
+topic_assignments["359de24c-7766-432d-957b-4063cdfc54aa"] = "CV & LinkedIn"  # "User's Expertise: Market Research & Design"
+topic_assignments["6d16bb5e-018d-4e77-850f-0b1b81ac234a"] = "CV & LinkedIn"  # "Comparação de Perfis LinkedIn"
+topic_assignments["8615d2db-b996-494b-a52a-5979f422b99b"] = "CV & LinkedIn"  # "Análise Textos Português-Inglês"
+topic_assignments["e2329759-e50d-4164-83fe-9609bcff62aa"] = "CV & LinkedIn"  # "Cover Letters - Purpose & Benefits"
+topic_assignments["12fb8f1e-26a2-4c75-9f29-3a31ec512900"] = "CV & LinkedIn"  # "LinkedIn Update: New Qualifications"
+topic_assignments["aa86a582-05d4-490a-a6a1-26ac7f42476c"] = "CV & LinkedIn"  # "Jornada UX: Pesquisa & Estudo"
+topic_assignments["a38b6e72-879b-4e57-bc99-06bceb67448a"] = "CV & LinkedIn"  # "Construção de trajetória profissional."
+topic_assignments["1a489f21-a24f-4354-9ed3-b61f9b3605f0"] = "CV & LinkedIn"  # "Atividades de Suporte"
+
+# --- SENAC Teaching (20 convs) ---
+topic_assignments["e2ff02c7-5fb0-4be5-b21b-c9dda40ee519"] = "SENAC Teaching"  # "Diferença entre .ttf e .otf"
+topic_assignments["a206cb82-233d-43d0-a61b-9e90375a6f25"] = "SENAC Teaching"  # "Montar aula teste."
+topic_assignments["8f8bda22-d129-49ee-9299-19b272984658"] = "SENAC Teaching"  # "Aula Teste: Dicas Avaliação"
+topic_assignments["2b9033b5-5510-4ac6-9e7c-b463cfd556a6"] = "SENAC Teaching"  # "Dinâmica: Professor Design Gráfico"
+topic_assignments["c2882a65-e0a3-4016-857b-55a427d8adc7"] = "SENAC Teaching"  # "Design Gráfico - Dúvidas?"
+topic_assignments["a4aeda11-34c7-42a8-8461-92fac4e2a8ae"] = "SENAC Teaching"  # "Fonts: Psychology vs Semiotics"
+topic_assignments["95f45a90-119d-47ff-9893-2d34d7c6c6a9"] = "SENAC Teaching"  # "Princípios de Design Gráfico"
+topic_assignments["9949664e-330b-48ff-96ea-9a952b79ce9d"] = "SENAC Teaching"  # "Tipografia no Design Gráfico"
+topic_assignments["01845d58-c767-4cf8-9bf2-4110281eb803"] = "SENAC Teaching"  # "Princípios do Design Gráfico"
+topic_assignments["1c249d0c-edb8-406c-b242-1c35dc816fd6"] = "SENAC Teaching"  # "Glyphic Serifs: Tipographic Style"
+topic_assignments["88c05f81-9b51-4117-8ce3-6d8085d83673"] = "SENAC Teaching"  # "Psicologia Tipografia: Narrativa Envolve."
+topic_assignments["f5d09043-bff0-41ce-a5e7-7e2224dd9820"] = "SENAC Teaching"  # "Font Psychology: Brand Impact"
+topic_assignments["f5b211ee-25b5-4975-bdca-475422b544af"] = "SENAC Teaching"  # "Tipografia: Spreading Activation"
+topic_assignments["9c2bcae4-d073-45b2-b56f-3e5e59a21567"] = "SENAC Teaching"  # "Fonts Shape Perception"
+topic_assignments["38f9c04d-868b-46dc-b83f-e19ce6559e9d"] = "SENAC Teaching"  # "Traços e Ativação Tipográfica"
+topic_assignments["3dc45f2b-792e-441d-a49a-ca29b127ad2d"] = "SENAC Teaching"  # "Font Personalities: Arabic Study"
+topic_assignments["49aaeb30-95a7-480e-af3a-266a6b7991b3"] = "SENAC Teaching"  # "Psicologia da Personalidade Tipográfica"
+topic_assignments["9a4f083f-3b74-45d1-a6c2-6c60324e3a70"] = "SENAC Teaching"  # "Font Psychology Analysis"
+topic_assignments["53c3d049-29ef-4192-9262-540dc1a35cc3"] = "SENAC Teaching"  # "Translate texts to Portuguese."
+topic_assignments["f9bd9af6-29cc-42ff-8f60-34da88cf48d8"] = "SENAC Teaching"  # "Séculos XV-XVI Eventos Marcantes"
+topic_assignments["529ed67e-f53e-4c30-bba8-3b89d25773e8"] = "SENAC Teaching"  # "Fonts slab serif no Brasil"
+topic_assignments["93abb84b-f661-447d-a09d-4848b9781a27"] = "SENAC Teaching"  # "Texto resumido em 1/3."
+topic_assignments["3514908b-242f-421f-b031-abf6a67e2947"] = "SENAC Teaching"  # "Font Psychology for Brands"
+
+# SENAC Teaching secondary: job-search (processo seletivo pra professor)
+topic_secondary["e2ff02c7-5fb0-4be5-b21b-c9dda40ee519"] = "job-search"  # "Diferença entre .ttf e .otf"
+topic_secondary["a206cb82-233d-43d0-a61b-9e90375a6f25"] = "job-search"  # "Montar aula teste."
+topic_secondary["8f8bda22-d129-49ee-9299-19b272984658"] = "job-search"  # "Aula Teste: Dicas Avaliação"
+topic_secondary["2b9033b5-5510-4ac6-9e7c-b463cfd556a6"] = "job-search"  # "Dinâmica: Professor Design Gráfico"
+topic_secondary["c2882a65-e0a3-4016-857b-55a427d8adc7"] = "job-search"  # "Design Gráfico - Dúvidas?"
+topic_secondary["a4aeda11-34c7-42a8-8461-92fac4e2a8ae"] = "job-search"  # "Fonts: Psychology vs Semiotics"
+topic_secondary["95f45a90-119d-47ff-9893-2d34d7c6c6a9"] = "job-search"  # "Princípios de Design Gráfico"
+topic_secondary["9949664e-330b-48ff-96ea-9a952b79ce9d"] = "job-search"  # "Tipografia no Design Gráfico"
+topic_secondary["01845d58-c767-4cf8-9bf2-4110281eb803"] = "job-search"  # "Princípios do Design Gráfico"
+topic_secondary["1c249d0c-edb8-406c-b242-1c35dc816fd6"] = "job-search"  # "Glyphic Serifs: Tipographic Style"
+topic_secondary["88c05f81-9b51-4117-8ce3-6d8085d83673"] = "job-search"  # "Psicologia Tipografia: Narrativa Envolve."
+topic_secondary["f5d09043-bff0-41ce-a5e7-7e2224dd9820"] = "job-search"  # "Font Psychology: Brand Impact"
+topic_secondary["f5b211ee-25b5-4975-bdca-475422b544af"] = "job-search"  # "Tipografia: Spreading Activation"
+topic_secondary["9c2bcae4-d073-45b2-b56f-3e5e59a21567"] = "job-search"  # "Fonts Shape Perception"
+topic_secondary["38f9c04d-868b-46dc-b83f-e19ce6559e9d"] = "job-search"  # "Traços e Ativação Tipográfica"
+topic_secondary["3dc45f2b-792e-441d-a49a-ca29b127ad2d"] = "job-search"  # "Font Personalities: Arabic Study"
+topic_secondary["49aaeb30-95a7-480e-af3a-266a6b7991b3"] = "job-search"  # "Psicologia da Personalidade Tipográfica"
+topic_secondary["9a4f083f-3b74-45d1-a6c2-6c60324e3a70"] = "job-search"  # "Font Psychology Analysis"
+topic_secondary["53c3d049-29ef-4192-9262-540dc1a35cc3"] = "job-search"  # "Translate texts to Portuguese."
+topic_secondary["f9bd9af6-29cc-42ff-8f60-34da88cf48d8"] = "job-search"  # "Séculos XV-XVI Eventos Marcantes"
+topic_secondary["529ed67e-f53e-4c30-bba8-3b89d25773e8"] = "job-search"  # "Fonts slab serif no Brasil"
+topic_secondary["93abb84b-f661-447d-a09d-4848b9781a27"] = "job-search"  # "Texto resumido em 1/3."
+topic_secondary["3514908b-242f-421f-b031-abf6a67e2947"] = "job-search"  # "Font Psychology for Brands"
+
+# --- Job Search (8 convs) ---
+topic_assignments["26af1799-6821-4601-a2c2-a26dc1875f51"] = "Job Search"     # "Entrevista Lenovo: UX Researcher"
+topic_assignments["902592a0-040e-4521-a4b9-3dd2edf99f73"] = "Job Search"     # "Workflow do Candidato: Emprego"
+topic_assignments["b678c367-c813-45ab-bf5d-ebbcdeef9a4d"] = "Job Search"     # "Carta de Apresentação UX"
+topic_assignments["03b78768-6751-4193-afa2-782637d713a0"] = "Job Search"     # "UX Researcher Application"
+topic_assignments["f198e852-6459-4e14-b976-c16050e5b181"] = "Job Search"     # "Pesquisa sobre Jusbrasil."
+topic_assignments["142e5ace-765c-42ce-959e-205bf677bc4a"] = "Job Search"     # "Preparação para Entrevista UX"
+topic_assignments["67fd2a84-c898-800c-b78c-1e0686c914b6"] = "Job Search"     # "Aderência à vaga UX"
+
+# --- Meiuca (3 convs, secondary: career-development) ---
+topic_assignments["55c8ee3d-c408-4c62-bf6e-82a5097b8858"] = "Meiuca"        # "Alinhamento Expectativas: UX/PD."
+topic_assignments["78f2667a-bcc2-420b-af54-f2a8d81f7858"] = "Meiuca"        # "Stratégia Concept-studio UX."
+topic_assignments["666f2f1f-75df-4092-963b-b95c8dfb785d"] = "Meiuca"        # "Desenvolvimento e Feedback PDI"
+topic_secondary["55c8ee3d-c408-4c62-bf6e-82a5097b8858"] = "career-development"
+topic_secondary["78f2667a-bcc2-420b-af54-f2a8d81f7858"] = "career-development"
+topic_secondary["666f2f1f-75df-4092-963b-b95c8dfb785d"] = "career-development"
+
 # --- Groups dissecados (ja revisados) ---
 groups_dissecados = [
     "Smiles, Whatsapp Interaction",
@@ -2513,6 +2672,7 @@ groups_dissecados = [
     "Obsidian Mirror Plugin",
     "Dasa",
     "Portfolio",
+    "Work and Jobs",
 ]
 
 # Buscar project nativo e source

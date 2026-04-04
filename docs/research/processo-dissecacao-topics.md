@@ -211,16 +211,41 @@ A hierarquia `group_type → project_group → topic (topic_type, [topic_seconda
 
   **Achado principal**: o project_group "Portfolio" era na verdade um gradiente temporal de um mesmo esforço — organizar a vida profissional — que evoluiu de chats manuais (ChatGPT 2023) → reflexões e dossiers (Claude.ai 2025) → automação com Archaeologist (Claude Code 2026). O secondary "portfolio-organization" conecta as 3 fases.
 
-### Pendentes — 4 standalone
+### Sessao 5 (03-04/abr/2026): Work and Jobs + Personal (parcial)
 
-- **Academics** (5 convs) — provavelmente direto
-- **Work and Jobs** (75 convs) — carreira, entrevistas
-- **Personal** (146 convs) — pessoal, heterogeneo
-- **Studies** (195 convs) — o maior, provavelmente muito heterogeneo
+- **Work and Jobs** (75 convs → 4 topics): Tudo ChatGPT, mar/2023-abr/2025. Clusters definidos pelos projetos nativos:
+  - **CV & LinkedIn** (44 convs): construcao de CV, bio LinkedIn, descricoes de experiencia (Dasa, Goomer, Cielo), cover letters, analise de textos profissionais. Bloco intenso mar/2023-mar/2024.
+  - **SENAC Teaching** (23 convs, secondary: job-search): processo seletivo pra professor de design grafico no SENAC. 20 convs de preparacao de aula (tipografia, psicologia de fontes, spreading activation) + 3 de dinamica e avaliacao. Tudo jan/2024, compacto.
+  - **Job Search** (7 convs): entrevistas (Lenovo, Staff UX), pesquisa de empresas (Jusbrasil), workflow de candidato, aderencia a vagas.
+  - **Meiuca** (3 convs, secondary: career-development): trabalho no estudio de design — PDI, alinhamento de expectativas UX/PD, estrategia concept-studio. Abr-ago/2024.
 
-Topic_types emergentes: project, sub-project, micro-project, micro-session, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive, exploration, personal, pkm, career.
+- **Personal** (parcial — 22 de 146 convs dissecadas, MOSx pendente):
+  - **CLI sessions** (4 convs): Qualia Core (brainstorm plugin transcricao offline), Profile Backup (backup completo do perfil), Learning (pensamento sistemico), Disk Cleanup (limpeza de HD)
+  - **AI Exploration** (3 convs, 1 com secondary trash): Psicoterapeuta virtual (so imagens DALL-E, sem user content), Exemplos de uso Projects, Memoria e Personalizacao
+  - **Blog Ideas** (9 convs): planejamento de blog pessoal, epistemologia do design, perfil/dossie, Marlon of None, profundidade vs amplitude, metodos mistos + "Especialistas em generalidades" (autoetnografia, jack of all trades)
+  - **Mestrado** (1 conv, secondary: research-project): projeto de pesquisa pra UnB — epistemologia SERVQUAL/KANO/QFD, gestao perceptual de valor
+  - **Financeiro** (5 convs): calculos FGTS, saque aniversario, antecipacao C6 Bank
+  - **MOSx** (124 convs) — PENDENTE. Desenvolvimento de plugins Obsidian no ChatGPT (mai/2023-nov/2024). Clusters preliminares identificados:
+    - DataviewJS/folder structure (mai-jun/2023, ~8 convs)
+    - YAML/JSON processing (set/2023, ~15 convs)
+    - CSS/layout customization (~15 convs espalhadas)
+    - Plugin QDA/CodeMirror (jun/2024, ~10 convs — precursor do Obsidian Qualia Coding)
+    - Plugin toolbar/barra de ferramentas (jun/2024, ~8 convs)
+    - Text selection/annotation (jun-jul/2024, ~8 convs)
+    - Settings/config/refactoring (jul/2024, ~15 convs)
+    - Mirror Plugin early (jul-ago/2024, ~10 convs)
+    - CSS banner/callout (ago/2024, ~10 convs)
 
-Topic_secondary values em uso: statistics, MCA, estapar, estapar MCA, Amostragem, research-plan, research-methods, research-design, heuristics-evaluation, desk-research, documentation, data-visualization, research-analysis-methods, research-analysis-discussions, business-design-research, MCA/PCA, survey-critique, sensory-analysis, grunt-work, EDA, AI-interaction, /insights, telemetry-exploration, synthetic-market-research, git-archaeologist, obsidian-qualia-coding, claude-skills, notion-projects, basic-statistics, psychology, trash.
+  **Achado**: Academics (5 convs) e Studies (~200 convs) sao o mesmo tipo de conteudo — exploracoes intelectuais no ChatGPT. Serao dissecados juntos.
+
+### Pendentes — 2 blocos
+
+- **Personal/MOSx** (124 convs) — plugins Obsidian no ChatGPT, clusters acima
+- **Studies + Academics** (~200 convs) — o maior bloco, muito heterogeneo
+
+Topic_types emergentes: project, sub-project, micro-project, micro-session, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive, exploration, personal, pkm, career, theme, study.
+
+Topic_secondary values em uso: statistics, MCA, estapar, estapar MCA, Amostragem, research-plan, research-methods, research-design, heuristics-evaluation, desk-research, documentation, data-visualization, research-analysis-methods, research-analysis-discussions, business-design-research, MCA/PCA, survey-critique, sensory-analysis, grunt-work, EDA, AI-interaction, /insights, telemetry-exploration, synthetic-market-research, git-archaeologist, obsidian-qualia-coding, claude-skills, notion-projects, basic-statistics, psychology, trash, job-search, career-development, research-project, financeiro, ux-research.
 
 ### 11.1 Evolucao do modelo: topic_secondary (02/abr/2026, sessao 2)
 

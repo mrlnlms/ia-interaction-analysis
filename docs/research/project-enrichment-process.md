@@ -219,7 +219,7 @@ Hierarquia: `group_type → project_group → topic (topic_type, [topic_secondar
 Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`
 Doc de processo: `docs/research/processo-dissecacao-topics.md`
 
-Progresso: 4/34 groups dissecados (02/abr/2026). Ver doc de processo para detalhes da evolucao conceitual.
+Progresso: 36/38 groups dissecados (04/abr/2026) — 34 groups originais + Dasa + Portfolio + Work and Jobs + Personal (parcial, MOSx pendente). Studies + Academics pendentes (~200 convs). Ver doc de processo para detalhes da evolucao conceitual.
 
 ## 11. Proximos passos
 
