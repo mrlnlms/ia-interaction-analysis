@@ -3403,7 +3403,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 from collections import Counter as _Counter
 
-# Count all assignments directly from the dict
+# --- Topics: do mais populoso ao menos ---
 _counts = _Counter(topic_assignments.values())
 
 _rows = []
@@ -3411,14 +3411,11 @@ for _topic, _count in _counts.items():
     _ttype = topic_type_map.get(_topic, "?")
     _rows.append({"topic_type": _ttype, "topic": _topic, "convs": _count})
 
-_summary = pd.DataFrame(_rows).sort_values(["topic_type", "convs"], ascending=[True, False])
-_type_order = ["project", "sub-project", "theme", "study", "deep-dive", "exploration",
-               "exploring-ideas", "learning", "personal", "grunt-work", "statistics", "pkm"]
-_summary["topic_type"] = pd.Categorical(_summary["topic_type"], categories=_type_order, ordered=True)
-_summary = _summary.sort_values(["topic_type", "convs"], ascending=[True, False]).reset_index(drop=True)
+_summary = pd.DataFrame(_rows).sort_values("convs", ascending=False).reset_index(drop=True)
 
 _total = _summary["convs"].sum()
 display(Markdown(f"**Rodada 2 completa.** {len(groups_dissecados)} groups dissecados, {len(_counts)} topics distintos, {_total} topic assignments explícitos."))
+display(Markdown("### Topics (por volume)"))
 
 _styled = (_summary.style
     .set_properties(**{"text-align": "left"})
@@ -3426,6 +3423,20 @@ _styled = (_summary.style
     .hide(axis="index")
 )
 display(_styled)
+
+# --- Secondaries: do mais populoso ao menos ---
+_sec_counts = _Counter(topic_secondary.values())
+_sec_rows = [{"secondary": _s, "convs": _c} for _s, _c in _sec_counts.most_common()]
+_sec_df = pd.DataFrame(_sec_rows)
+
+display(Markdown(f"### Topic secondary ({sum(_sec_counts.values())} assignments, {len(_sec_counts)} valores)"))
+
+_sec_styled = (_sec_df.style
+    .set_properties(**{"text-align": "left"})
+    .set_properties(subset=["convs"], **{"text-align": "right"})
+    .hide(axis="index")
+)
+display(_sec_styled)
 ```
 
 ## 6. Próximos passos
