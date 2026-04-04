@@ -235,9 +235,37 @@ A hierarquia `group_type → project_group → topic (topic_type, [topic_seconda
 
   **Achado**: Academics (5 convs) e Studies (~200 convs) sao o mesmo tipo de conteudo — exploracoes intelectuais no ChatGPT. Serao dissecados juntos.
 
-### Pendentes — 1 bloco
+### Sessao 5 continuacao (04/abr/2026): Studies + Academics (completo)
 
-- **Studies + Academics** (~200 convs) — o maior bloco, muito heterogeneo
+- **Studies + Academics** (275 convs → 20+ topics): O maior e mais heterogeneo bloco. Academics (5 convs) confirmado como mesmo conteudo que Studies — dissecados juntos. Topics emergentes:
+  - **UX Research** (~45 convs): Hotjar, metricas (NPS, HEART, EXQUAL), saturacao, feedback tools, personas, JTBD, insights, KLM, SDT, card sort
+  - **Data Governance** (16 convs, secondary: mba-data-science): bloco denso Claude.ai out-nov/2025
+  - **Briefing** (15 convs): projeto nativo ChatGPT, template de pesquisa
+  - **Antropologia** (10 convs): etnografia, netnografia, emico/etico, etnocentrismo, antropomorfismo
+  - **Ontologia do Design** (9 convs): OOO, Graham Harman, Aristoteles, axiologia
+  - **Product-Business** (8 convs): Wardley Maps, Product Discovery, Long Tail, Pareto
+  - **Tech-Dev** (17 convs): Node.js, Git, R/RMarkdown, Markdown, video codecs, DBeaver
+  - **Research Methods** (7 convs): benchmarking, Kano, ACH, analise diacronica, content analysis
+  - **Filosofia** (9 convs): teleologia, umbanda, suicidio, simulacros, fenomeno social
+  - **Livros e Resumos** (7 convs): Anthropology of Experience, Working Backwards, Amazon, Bartleby
+  - **Psicologia** (6 convs): empatia, Jung, psicologia social, cognição
+  - **Curiosidades** (9 convs): musica, CAPTCHA, vinil, velocimetro, capital
+  - **Simulador de Mentes Sinteticas** (5 convs, project): Design Ethics with Adrian Forty + Ruined by Design
+  - **Epistemologia da Ciencia** (5 convs): positivismo, qualitative research, Weber
+  - **Minimalismo** (5 convs): filosofico, artistico, oriente/ocidente
+  - **Cyberpunk** (3 convs): ficcao, metaverso, Brasil
+  - **Mestrado** (6 convs): UFSCar Condicao Humana (4) + UFSCar IHC (1) + UnB (1 do Personal)
+  - **Etica Aplicada** (2 convs): gestao de produto, bets
+  - **Heatmap** (2 convs, reclassificacao cross-group)
+  - **Amostragem** (1 conv, reclassificacao): sample size
+  - **Basic Statistics** (1 conv, reclassificacao): Bayes
+  - **Qualia Core** (1 conv, reclassificacao): transcript-analyser
+  - **Decolonizacao** (1 conv)
+  - **Comedia e Design** (1 conv)
+
+### Estado final — rodada 2 completa
+
+**38/38 project_groups dissecados.** Todos os groups com topic assignments explicitos. Nenhum pendente.
 
 Topic_types emergentes: project, sub-project, micro-project, micro-session, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive, exploration, personal, pkm, career, theme, study.
 
