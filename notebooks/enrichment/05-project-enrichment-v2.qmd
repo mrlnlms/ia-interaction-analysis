@@ -3403,7 +3403,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 from collections import Counter as _Counter
 
-# --- Topics: do mais populoso ao menos ---
+# --- Topics: agrupado por topic_type (mais populoso primeiro), dentro de cada tipo por convs desc ---
 _counts = _Counter(topic_assignments.values())
 
 _rows = []
@@ -3411,11 +3411,17 @@ for _topic, _count in _counts.items():
     _ttype = topic_type_map.get(_topic, "?")
     _rows.append({"topic_type": _ttype, "topic": _topic, "convs": _count})
 
-_summary = pd.DataFrame(_rows).sort_values("convs", ascending=False).reset_index(drop=True)
+_summary = pd.DataFrame(_rows)
+
+# Ordenar topic_type pelo total de convs (desc), depois convs dentro de cada tipo (desc)
+_type_totals = _summary.groupby("topic_type")["convs"].sum().sort_values(ascending=False)
+_type_rank = {t: i for i, t in enumerate(_type_totals.index)}
+_summary["_type_rank"] = _summary["topic_type"].map(_type_rank)
+_summary = _summary.sort_values(["_type_rank", "convs"], ascending=[True, False]).drop(columns="_type_rank").reset_index(drop=True)
 
 _total = _summary["convs"].sum()
 display(Markdown(f"**Rodada 2 completa.** {len(groups_dissecados)} groups dissecados, {len(_counts)} topics distintos, {_total} topic assignments explícitos."))
-display(Markdown("### Topics (por volume)"))
+display(Markdown("### Topics (agrupados por topic_type, volume decrescente)"))
 
 _styled = (_summary.style
     .set_properties(**{"text-align": "left"})
@@ -3424,10 +3430,23 @@ _styled = (_summary.style
 )
 display(_styled)
 
-# --- Secondaries: do mais populoso ao menos ---
+# --- Secondaries: agrupado por topic_type do topic associado, volume desc ---
 _sec_counts = _Counter(topic_secondary.values())
-_sec_rows = [{"secondary": _s, "convs": _c} for _s, _c in _sec_counts.most_common()]
+
+# Para cada secondary, buscar o topic_type do topic mais comum que usa esse secondary
+_sec_rows = []
+for _sec, _sec_count in _sec_counts.most_common():
+    # Encontrar conversations com esse secondary e pegar o topic_type predominante
+    _sec_cids = [cid for cid, s in topic_secondary.items() if s == _sec]
+    _sec_topics = [topic_assignments.get(cid, "?") for cid in _sec_cids]
+    _sec_types = [topic_type_map.get(t, "?") for t in _sec_topics]
+    _predominant = _Counter(_sec_types).most_common(1)[0][0] if _sec_types else "?"
+    _sec_rows.append({"topic_type": _predominant, "secondary": _sec, "convs": _sec_count})
+
 _sec_df = pd.DataFrame(_sec_rows)
+# Ordenar por topic_type (mesmo ranking) depois convs desc
+_sec_df["_type_rank"] = _sec_df["topic_type"].map(lambda t: _type_rank.get(t, 99))
+_sec_df = _sec_df.sort_values(["_type_rank", "convs"], ascending=[True, False]).drop(columns="_type_rank").reset_index(drop=True)
 
 display(Markdown(f"### Topic secondary ({sum(_sec_counts.values())} assignments, {len(_sec_counts)} valores)"))
 
