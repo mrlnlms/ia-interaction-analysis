@@ -1482,10 +1482,26 @@ topic_type_map = {
     "Research Methods": "learning",
     "Psicologia": "learning",
     "Livros e Resumos": "learning",
-    "Product-Business": "learning",
     "Tech-Dev": "learning",
     "UX Research": "learning",
     "Curiosidades": "learning",
+    "KLM": "learning",
+    "Personas": "learning",
+    "Design Research History": "learning",
+    "Behavior Analytics": "learning",
+    "Insights": "learning",
+    "Saturação": "learning",
+    "Feedback Tools": "learning",
+    "UX Metrics": "learning",
+    "Affordances": "learning",
+    "Sensemaking": "learning",
+    "Research Planning": "learning",
+    "SDT": "learning",
+    "Game Theory": "learning",
+    "Design Thinking Critique": "learning",
+    "Business Design": "learning",
+    "CX": "learning",
+    "Hotjar": "learning",
     "Minimalismo": "learning",
     "Cyberpunk": "learning",
     # Personal — MOSx
@@ -2723,7 +2739,7 @@ topic_assignments["684226e6-5ae4-800c-b7c2-44fc07840480"] = "Basic Statistics"  
 
 # === STUDIES + ACADEMICS — Research Methods (7 convs) ===
 topic_assignments["67e22144-3324-800c-b31b-c7ff1b5672a5"] = "Research Methods"   # "Benchmarking com rigor metodológico"
-topic_assignments["67e34f76-73c0-800c-8896-0e7c3e8ff2fb"] = "Research Methods"   # "Princípio de Pareto 80/20"
+topic_assignments["67e34f76-73c0-800c-8896-0e7c3e8ff2fb"] = "Research Methods"   # "Princípio de Pareto 80/20" (was Product-Business)
 topic_assignments["c31589ad-8c7f-4944-ad4d-2b891dc67f18"] = "Research Methods"   # "Kano Model Research Case"
 topic_assignments["d2b71e20-da33-436a-8c99-b4095ed793de"] = "Research Methods"   # "ACH: Cluster vs Network."
 topic_assignments["68070a58-95ac-800c-a5ed-6391c69bafd4"] = "Research Methods"   # "Análise Diacrônica e Sincrônica"
@@ -2748,14 +2764,14 @@ topic_assignments["813c96da-774c-4771-9847-054d2f77d599"] = "Livros e Resumos"  
 topic_assignments["67cb363e-e9b4-800c-a50a-df6aeff0da52"] = "Livros e Resumos"   # "Resumo Bartleby Escrivão"
 
 # === STUDIES + ACADEMICS — Product-Business (8 convs) ===
-topic_assignments["0fccd30f-0e08-485c-9caa-3903ca8eb065"] = "Product-Business"   # "Product Analytics Tools"
-topic_assignments["8b590878-2a35-4591-bbed-1a679e7ed828"] = "Product-Business"   # "Product Discovery Matrix"
-topic_assignments["2969784e-a02d-45dd-ac4f-ed60fb7e1e56"] = "Product-Business"   # "Product Discovery vs OtherFrameworks"
-topic_assignments["c8468fef-7423-41e9-b20a-c73e29e28cb9"] = "Product-Business"   # "top line e bottom line e P&L"
-topic_assignments["67dce86c-b038-800c-84cc-184714644450"] = "Product-Business"   # "Estratégias Wardley Maps"
-topic_assignments["6811a832-a204-800c-bea8-5b22a76388ea"] = "Product-Business"   # "Entendendo o Long Tail"
-topic_assignments["68119817-853c-800c-9fa1-fa94a6147f74"] = "Product-Business"   # "Vantagem Competitiva e Design"
-topic_assignments["67f20163-24cc-800c-9ea2-d7f52019300d"] = "Product-Business"   # "Gestão Qualidade e UX"
+topic_assignments["0fccd30f-0e08-485c-9caa-3903ca8eb065"] = "Business Design"    # "Product Analytics Tools"
+topic_assignments["8b590878-2a35-4591-bbed-1a679e7ed828"] = "Research Methods"   # "Product Discovery Matrix"
+topic_assignments["2969784e-a02d-45dd-ac4f-ed60fb7e1e56"] = "Research Methods"   # "Product Discovery vs OtherFrameworks"
+topic_assignments["c8468fef-7423-41e9-b20a-c73e29e28cb9"] = "Business Design"    # "top line e bottom line e P&L"
+topic_assignments["67dce86c-b038-800c-84cc-184714644450"] = "Business Design"    # "Estratégias Wardley Maps"
+topic_assignments["6811a832-a204-800c-bea8-5b22a76388ea"] = "Business Design"    # "Entendendo o Long Tail"
+topic_assignments["68119817-853c-800c-9fa1-fa94a6147f74"] = "Business Design"    # "Vantagem Competitiva e Design"
+topic_assignments["67f20163-24cc-800c-9ea2-d7f52019300d"] = "Business Design"    # "Gestão Qualidade e UX"
 
 # === STUDIES + ACADEMICS — Tech-Dev (10 convs) ===
 topic_assignments["08f8ad4a-6524-4c16-883c-0e9e08faea78"] = "Tech-Dev"           # "Prerequisitos Node.js"
@@ -2772,63 +2788,63 @@ topic_assignments["9290f1cb-6b42-43a5-b572-365882b20ff9"] = "Tech-Dev"          
 topic_assignments["c9a27315-41ae-4a25-bb60-d02c46738676"] = "Tech-Dev"           # "História do Markdown"
 topic_assignments["c6a02329-6dd4-43e0-8cc6-0bc2e9e86792"] = "Tech-Dev"           # "Webhooks for Kids and Developers."
 topic_assignments["9b3236a1-57c3-4615-b920-7289af1b0aa2"] = "Tech-Dev"           # "Baixar vídeo de URL blob."
-topic_assignments["c37b5dd2-6b95-43b1-b12a-9151de5c02c2"] = "Tech-Dev"           # "Formatos e Codecs de Vídeo"
-topic_assignments["7575d29d-b566-43af-818d-ad5ecf4dbeb2"] = "Tech-Dev"           # ".mov mais pesado que .mp4"
+topic_assignments["c37b5dd2-6b95-43b1-b12a-9151de5c02c2"] = "DaVinci Resolve"    # "Formatos e Codecs de Vídeo"
+topic_assignments["7575d29d-b566-43af-818d-ad5ecf4dbeb2"] = "DaVinci Resolve"    # ".mov mais pesado que .mp4"
 topic_assignments["30379935-4a5f-44e2-b768-bd6b471821c8"] = "Tech-Dev"           # "Document Formatting with Paragraph Tags"
 
 # === STUDIES + ACADEMICS — UX Research (30 convs) ===
-topic_assignments["a27cc768-cf54-421e-b99c-e036d49273f0"] = "UX Research"        # "KLM Analysis Explanation Example"
-topic_assignments["b1b4ae5c-e6c6-4f9d-acce-12fd7333ec50"] = "UX Research"        # "História e origem de UX e design research"
-topic_assignments["e87852f6-33b5-4f65-be4a-9fc85e937a37"] = "UX Research"        # "Origem de Personas em UX"
-topic_assignments["80f957e4-5fd8-45cc-adfd-f199fe18aecb"] = "UX Research"        # "Métricas de produto e NPS"
-topic_assignments["cbc0a290-e04c-47c7-9978-58b146b3aee1"] = "UX Research"        # "Resumo da pesquisa em design"
-topic_assignments["9c224e4a-2fa7-4f44-8429-135acb99c3e6"] = "UX Research"        # "Resumo da teoria do design"
-topic_assignments["f01b6ef6-65a4-4fc9-b861-090332fa2a92"] = "UX Research"        # "Autores fundadores personas"
-topic_assignments["5330b99d-bde8-4951-aac7-cc7629024c22"] = "UX Research"        # "UX Research e Análise Conjuntura"
-topic_assignments["c2512db9-11af-4b3c-8c44-bdabf47949d3"] = "UX Research"        # "Hotjar UXR research methods."
-topic_assignments["c4152139-a4bc-40bb-9f8b-4982e503a070"] = "UX Research"        # "Taxa de Retenção."
-topic_assignments["f2e2aaaf-939f-4034-9a15-6d56384d43f3"] = "UX Research"        # "Análise de Comportamento e UX"
-topic_assignments["de0d76bb-0c98-4e10-a9d7-12d9b9abce65"] = "UX Research"        # "Estudo de insights"
-topic_assignments["e75875fb-02ad-4d19-a501-31e546448182"] = "UX Research"        # "Insights para Ciências Informação"
-topic_assignments["0d4187d3-8f6a-4de4-ba9b-95b29b6d5fd6"] = "UX Research"        # "JTBD vs ICP vs Personas vs Segmentação"
-topic_assignments["3e5f7a2a-4aea-438c-9a5b-1e8ea7c8087c"] = "UX Research"        # "Comparação de Surveys Hotjar"
-topic_assignments["69401424-d22e-4027-b0cf-b679c991186c"] = "UX Research"        # "Analise Hotjar - URL"
-topic_assignments["781b8264-cba9-4431-afd9-5a55fea3d99b"] = "UX Research"        # "Hotjar: Aprofundando o uso"
-topic_assignments["8686f656-abd9-4b8a-a58a-b67381ec1c08"] = "UX Research"        # "Taxa de Saturação Quantitativa"
-topic_assignments["afea637e-659c-4623-aa49-a51913b57b46"] = "UX Research"        # "Taxa de Saturação em Pesquisas"
-topic_assignments["5296f76e-e915-43a6-94b5-9f066ff3ad2f"] = "UX Research"        # "Website Feedback: UX Optimization"
-topic_assignments["e6d93ab6-696f-4d76-bcae-70fe12f25ab6"] = "UX Research"        # "Feedback for UX Improvement"
-topic_assignments["49cafdef-695f-4f3e-bbeb-6f59eee307f8"] = "UX Research"        # "Feedback Tools for UX"
-topic_assignments["ed737b81-418b-41e5-8713-2cb56b285d48"] = "UX Research"        # "Affordances & Workarounds."
-topic_assignments["bc329f96-dfca-4200-b253-436e3b24b485"] = "UX Research"        # "Understanding Analysis & Synthesis"
-topic_assignments["302504a9-c809-4504-8c64-1e159a45f51c"] = "UX Research"        # "Métricas de Enquadramento."
-topic_assignments["6b0654ec-fdd9-4da6-b799-7f3cb6512849"] = "UX Research"        # "Métricas de estruturação."
-topic_assignments["a200994b-2450-4751-80fb-f9d8f1a3f777"] = "UX Research"        # "Opposite of HEART Framework"
-topic_assignments["613624cb-c8bf-4e79-bbe5-c17136169fb0"] = "UX Research"        # "Entendimento Impacto Pesquisa"
-topic_assignments["bc69c4eb-cac9-400d-b3fc-61103972d09e"] = "UX Research"        # "Entendimentos Impacto de Pesquisa"
-topic_assignments["b30f9abd-8553-4ae1-ba1c-ead54576a2e0"] = "UX Research"        # "Problemas de Pesquisa UX"
-topic_assignments["719433d0-424e-499d-99e1-733fb4be5ee1"] = "UX Research"        # "Genchi Genbutsu Ir Ao Campo"
-topic_assignments["253fd6fb-c446-4a36-840d-2488ad200faf"] = "UX Research"        # "Perguntas Estimuladas vs. Não-Estimuladas"
-topic_assignments["1bbe8eff-2983-4aca-a124-b5b4e827f95e"] = "UX Research"        # "Consolidation Techniques for UX"
-topic_assignments["dd497ad3-3684-4e58-91ff-52bdc7f62725"] = "UX Research"        # "Usuários não sabem UX"
-topic_assignments["1537b74f-fb9f-41e8-b5a5-d2bb952bace1"] = "UX Research"        # "Melhoria da Experiência do Usuário."
-topic_assignments["e35af32e-fafa-4bc5-bfcd-6a46f8306137"] = "UX Research"        # "Medição de UX com Perguntas"
-topic_assignments["6b026c6a-f78a-46bf-978e-0a540fb713dc"] = "UX Research"        # "Pesquisa sobre Métricas de Experiência"
-topic_assignments["0c5c0768-a996-4ca0-9552-0757dce77cad"] = "UX Research"        # "Estudo SDT UX Lenovo"
-topic_assignments["429aa421-1e43-466c-bfa2-cedc401c57f5"] = "UX Research"        # "Teoria dos Jogos UX"
-topic_assignments["670a99da-c140-800c-b2bf-ba5bdb67eab5"] = "UX Research"        # "Implicações da pesquisa em design"
-topic_assignments["68029090-0b64-800c-b877-c651bd5aa12a"] = "UX Research"        # "Discussão sobre tipos de perguntas"
-topic_assignments["6804feec-24c8-800c-b738-bddc9d68c9ba"] = "UX Research"        # "Matriz de Territórios de Experiência"
-topic_assignments["6805241e-e3ac-800c-9588-5a5bf2b124fb"] = "UX Research"        # "EXQUAL e Qualidade Experiencial"
-topic_assignments["68067f6c-f338-800c-bb38-644f7011f8cc"] = "UX Research"        # "EXQUAL e métricas de UX"
-topic_assignments["680712a8-0cec-800c-a00a-b4ef374edf5b"] = "UX Research"        # "Card Sort Analysis Guide"
-topic_assignments["681ff237-6b24-800c-b298-450d24086c84"] = "UX Research"        # "Testes de conceito em pesquisa"
-topic_assignments["ba55fada-8449-4fd9-8fc7-5557d103d7ed"] = "UX Research"        # "Cama de Procusto e Design"
-topic_assignments["66df2e28-9528-800c-9b11-5d432726ebb1"] = "UX Research"        # "Resistindo a Suponhasões"
+topic_assignments["a27cc768-cf54-421e-b99c-e036d49273f0"] = "KLM"               # "KLM Analysis Explanation Example"
+topic_assignments["b1b4ae5c-e6c6-4f9d-acce-12fd7333ec50"] = "Design Research History"        # "História e origem de UX e design research"
+topic_assignments["e87852f6-33b5-4f65-be4a-9fc85e937a37"] = "Personas"        # "Origem de Personas em UX"
+topic_assignments["80f957e4-5fd8-45cc-adfd-f199fe18aecb"] = "CX"                 # "Métricas de produto e NPS"
+topic_assignments["cbc0a290-e04c-47c7-9978-58b146b3aee1"] = "Design Research History"        # "Resumo da pesquisa em design"
+topic_assignments["9c224e4a-2fa7-4f44-8429-135acb99c3e6"] = "Design Research History"        # "Resumo da teoria do design"
+topic_assignments["f01b6ef6-65a4-4fc9-b861-090332fa2a92"] = "Personas"        # "Autores fundadores personas"
+topic_assignments["5330b99d-bde8-4951-aac7-cc7629024c22"] = "Research Planning"        # "UX Research e Análise Conjuntura"
+topic_assignments["c2512db9-11af-4b3c-8c44-bdabf47949d3"] = "Hotjar"             # "Hotjar UXR research methods."
+topic_assignments["c4152139-a4bc-40bb-9f8b-4982e503a070"] = "UX Metrics"        # "Taxa de Retenção."
+topic_assignments["f2e2aaaf-939f-4034-9a15-6d56384d43f3"] = "Behavior Analytics"        # "Análise de Comportamento e UX"
+topic_assignments["de0d76bb-0c98-4e10-a9d7-12d9b9abce65"] = "Insights"        # "Estudo de insights"
+topic_assignments["e75875fb-02ad-4d19-a501-31e546448182"] = "Insights"        # "Insights para Ciências Informação"
+topic_assignments["0d4187d3-8f6a-4de4-ba9b-95b29b6d5fd6"] = "Personas"        # "JTBD vs ICP vs Personas vs Segmentação"
+topic_assignments["3e5f7a2a-4aea-438c-9a5b-1e8ea7c8087c"] = "Hotjar"             # "Comparação de Surveys Hotjar"
+topic_assignments["69401424-d22e-4027-b0cf-b679c991186c"] = "Hotjar"             # "Analise Hotjar - URL"
+topic_assignments["781b8264-cba9-4431-afd9-5a55fea3d99b"] = "Hotjar"             # "Hotjar: Aprofundando o uso"
+topic_assignments["8686f656-abd9-4b8a-a58a-b67381ec1c08"] = "Saturação"        # "Taxa de Saturação Quantitativa"
+topic_assignments["afea637e-659c-4623-aa49-a51913b57b46"] = "Saturação"        # "Taxa de Saturação em Pesquisas"
+topic_assignments["5296f76e-e915-43a6-94b5-9f066ff3ad2f"] = "Feedback Tools"        # "Website Feedback: UX Optimization"
+topic_assignments["e6d93ab6-696f-4d76-bcae-70fe12f25ab6"] = "Feedback Tools"        # "Feedback for UX Improvement"
+topic_assignments["49cafdef-695f-4f3e-bbeb-6f59eee307f8"] = "Feedback Tools"        # "Feedback Tools for UX"
+topic_assignments["ed737b81-418b-41e5-8713-2cb56b285d48"] = "Affordances"        # "Affordances & Workarounds."
+topic_assignments["bc329f96-dfca-4200-b253-436e3b24b485"] = "Sensemaking"        # "Understanding Analysis & Synthesis"
+topic_assignments["302504a9-c809-4504-8c64-1e159a45f51c"] = "UX Metrics"        # "Métricas de Enquadramento."
+topic_assignments["6b0654ec-fdd9-4da6-b799-7f3cb6512849"] = "UX Metrics"        # "Métricas de estruturação."
+topic_assignments["a200994b-2450-4751-80fb-f9d8f1a3f777"] = "Business Design"    # "Opposite of HEART Framework"
+topic_assignments["613624cb-c8bf-4e79-bbe5-c17136169fb0"] = "UX Metrics"        # "Entendimento Impacto Pesquisa"
+topic_assignments["bc69c4eb-cac9-400d-b3fc-61103972d09e"] = "UX Metrics"        # "Entendimentos Impacto de Pesquisa"
+topic_assignments["b30f9abd-8553-4ae1-ba1c-ead54576a2e0"] = "Research Planning"        # "Problemas de Pesquisa UX"
+topic_assignments["719433d0-424e-499d-99e1-733fb4be5ee1"] = "Research Methods"        # "Genchi Genbutsu Ir Ao Campo"
+topic_assignments["253fd6fb-c446-4a36-840d-2488ad200faf"] = "Research Planning"        # "Perguntas Estimuladas vs. Não-Estimuladas"
+topic_assignments["1bbe8eff-2983-4aca-a124-b5b4e827f95e"] = "Research Methods"        # "Consolidation Techniques for UX"
+topic_assignments["dd497ad3-3684-4e58-91ff-52bdc7f62725"] = "Design Thinking Critique"        # "Usuários não sabem UX"
+topic_assignments["1537b74f-fb9f-41e8-b5a5-d2bb952bace1"] = "UX Metrics"        # "Melhoria da Experiência do Usuário."
+topic_assignments["e35af32e-fafa-4bc5-bfcd-6a46f8306137"] = "UX Metrics"        # "Medição de UX com Perguntas"
+topic_assignments["6b026c6a-f78a-46bf-978e-0a540fb713dc"] = "UX Metrics"        # "Pesquisa sobre Métricas de Experiência"
+topic_assignments["0c5c0768-a996-4ca0-9552-0757dce77cad"] = "SDT"        # "Estudo SDT UX Lenovo"
+topic_assignments["429aa421-1e43-466c-bfa2-cedc401c57f5"] = "Game Theory"        # "Teoria dos Jogos UX"
+topic_assignments["670a99da-c140-800c-b2bf-ba5bdb67eab5"] = "Design Thinking Critique"        # "Implicações da pesquisa em design"
+topic_assignments["68029090-0b64-800c-b877-c651bd5aa12a"] = "Research Methods"   # "Discussão sobre tipos de perguntas"
+topic_assignments["6804feec-24c8-800c-b738-bddc9d68c9ba"] = "Sicredi - Territórios de Experiência"  # "Matriz de Territórios de Experiência"
+topic_assignments["6805241e-e3ac-800c-9588-5a5bf2b124fb"] = "CX"                 # "EXQUAL e Qualidade Experiencial"
+topic_assignments["68067f6c-f338-800c-bb38-644f7011f8cc"] = "CX"                 # "EXQUAL e métricas de UX"
+topic_assignments["680712a8-0cec-800c-a00a-b4ef374edf5b"] = "Research Methods"   # "Card Sort Analysis Guide"
+topic_assignments["681ff237-6b24-800c-b298-450d24086c84"] = "Research Methods"   # "Testes de conceito em pesquisa"
+topic_assignments["ba55fada-8449-4fd9-8fc7-5557d103d7ed"] = "Design Thinking Critique"        # "Cama de Procusto e Design"
+topic_assignments["66df2e28-9528-800c-9b11-5d432726ebb1"] = "Design Thinking Critique"        # "Resistindo a Suponhasões"
 
 # === STUDIES + ACADEMICS — Curiosidades (8 convs) ===
 topic_assignments["4942453e-0ad4-44bd-8d7b-c7a36740c223"] = "Curiosidades"       # "Curiosidade Interessante Sobre Brasil."
-topic_assignments["382602e7-302c-4ebf-b54d-630535264e77"] = "Curiosidades"       # "Cathy O'Neil IA Author"
+topic_assignments["382602e7-302c-4ebf-b54d-630535264e77"] = "Ética Aplicada"     # "Cathy O'Neil IA Author"
 topic_assignments["16aa48f2-50e4-470b-bb87-e404a416dd0b"] = "Curiosidades"       # "Critérios de Boa Música"
 topic_assignments["754cd6a7-b37d-46eb-9092-479e0ea4eaa6"] = "Curiosidades"       # "História do CAPTCHA"
 topic_assignments["59a02351-e7d4-45bf-824d-49396504c29e"] = "Curiosidades"       # "Léntourloop: Artistas Desconhecidos."
@@ -2838,7 +2854,7 @@ topic_assignments["4e358b08-b42a-400a-aebf-7a47d3e444e8"] = "Curiosidades"      
 topic_assignments["67cf8ca9-8730-800c-9283-e079309c4354"] = "Curiosidades"       # "Sorte e azar análise"
 
 # === STUDIES + ACADEMICS — Avulsos (restante) ===
-topic_assignments["e8da37cb-537c-494c-8b9d-d2ea23a648a7"] = "UX Research"        # "Utilização de IAs em pesquisas qualitativas"
+topic_assignments["e8da37cb-537c-494c-8b9d-d2ea23a648a7"] = "Design Research History"        # "Utilização de IAs em pesquisas qualitativas"
 topic_assignments["aeb86079-3a65-4f07-8403-77892da1cecb"] = "Filosofia"          # "Explicar Lato Stricto Sensu"
 topic_assignments["08d3edf7-e3a9-4214-9e6f-93c7593a4269"] = "Antropologia"      # "Roadmap de Estudos Ciencias Sociais"
 topic_assignments["6a73bb1b-7b15-4d43-bb7e-4a769b5d0faa"] = "Epistemologia da Ciência"  # "Exemplos Tipo Ideal Weber"
@@ -2848,8 +2864,8 @@ topic_assignments["50e2ce60-a77a-4cde-86ae-619716b79d3a"] = "Curiosidades"      
 topic_assignments["944d6d09-cafa-49f3-b632-73fcc34710e5"] = "Tech-Dev"           # "MAP: função de ordem"
 topic_assignments["81d68e7b-d074-4e65-b1ab-d00d2bfe5871"] = "Psicologia"         # "Genealogia da Cognição"
 topic_assignments["6812dbf0-cae4-800c-b31d-43bfd7280157"] = "Tech-Dev"           # "XY Problem Explicado"
-topic_assignments["7dd22d46-190f-49e6-af3d-5e1f9ce663d9"] = "UX Research"        # "New chat" (48 msgs, dez/2022)
-topic_assignments["5076e071-2a25-421c-b152-af160895e62b"] = "UX Research"        # "New chat" (2 msgs, ago/2023)
+topic_assignments["7dd22d46-190f-49e6-af3d-5e1f9ce663d9"] = "KLM"               # "New chat" (48 msgs, dez/2022 — é sobre KLM)
+topic_assignments["5076e071-2a25-421c-b152-af160895e62b"] = "Epistemologia da Ciência"  # "New chat" (2 msgs, ago/2023 — qualitative research approaches)
 
 # === STUDIES + ACADEMICS — Data Governance (16 convs, out-nov/2025, secondary: mba-data-science) ===
 _data_gov_ids = [
