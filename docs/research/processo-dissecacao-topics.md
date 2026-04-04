@@ -225,22 +225,18 @@ A hierarquia `group_type → project_group → topic (topic_type, [topic_seconda
   - **Blog Ideas** (9 convs): planejamento de blog pessoal, epistemologia do design, perfil/dossie, Marlon of None, profundidade vs amplitude, metodos mistos + "Especialistas em generalidades" (autoetnografia, jack of all trades)
   - **Mestrado** (1 conv, secondary: research-project): projeto de pesquisa pra UnB — epistemologia SERVQUAL/KANO/QFD, gestao perceptual de valor
   - **Financeiro** (5 convs): calculos FGTS, saque aniversario, antecipacao C6 Bank
-  - **MOSx** (124 convs) — PENDENTE. Desenvolvimento de plugins Obsidian no ChatGPT (mai/2023-nov/2024). Clusters preliminares identificados:
-    - DataviewJS/folder structure (mai-jun/2023, ~8 convs)
-    - YAML/JSON processing (set/2023, ~15 convs)
-    - CSS/layout customization (~15 convs espalhadas)
-    - Plugin QDA/CodeMirror (jun/2024, ~10 convs — precursor do Obsidian Qualia Coding)
-    - Plugin toolbar/barra de ferramentas (jun/2024, ~8 convs)
-    - Text selection/annotation (jun-jul/2024, ~8 convs)
-    - Settings/config/refactoring (jul/2024, ~15 convs)
-    - Mirror Plugin early (jul-ago/2024, ~10 convs)
-    - CSS banner/callout (ago/2024, ~10 convs)
+  - **MOSx** (124 convs → 4 topics): Desenvolvimento de plugins Obsidian no ChatGPT (mai/2023-nov/2024). A dissecacao revelou **3 projetos em sequencia temporal**:
+    - **renderYAML** (59 convs, mai/2023-set/2024): sistema DataviewJS+Templater+MetadataMenu pra renderizar YAML, folder structure, multiSelected, CSS de layout. Projeto contínuo que evoluiu de scripts soltos pra sistema completo. Inclui teste com dados Indrive (set/2024, secondary: indrive-try). **Achado**: projeto esquecido que pode ser util hoje — sistema de renderizacao YAML com Templater+MetadataMenu.
+    - **Obsidian Mirror Plugin** (35 convs, jun-ago/2024): nascimento do Mirror Plugin. A "toolbar/barra de ferramentas" era na verdade o Mirror (path nos erros: `obsidianMirrorUi/main.ts`). Inclui settings, layout, CSS banner/callout, nota espelhada.
+    - **Obsidian Qualia Coding** (26 convs, jun-jul/2024): nascimento do QDA plugin. "Construir Plugin MosX QDA", text selection, coding analysis, menus. Rodava em paralelo com Mirror.
+    - **Binary Managing** (1 conv, nov/2024): ideia exploratoria de plugin pra tratar arquivos binarios (PDF→nota espelhada). Conexao potencial com Qualia Coding (props YAML de binarios pra analytics).
+
+  **Achado principal MOSx**: o projeto nativo "MOSx" do ChatGPT era na verdade a **arqueologia dos 3 plugins Obsidian** — renderYAML como precursor, depois Mirror e Qualia Coding nascendo em paralelo em jun/2024. A timeline ChatGPT complementa a timeline CLI (Claude Code/Codex, fev-mar/2026) ja mapeada nos groups Obsidian.
 
   **Achado**: Academics (5 convs) e Studies (~200 convs) sao o mesmo tipo de conteudo — exploracoes intelectuais no ChatGPT. Serao dissecados juntos.
 
-### Pendentes — 2 blocos
+### Pendentes — 1 bloco
 
-- **Personal/MOSx** (124 convs) — plugins Obsidian no ChatGPT, clusters acima
 - **Studies + Academics** (~200 convs) — o maior bloco, muito heterogeneo
 
 Topic_types emergentes: project, sub-project, micro-project, micro-session, survey-critique, statistics, research-analysis-discussions, research-analysis-methods, learning, exploring-ideas, grunt-work, deep-dive, exploration, personal, pkm, career, theme, study.

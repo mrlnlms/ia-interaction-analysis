@@ -1469,6 +1469,9 @@ topic_type_map = {
     "DaVinci Resolve": "project",
     "Inversores de Controle": "project",
     "Youtube Video": "exploring-ideas",
+    # Personal — MOSx
+    "renderYAML": "project",
+    "Binary Managing": "exploring-ideas",
     # Personal
     "Disk Cleanup": "grunt-work",
     "Learning": "learning",
@@ -2488,6 +2491,154 @@ for _cid in _whatsapp_ids:
     topic_assignments[_cid] = "Whatsapp Interaction"
     topic_secondary[_cid] = "dev"
 
+# === PERSONAL — MOSx renderYAML (56 convs, mai-nov/2023) ===
+# Sistema DataviewJS+Templater+MetadataMenu: renderizar YAML, folder structure, multiSelected, CSS
+_renderYAML_ids = [
+    "bd446d18-ad55-4371-b342-a97da883a864",  # "Desenvolvendo Plugin Obsidian"
+    "be9d6cf1-58f3-4421-8fc2-9847de78b61a",  # "Nested Folders and Files"
+    "799ccbbe-f00a-4e45-aac0-67cac8378359",  # "Render Folder Structure"
+    "e5bb33b3-3ec7-4aba-b5c9-ee42f76fa400",  # "Hierarchical Rendering of DataView"
+    "34a4d53b-7f0c-425b-86a4-8a6f2563ffeb",  # "dataviewjs Folder Structure"
+    "7348ac1f-6587-42d6-91c5-37dc24841af6",  # "Show Obsidian Folder Structure"
+    "0eda6d9a-a48b-40b8-ac37-525996d9f8c9",  # "Obsidian Dataview Folder Structure"
+    "a49bbee1-1b01-4696-a68b-8126643ecbe3",  # "Listar tasks de outgoingLinks."
+    "89c7282c-6ef8-4540-833c-c2f4aec4e671",  # "Plugin de execução de função"
+    "531c5a44-185a-47b0-a6e4-2257fe6a8ee4",  # "CodeMirror plugin in TypeScript"
+    "9bb48678-4883-42e8-a525-0b584639f0c7",  # "CSS style for divs"
+    "c95b479f-bad4-49ca-ad49-d134bfd3cc23",  # "Obter Ano Atual - DataViewJS"
+    "ec1e2baa-c60e-4635-8d82-a6f0e67734e8",  # "Separating Conditions in Code"
+    "9e1ca824-3f52-4dc0-a5ee-00470b6fc909",  # "Modifying Loop for Display"
+    "92fb740d-374c-4675-a9a8-e3ff3f703f2d",  # "Estrutura de Arquivos e Dados"
+    "7daadddb-74cb-40bc-ac41-e4a4f987911d",  # "Prioritização de Estilos com !important"
+    "2f27b543-fb36-4ff4-b3e6-53a18a959864",  # "Extrair valores das opções"
+    "0143c213-def9-4859-a234-c7f189c5152c",  # "Correção na Função processFields"
+    "a256e1de-57bb-42c2-87d9-62d0dfa7305b",  # "Completando buildYAMLMatrix com sourceType"
+    "a6b08806-1e9d-42a7-ba9c-69cfca14bae7",  # "Converter dados para JSON"
+    "4d8d9559-d774-45c7-8e2a-1095ef09544d",  # "Atualização da função YAML"
+    "e27b199c-29c1-4f30-9662-68bbb2c67000",  # "Convert Attributes to JSON"
+    "3cbeaff9-7baf-4947-b930-70cca4baa386",  # "I'm here to help you with any questions"
+    "d2ee0568-4da8-468f-89e2-7945643e6d40",  # "I understand you need help with JavaScript"
+    "8de61fde-557e-4eb6-852b-e942b93a3a8d",  # "I'm here to help you with your questions"
+    "f91c3fd3-3101-4fbe-b655-49ddb7b6712f",  # "I understand your question, please go ahead"
+    "812dc080-3caa-44cd-b9b7-8fbe9bf81f22",  # "Select/Deselect Items with Emoji"
+    "21302fd6-690a-49e4-a880-79fd5a84404f",  # "Extrair Caminhos com Regex"
+    "247efd94-e6a5-4e45-8c11-f62e2a535b3b",  # "Modificar Função 2"
+    "de17bada-feab-4c73-a380-0a8cc1651af0",  # "Remover # das palavras"
+    "c4ca3da3-7e8f-462f-96c1-951aa02f4445",  # "Percorrer objeto JavaScript dinâmico"
+    "ee54a7cd-d95d-4da4-95af-ff699fdfa233",  # "Plugin Templater in Obsidian"
+    "17d31448-228f-4593-891b-ccf04f90ea50",  # "Função multiSelected no Obsidian.md"
+    "05a08330-4df7-42aa-bc35-db7b753fd0e0",  # "Função multiSelected com emojis"
+    "50c7aac1-e114-4606-b8ea-21850da328d5",  # "Corrigindo Adição de Novos Itens"
+    "503afc3f-03fc-4e29-8967-ef39b2e34326",  # "Renderização de Atributos Globais"
+    "9c2cb314-a917-4312-a47b-ebedf67857bd",  # "Entendendo código JavaScript obscurecido"
+    "c2e0226f-ab05-4d21-bf0e-2a851d7aaa21",  # "CSS para pastas arredondadas"
+    "4fb42bf7-7f88-44c1-bea7-3e3f681d3e2d",  # "Loop para substituir valores"
+    "62061e81-072c-40b6-8753-5d6bf9b43bb5",  # "Handle Null Input"
+    "7fdabe97-2274-4636-9765-e33fdc1ff7af",  # "Remoção de Caracteres Inválidos"
+    "bb84320b-8b07-440d-8f98-1a6e87f96bcb",  # "Atualização de Regex"
+    "25c4745f-3841-4ef4-8dde-d63af7e843fe",  # "Customização de Layout Obsidian"
+    "81d04e39-488e-43c0-9502-6114d85e418d",  # "CSS Align Div Vertically"
+    "5f364ffd-e408-496d-83bd-319adf6b11a8",  # "Acessando Propriedade YAML Dinamicamente"
+    "bf8337e4-9ebb-4ec1-8407-d4a5fad5612d",  # "Evitar Erros na Validação"
+    "90b3d5b8-aa50-4220-8819-4586d8b5d4d9",  # "Adicionar Propriedades em Array"
+    "ab72d2a7-d97c-4a5e-a691-4121d448e8c2",  # "Problema de Formatação HTML"
+    "686152fd-b55c-4863-a488-7b990d0f00fc",  # "Acesso CSS em Markdown"
+    "2c03644b-92bd-40d6-aaaf-e1b259810a31",  # "Criar Estrutura HTML YAML"
+    "4071b419-87d4-44d8-8cab-461ba2bfdd10",  # "Condição if corrigida."
+    "bf970cbf-e914-4cc6-9bd8-6040d39d4baf",  # "Dataview.js Data Processing"
+    "4ffcad94-10ee-4247-ae9b-da55da5f1bd1",  # "Obsidian Plugin: DataviewJS Blocks"
+    "96b007eb-adba-4f50-8ab7-ca46fe77c253",  # "Plugin MD Dinâmico"
+    "e00a73bb-05c5-41a9-86a3-4d321fe6b91c",  # "Extrair Data e Hora"
+    "070672e0-a984-4fb9-bc2a-02536ee4fa15",  # "Erro CORS no Obsidian"
+]
+for _cid in _renderYAML_ids:
+    topic_assignments[_cid] = "renderYAML"
+
+# === PERSONAL — MOSx 2024: renderYAML tail (3 convs, abr-set/2024) ===
+topic_assignments["09f75da4-c6f3-45f7-b615-5b419872d300"] = "renderYAML"             # "Bordas arredondadas CSS."
+topic_assignments["0f1819c4-5ca0-42c0-80f3-6deefc1fc0cc"] = "renderYAML"             # "Personalizar Notas com HTML"
+topic_assignments["66eda2e5-24c4-800c-9365-038a7994d985"] = "renderYAML"             # "Design em HTML e CSS" (teste Indrive)
+topic_secondary["66eda2e5-24c4-800c-9365-038a7994d985"] = "indrive-try"
+
+# === PERSONAL — MOSx 2024: Obsidian Mirror Plugin (35 convs, jun-ago/2024) ===
+_mirror_mosx_ids = [
+    "ab85a4fc-ce7c-4e8b-b275-40e34094a4ac",  # "Plugin Obsidian Dataview Toolbar"
+    "1d635807-fe5f-4606-9fd0-8614abbefe5b",  # "Plugin para YAML Obsidian."
+    "9275a292-57b0-43c5-9446-cb7de68965c5",  # "Corrigir Plugin Obsidian TypeScript"
+    "ac12a63f-3b8f-4866-880a-45dde9d819f9",  # "Criar Plugin BarraFerramentas"
+    "92fa00c5-77b3-45ad-8c95-ba869319462e",  # "Render Markdown with Obsidian API"
+    "e8eb6977-818b-4fb6-8878-58631473ece6",  # "Resolve problema plugin Node.js."
+    "09e7131a-ab4b-49e3-970c-e707d2f8729d",  # "Node.js plugin para Obsidian"
+    "70a412e9-508e-4de0-abc2-49c945f63310",  # "Node.js Plugin para Obsidian"
+    "b3960c64-e1da-4269-831c-06d504d1fe08",  # "Node.js plugin Octave listener"
+    "faca7021-de8e-43a5-9c81-441a00ca65a9",  # "Adicionar Barra de Ferramentas"
+    "f55d1990-1e53-4cda-b2fb-40d7746829fa",  # "Problemas em Plugin Obsidian"
+    "5c12f128-ac6d-40f2-89a2-fcdc37d7d6ea",  # "Open External File Plugin"
+    "97cc7776-b1ee-4702-8c44-a2bf68e50f52",  # "Configuração de página de settings"
+    "a2924be3-9bfe-4d88-90ba-23928da12f2f",  # "Ajuste de Layout Plugin"
+    "ec31b728-3929-44f7-92fc-cc59e991fd0e",  # "Configuração de Sugestões YAML"
+    "1b240c43-ce09-4f0c-a09a-43b4793e5684",  # "Adicionar sugestões YAML"
+    "4822a360-1d6a-44ed-b7bd-901eae2933b8",  # "Obsidian Plugin README Creation"
+    "6c203a7b-80b5-4c9d-a315-46ddaeadf210",  # "POO em JS e TS"
+    "c744d0c2-0e95-4513-8791-61bea0e5131c",  # "Nota Espelhada Plugin Obsidian"
+    "ffceb9be-1c46-4303-a0b9-6b9b0735e854",  # "Refatoração de Função"
+    "5d035925-aecd-4162-ac68-714e94f9d5d6",  # "Managing Plugin Settings"
+    "21953828-8d0e-421a-b31c-46edc6bf55be",  # "Refactor Plugin Settings"
+    "c088b300-7f96-46aa-acaf-b6246b848e4e",  # "Gerenciamento de Scripts Multilíngues"
+    "2c57bc39-3ca4-4dc0-afd9-cdebcdb71212",  # "Uso de Bind This"
+    "43799883-0565-4eb9-b6fc-317362c39768",  # "Design Layout Proposal"
+    "2af70a29-2bb5-463b-b758-7b92ef45c718",  # "TypeScript Config Update"
+    "59bdfe7e-f83c-48b5-9624-34b1f6d52bf6",  # "CSS Banner Width Adjustment"
+    "fac5a67c-87ee-4420-ad5a-3f7c0d31c26e",  # "Database Schema Overview"
+    "146acb44-f18a-4deb-918e-ac54a71be9d1",  # "Explicação CSS Banner"
+    "a56770c8-17b0-4cec-8d06-ec4644c2262a",  # "Pandoc-Style Markdown Attributes"
+    "f3406696-3434-45ea-9164-74c1dfbfc0c1",  # "Verificação de Propriedades YAML"
+    "f14a9624-2209-4337-a232-d860bda28746",  # "Plugin Template Propagation"
+    "18e10c9b-1d67-4f74-9ad6-ec569329d058",  # "Custom CSS for Tables"
+    "d5a6daa3-5fea-4f62-a336-7fa3d26da3bb",  # "CSS Callout Layout Adjustment"
+    "33032668-7bb3-45f1-84ae-76af288d8f35",  # "Callout Position Absolute Fix"
+    "32ebea9d-7aaf-4c7b-9c9b-56ef623db237",  # "Indentação de código HTML"
+    "7839f9ee-9e70-4ff4-b81e-e801ac803d85",  # "CSS Container Configuration"
+    "058c6252-2087-4f1c-9212-594189077ccd",  # "Estilo para Project-Toolbar"
+]
+for _cid in _mirror_mosx_ids:
+    topic_assignments[_cid] = "Obsidian Mirror Plugin"
+
+# === PERSONAL — MOSx 2024: Obsidian Qualia Coding (26 convs, jun-jul/2024) ===
+_qda_mosx_ids = [
+    "9e20ab76-bf9d-4cca-ad06-1588c9afd7b4",  # "Construir Plugin MosX QDA"
+    "72b90cec-adc0-45bb-9952-8f4976aa4a06",  # "JavaScript para Plugin Obsidian"
+    "24fe2aff-c49f-4dd4-a2c3-e3b39ca81c3e",  # "Plugin Development in Obsidian"
+    "b6552b75-a3cb-4904-b9da-2cf39cd0e77e",  # "Detect and Notify Text Selection"
+    "4fa8419c-84ba-4cd1-87aa-fe3774769407",  # "Organizar Funções em Arquivos Separados"
+    "3abd723b-130b-4d5a-82a6-34153d770cf7",  # "Logic Issue in addMouseUpEvent"
+    "45f75461-76ed-463c-83ba-a06525796114",  # "Delay Function Mouse Click"
+    "9f0e92b3-5c67-48d4-9dba-d7bca44bfb11",  # "Remove All Codes Function"
+    "f58adb56-9afe-418f-b4d2-0ebbfd06cf15",  # "Reaplicação e armazenamento de estilos"
+    "d086b39d-f2d3-4d1b-94db-13bb2783ebad",  # "Criar e acessar opções menu"
+    "84fd368c-c775-4bcc-afbb-d61e1cc6c6ad",  # "Incluir Elemento Toggle Menu"
+    "7292245b-bac3-42cf-b9c9-3b1f26ef603f",  # "Adicionar Campo de Texto"
+    "586aa62d-dbdd-4fd1-b39b-ecd8ea034651",  # "Adicionar Campo de Texto" (176 msgs)
+    "bca853c6-1471-483c-a5bf-4f417a606b31",  # "Melhorar organização código plugin"
+    "c7f0dab4-d1c2-4e4e-b1df-e7b679a64601",  # "Classes e Interfaces em TypeScript"
+    "971e6dd0-d76d-430a-a623-75237e2faf64",  # "Construção de Plugin Obsidian"
+    "6551898f-24f7-45c1-b487-9f99626ad8ff",  # "Custom Tags Plugin Creation"
+    "87bfc43d-0e42-4037-bfe5-480d61af54ad",  # "Fixing TypeScript Static Method"
+    "19a53441-a9e8-42fa-9255-18b1b1765ec6",  # "Clean Specific Span Tags"
+    "bbb0669c-f297-46d2-a15b-97962becb577",  # "Obter Posição do Cursor"
+    "d6784fa1-e788-4d0b-81c9-4beb72e47699",  # "Stop npm run dev"
+    "56e738d1-01c4-437d-98f4-31e70a89f758",  # "Desenvolvimento de Plugin Obsidian"
+    "d1fcfcb2-7524-4be3-8cc0-ff62bf486ff6",  # "Desenvolvimento de plugin Obsidian"
+    "2b9b1272-d054-4375-b58b-361d9242aad3",  # "Drag and Drop Selector"
+    "af809a1b-a5ef-4700-8859-4a905b9371f0",  # "Custom Text Selection JavaScript"
+    "cff93f5c-90fa-401e-9139-2bed4b03a6e0",  # "Plugin para listar itens"
+]
+for _cid in _qda_mosx_ids:
+    topic_assignments[_cid] = "Obsidian Qualia Coding"
+
+# === PERSONAL — MOSx 2024: Binary Managing (1 conv, nov/2024) ===
+topic_assignments["67322c5f-ede8-800c-bc3a-ea2158852c5e"] = "Binary Managing"  # "Plugin para PDF e Nota"
+
 # === PERSONAL — CLI (4 convs) ===
 topic_assignments["096f4512-5025-42fe-b255-54fd88849dca"] = "Qualia Core"       # "kind-sniffing-popcorn" — brainstorm plugin transcrição offline
 topic_assignments["3460817a-b425-4a88-b926-54a89c368fd2"] = "Profile Backup"    # "sleepy-knitting-wall" — backup completo do perfil
@@ -2673,6 +2824,7 @@ groups_dissecados = [
     "Dasa",
     "Portfolio",
     "Work and Jobs",
+    "Personal",
 ]
 
 # Buscar project nativo e source
