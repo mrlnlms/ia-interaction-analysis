@@ -1388,7 +1388,7 @@ topic_type_map = {
     "Grunt Work": "grunt-work",
     # Estatistica e Teoria
     "Goomer - Pesquisa de Preços": "project",
-    "Hotjar Deep-dive": "deep-dive",
+    # Hotjar Deep-dive merged → Hotjar
     "Math for Statistics": "learning",
     "IRaMuTeQ": "research-analysis-methods",
     "Isomorphism and Mixed Methods": "deep-dive",
@@ -1406,7 +1406,8 @@ topic_type_map = {
     "Dasa - Classificação de Pesquisas": "project",
     "EDA": "learning",
     "Conjoint": "learning",
-    "Basic Statistics": "statistics",
+    "Statistics": "learning",
+    "Basic Statistics": "learning",
     "Word Association Test": "research-analysis-methods",
     "Lean Analytics": "learning",
     "Goomer - Pesquisa de Lojas": "project",
@@ -2049,22 +2050,22 @@ _bulk_exclude = {"566f7b1f-267f-450e-9258-8091d15dcadf", "e4791747-c4c1-4c19-839
 for _cid in _bulk_ids:
     if _cid not in _bulk_exclude and _cid not in topic_assignments:
         topic_assignments[_cid] = "Obsidian Qualia Coding"
-        topic_secondary[_cid] = "obsidian-qualia-coding"
+        topic_secondary[_cid] = "Obsidian Qualia Coding"
 
 # === ESTAPAR, GT MIXED ANALYSIS (3 convs — multi-membership) ===
 # Experimento metodologico: codificacao qualitativa com corpus da Estapar no contexto do GT
 topic_assignments["682535cb-52bc-800c-8744-d5723ac88a40"] = "GT Mixed Analysis"  # "Codificação qualitativa entrevista"
 topic_assignments["68252a69-c6a4-800c-aba5-77e83c42eb0c"] = "GT Mixed Analysis"  # "Análise de Códigos Agrupados"
 topic_assignments["6824e011-131c-800c-91ba-cfa2311f86e2"] = "GT Mixed Analysis"  # "Codificação de Entrevista"
-topic_secondary["682535cb-52bc-800c-8744-d5723ac88a40"] = "estapar"
-topic_secondary["68252a69-c6a4-800c-aba5-77e83c42eb0c"] = "estapar"
-topic_secondary["6824e011-131c-800c-91ba-cfa2311f86e2"] = "estapar"
+topic_secondary["682535cb-52bc-800c-8744-d5723ac88a40"] = "Estapar"
+topic_secondary["68252a69-c6a4-800c-aba5-77e83c42eb0c"] = "Estapar"
+topic_secondary["6824e011-131c-800c-91ba-cfa2311f86e2"] = "Estapar"
 
 # === SICREDI, GT MIXED ANALYSIS (3 convs — multi-membership) ===
 topic_assignments["680bad40-631c-800c-908d-f8124bf2f680"] = "GT Mixed Analysis"                    # "Coocorrência vs ACM"
 topic_assignments["683ae97c-c6e4-800c-9279-90658f54fbf4"] = "Sicredi - Territórios de Experiência" # "Resultados Territórios de Experiência"
 topic_assignments["683cccc1-ec20-800c-8f51-e5d96839de25"] = "Sicredi - Portfolio Case"              # "Avaliação crítica EITA.md"
-topic_secondary["680bad40-631c-800c-908d-f8124bf2f680"] = "estapar, MCA"
+topic_secondary["680bad40-631c-800c-908d-f8124bf2f680"] = "Estapar, MCA"
 topic_secondary["683ae97c-c6e4-800c-9279-90658f54fbf4"] = "MCA"
 topic_secondary["683cccc1-ec20-800c-8f51-e5d96839de25"] = "documentation"
 
@@ -2073,14 +2074,14 @@ topic_secondary["683cccc1-ec20-800c-8f51-e5d96839de25"] = "documentation"
 topic_assignments["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "TQSA"                    # "Reorganizar layout de análise de reminders em colunas"
 topic_assignments["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "TQSA"                    # "Texto introdutório para aba de conversão"
 topic_assignments["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "TQSA"                    # "Estrutura padronizada para múltiplas abas de métricas"
-topic_secondary["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "statistics"
-topic_secondary["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "statistics"
-topic_secondary["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "statistics"
+topic_secondary["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "Statistics"
+topic_secondary["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "Statistics"
+topic_secondary["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "Statistics"
 # Profile Backup (2 convs)
 topic_assignments["1b9d509f-73ce-4eac-b34a-86d74f2b6c83"] = "Profile Backup"          # "jolly-petting-cupcake" (claude_code)
 topic_assignments["019ccfaa-3334-7bf3-9685-a7f5f863bdd5"] = "Profile Backup"          # backup completo (codex)
-topic_secondary["1b9d509f-73ce-4eac-b34a-86d74f2b6c83"] = "AI-interaction"
-topic_secondary["019ccfaa-3334-7bf3-9685-a7f5f863bdd5"] = "AI-interaction"
+topic_secondary["1b9d509f-73ce-4eac-b34a-86d74f2b6c83"] = "AI Interaction Analysis"
+topic_secondary["019ccfaa-3334-7bf3-9685-a7f5f863bdd5"] = "AI Interaction Analysis"
 # CLI Insights (5 convs — /insights reports)
 topic_assignments["30744752-ae5f-4c97-a563-3e9bb49e198d"] = "AI Interaction Analysis"   # /insights mar/09
 topic_assignments["f546f17c-912c-4248-a03b-61bb46e8c479"] = "AI Interaction Analysis"  # /insights mar/09
@@ -2392,14 +2393,14 @@ _unimed_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Unimed Meiuca']['conver
 for _cid in _unimed_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "Unimed Meiuca"
-        topic_secondary[_cid] = "ux-research"
+        topic_secondary[_cid] = "UX Research"
 
 # === CAJU (17 convs — design principles, heurísticas, Figma, jun-jul/2024) ===
 _caju_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Caju']['conversation_id'].unique().tolist()
 for _cid in _caju_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "Caju"
-        topic_secondary[_cid] = "ux-research"
+        topic_secondary[_cid] = "UX Research"
 
 # === AI INTERACTION ANALYSIS (15 convs — este projeto, CLI, mar/2026) ===
 _aia_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'AI Interaction Analysis']['conversation_id'].unique().tolist()
@@ -2433,7 +2434,7 @@ _tqsa_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'TQSA']['conversation_id']
 for _cid in _tqsa_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "Observatorio VoC"
-        topic_secondary[_cid] = "observatorio"
+        topic_secondary[_cid] = "Observatorio VoC"
 
 # === OBSERVATORIO (7 convs — evolução do TQSA, análise crítica, dez/2025-mar/2026) ===
 _obs_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Observatorio']['conversation_id'].unique().tolist()
@@ -2453,9 +2454,9 @@ for _cid in _deepvoc_convs:
 topic_assignments["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "Observatorio VoC"  # "Reorganizar layout de análise de reminders"
 topic_assignments["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "Observatorio VoC"  # "Texto introdutório para aba de conversão"
 topic_assignments["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "Observatorio VoC"  # "Estrutura padronizada para múltiplas abas"
-topic_secondary["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "observatorio"
-topic_secondary["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "observatorio"
-topic_secondary["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "observatorio"
+topic_secondary["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "Observatorio VoC"
+topic_secondary["07f4bdc5-1eb6-475b-917b-7cb91e2adbc6"] = "Observatorio VoC"
+topic_secondary["d464fb71-fd5e-4a86-b4d1-b5d04391d9e1"] = "Observatorio VoC"
 
 # === ONBOARDING SMILES (45 convs — onboarding, Qualtrics, reuniões, out/2025-fev/2026) ===
 _onb_smiles_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Onboarding Smiles']['conversation_id'].unique().tolist()
@@ -2483,21 +2484,21 @@ _estapar_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Estapar']['conversatio
 for _cid in _estapar_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "Estapar"
-        topic_secondary[_cid] = "ux-research"
+        topic_secondary[_cid] = "UX Research"
 
 # === PRINT MEIUCA (44 convs — service design, recompra, cancelamento, ago-nov/2024) ===
 _print_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Print Meiuca']['conversation_id'].unique().tolist()
 for _cid in _print_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "Print Meiuca"
-        topic_secondary[_cid] = "ux-research"
+        topic_secondary[_cid] = "UX Research"
 
 # === INDRIVE TRY (64 convs — etnografia ride-hailing, personas, dez/2023-jan/2024) ===
 _indrive_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'Indrive Try']['conversation_id'].unique().tolist()
 for _cid in _indrive_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "Indrive Try"
-        topic_secondary[_cid] = "ux-research"
+        topic_secondary[_cid] = "UX Research"
 
 # === WHATSAPP INTERACTION (21 convs — pipeline Python+Quarto nov-dez/2025 + CLI mar/2026) ===
 _whatsapp_ids = [
@@ -2594,7 +2595,7 @@ for _cid in _renderYAML_ids:
 topic_assignments["09f75da4-c6f3-45f7-b615-5b419872d300"] = "renderYAML"             # "Bordas arredondadas CSS."
 topic_assignments["0f1819c4-5ca0-42c0-80f3-6deefc1fc0cc"] = "renderYAML"             # "Personalizar Notas com HTML"
 topic_assignments["66eda2e5-24c4-800c-9365-038a7994d985"] = "renderYAML"             # "Design em HTML e CSS" (teste Indrive)
-topic_secondary["66eda2e5-24c4-800c-9365-038a7994d985"] = "indrive-try"
+topic_secondary["66eda2e5-24c4-800c-9365-038a7994d985"] = "Indrive Try"
 
 # === PERSONAL — MOSx 2024: Obsidian Mirror Plugin (35 convs, jun-ago/2024) ===
 _mirror_mosx_ids = [
@@ -2736,7 +2737,8 @@ topic_assignments["6846162a-5f70-800c-a75a-bcf52c46a0ad"] = "Qualia Core"       
 topic_assignments["464c2d3a-78b8-4bab-8cf2-1cf8e0394535"] = "Amostragem"         # "Calculating Sample Size for Survey"
 
 # === STUDIES + ACADEMICS — Basic Statistics (1 conv, reclassificação) ===
-topic_assignments["684226e6-5ae4-800c-b7c2-44fc07840480"] = "Basic Statistics"   # "Teorema de Bayes Explicado"
+topic_assignments["684226e6-5ae4-800c-b7c2-44fc07840480"] = "Statistics"   # "Teorema de Bayes Explicado"
+topic_secondary["684226e6-5ae4-800c-b7c2-44fc07840480"] = "Basic Statistics"   # "Teorema de Bayes Explicado"
 
 # === STUDIES + ACADEMICS — Research Methods (7 convs) ===
 topic_assignments["67e22144-3324-800c-b31b-c7ff1b5672a5"] = "Research Methods"   # "Benchmarking com rigor metodológico"
@@ -2943,7 +2945,7 @@ topic_secondary["e04a1be5-df8e-4458-b401-6bda21f06a09"] = "ufscar-ihc"
 # === PERSONAL — CLI (4 convs) ===
 topic_assignments["096f4512-5025-42fe-b255-54fd88849dca"] = "Qualia Core"       # "kind-sniffing-popcorn" — brainstorm plugin transcrição offline
 topic_assignments["3460817a-b425-4a88-b926-54a89c368fd2"] = "Profile Backup"    # "sleepy-knitting-wall" — backup completo do perfil
-topic_secondary["3460817a-b425-4a88-b926-54a89c368fd2"] = "AI-interaction"
+topic_secondary["3460817a-b425-4a88-b926-54a89c368fd2"] = "AI Interaction Analysis"
 topic_assignments["5125d746-121e-42f0-8c35-26722a6b2609"] = "Learning"          # pensamento sistêmico entre designers/devs/PMs
 topic_assignments["659dbb33-b3d0-4aa9-a06f-bdf9e45e463b"] = "Disk Cleanup"      # limpeza de HD — listar pastas/arquivos pesados
 
@@ -3046,29 +3048,29 @@ topic_assignments["93abb84b-f661-447d-a09d-4848b9781a27"] = "SENAC Teaching"  # 
 topic_assignments["3514908b-242f-421f-b031-abf6a67e2947"] = "SENAC Teaching"  # "Font Psychology for Brands"
 
 # SENAC Teaching secondary: job-search (processo seletivo pra professor)
-topic_secondary["e2ff02c7-5fb0-4be5-b21b-c9dda40ee519"] = "job-search"  # "Diferença entre .ttf e .otf"
-topic_secondary["a206cb82-233d-43d0-a61b-9e90375a6f25"] = "job-search"  # "Montar aula teste."
-topic_secondary["8f8bda22-d129-49ee-9299-19b272984658"] = "job-search"  # "Aula Teste: Dicas Avaliação"
-topic_secondary["2b9033b5-5510-4ac6-9e7c-b463cfd556a6"] = "job-search"  # "Dinâmica: Professor Design Gráfico"
-topic_secondary["c2882a65-e0a3-4016-857b-55a427d8adc7"] = "job-search"  # "Design Gráfico - Dúvidas?"
-topic_secondary["a4aeda11-34c7-42a8-8461-92fac4e2a8ae"] = "job-search"  # "Fonts: Psychology vs Semiotics"
-topic_secondary["95f45a90-119d-47ff-9893-2d34d7c6c6a9"] = "job-search"  # "Princípios de Design Gráfico"
-topic_secondary["9949664e-330b-48ff-96ea-9a952b79ce9d"] = "job-search"  # "Tipografia no Design Gráfico"
-topic_secondary["01845d58-c767-4cf8-9bf2-4110281eb803"] = "job-search"  # "Princípios do Design Gráfico"
-topic_secondary["1c249d0c-edb8-406c-b242-1c35dc816fd6"] = "job-search"  # "Glyphic Serifs: Tipographic Style"
-topic_secondary["88c05f81-9b51-4117-8ce3-6d8085d83673"] = "job-search"  # "Psicologia Tipografia: Narrativa Envolve."
-topic_secondary["f5d09043-bff0-41ce-a5e7-7e2224dd9820"] = "job-search"  # "Font Psychology: Brand Impact"
-topic_secondary["f5b211ee-25b5-4975-bdca-475422b544af"] = "job-search"  # "Tipografia: Spreading Activation"
-topic_secondary["9c2bcae4-d073-45b2-b56f-3e5e59a21567"] = "job-search"  # "Fonts Shape Perception"
-topic_secondary["38f9c04d-868b-46dc-b83f-e19ce6559e9d"] = "job-search"  # "Traços e Ativação Tipográfica"
-topic_secondary["3dc45f2b-792e-441d-a49a-ca29b127ad2d"] = "job-search"  # "Font Personalities: Arabic Study"
-topic_secondary["49aaeb30-95a7-480e-af3a-266a6b7991b3"] = "job-search"  # "Psicologia da Personalidade Tipográfica"
-topic_secondary["9a4f083f-3b74-45d1-a6c2-6c60324e3a70"] = "job-search"  # "Font Psychology Analysis"
-topic_secondary["53c3d049-29ef-4192-9262-540dc1a35cc3"] = "job-search"  # "Translate texts to Portuguese."
-topic_secondary["f9bd9af6-29cc-42ff-8f60-34da88cf48d8"] = "job-search"  # "Séculos XV-XVI Eventos Marcantes"
-topic_secondary["529ed67e-f53e-4c30-bba8-3b89d25773e8"] = "job-search"  # "Fonts slab serif no Brasil"
-topic_secondary["93abb84b-f661-447d-a09d-4848b9781a27"] = "job-search"  # "Texto resumido em 1/3."
-topic_secondary["3514908b-242f-421f-b031-abf6a67e2947"] = "job-search"  # "Font Psychology for Brands"
+topic_secondary["e2ff02c7-5fb0-4be5-b21b-c9dda40ee519"] = "Job Search"  # "Diferença entre .ttf e .otf"
+topic_secondary["a206cb82-233d-43d0-a61b-9e90375a6f25"] = "Job Search"  # "Montar aula teste."
+topic_secondary["8f8bda22-d129-49ee-9299-19b272984658"] = "Job Search"  # "Aula Teste: Dicas Avaliação"
+topic_secondary["2b9033b5-5510-4ac6-9e7c-b463cfd556a6"] = "Job Search"  # "Dinâmica: Professor Design Gráfico"
+topic_secondary["c2882a65-e0a3-4016-857b-55a427d8adc7"] = "Job Search"  # "Design Gráfico - Dúvidas?"
+topic_secondary["a4aeda11-34c7-42a8-8461-92fac4e2a8ae"] = "Job Search"  # "Fonts: Psychology vs Semiotics"
+topic_secondary["95f45a90-119d-47ff-9893-2d34d7c6c6a9"] = "Job Search"  # "Princípios de Design Gráfico"
+topic_secondary["9949664e-330b-48ff-96ea-9a952b79ce9d"] = "Job Search"  # "Tipografia no Design Gráfico"
+topic_secondary["01845d58-c767-4cf8-9bf2-4110281eb803"] = "Job Search"  # "Princípios do Design Gráfico"
+topic_secondary["1c249d0c-edb8-406c-b242-1c35dc816fd6"] = "Job Search"  # "Glyphic Serifs: Tipographic Style"
+topic_secondary["88c05f81-9b51-4117-8ce3-6d8085d83673"] = "Job Search"  # "Psicologia Tipografia: Narrativa Envolve."
+topic_secondary["f5d09043-bff0-41ce-a5e7-7e2224dd9820"] = "Job Search"  # "Font Psychology: Brand Impact"
+topic_secondary["f5b211ee-25b5-4975-bdca-475422b544af"] = "Job Search"  # "Tipografia: Spreading Activation"
+topic_secondary["9c2bcae4-d073-45b2-b56f-3e5e59a21567"] = "Job Search"  # "Fonts Shape Perception"
+topic_secondary["38f9c04d-868b-46dc-b83f-e19ce6559e9d"] = "Job Search"  # "Traços e Ativação Tipográfica"
+topic_secondary["3dc45f2b-792e-441d-a49a-ca29b127ad2d"] = "Job Search"  # "Font Personalities: Arabic Study"
+topic_secondary["49aaeb30-95a7-480e-af3a-266a6b7991b3"] = "Job Search"  # "Psicologia da Personalidade Tipográfica"
+topic_secondary["9a4f083f-3b74-45d1-a6c2-6c60324e3a70"] = "Job Search"  # "Font Psychology Analysis"
+topic_secondary["53c3d049-29ef-4192-9262-540dc1a35cc3"] = "Job Search"  # "Translate texts to Portuguese."
+topic_secondary["f9bd9af6-29cc-42ff-8f60-34da88cf48d8"] = "Job Search"  # "Séculos XV-XVI Eventos Marcantes"
+topic_secondary["529ed67e-f53e-4c30-bba8-3b89d25773e8"] = "Job Search"  # "Fonts slab serif no Brasil"
+topic_secondary["93abb84b-f661-447d-a09d-4848b9781a27"] = "Job Search"  # "Texto resumido em 1/3."
+topic_secondary["3514908b-242f-421f-b031-abf6a67e2947"] = "Job Search"  # "Font Psychology for Brands"
 
 # --- Job Search (8 convs) ---
 topic_assignments["26af1799-6821-4601-a2c2-a26dc1875f51"] = "Job Search"     # "Entrevista Lenovo: UX Researcher"
