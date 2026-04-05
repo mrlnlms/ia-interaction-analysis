@@ -3438,7 +3438,7 @@ _summary["_type_rank"] = _summary["topic_type"].map(_type_rank)
 _summary = _summary.sort_values(["_type_rank", "convs"], ascending=[True, False]).drop(columns="_type_rank").reset_index(drop=True)
 
 _total = _summary["convs"].sum()
-display(Markdown(f"**Rodada 2 completa.** {len(groups_dissecados)} groups dissecados, {len(_counts)} topics distintos, {_total} topic assignments explícitos."))
+display(Markdown(f"**Rodada 2 completa.** {len(groups_dissecados)} groups dissecados, {len(topic_type_map)} topics no vocabulário, {len(_counts)} com assignments explícitos, {_total} conversas classificadas."))
 display(Markdown("### Topics (agrupados por topic_type, volume decrescente)"))
 
 _styled = (_summary.style
@@ -3476,17 +3476,42 @@ _sec_styled = (_sec_df.style
 display(_sec_styled)
 ```
 
-## 6. Próximos passos
+## 6. Normalização do vocabulário
 
-1. **Revisão geral das categorias** — validar os ~78 topics emergentes antes de avançar. Alguns topics têm 1 conversa (SDT, Game Theory, Affordances, Sensemaking) — avaliar se merecem topic próprio ou se podem ser agrupados. Outros (Tech-Dev com 18, Research Methods com 14) podem esconder heterogeneidade interna que precisa de revisão.
+A sessão 5 revelou que `topic_secondary` e `topic` usavam vocabulários separados — secondaries eram labels ad-hoc (lowercase com hifens: `estapar`, `job-search`, `ux-research`) enquanto topics usavam nomes formais. O modelo correto trata ambos como **o mesmo vocabulário controlado**: o secondary é uma relação *entre* topics, não um namespace paralelo.
 
-2. **Conversas órfãs — rodada 3** — 923 conversas com project_group mas sem topic explícito (herdam project_group como topic por default). Verificar se a herança faz sentido ou se precisam de topic específico.
+Normalização realizada:
 
-3. **Conversas sem project_group** — 146 ChatGPT + 612 Claude.ai + 496 web = ~1.254 conversas fora do enriched. Usar `project_candidates.csv` e `project_suggestions.csv` pra inferência assistida.
+- **9 merges de duplicatas**: `estapar` → `Estapar`, `job-search` → `Job Search`, `obsidian-qualia-coding` → `Obsidian Qualia Coding`, `observatorio` → `Observatorio VoC`, `indrive-try` → `Indrive Try`, `ux-research` → `UX Research`, `AI-interaction` → `AI Interaction Analysis`, `statistics` → `Statistics`, `Hotjar Deep-dive` → `Hotjar`
+- **15 secondaries promovidos a topics**: `dev`, `/insights`, `trash`, `ufscar-condicao-humana`, `documentation`, `career-development`, `git-archaeologist`, `data-analysis`, `Estapar, MCA`, `telemetry-exploration`, `synthetic-market-research`, `whatsapp-ds`, `mba-data-science`, `ufscar-ihc`, `research-project`
+- **`Basic Statistics` → `Statistics`** como primary, `Basic Statistics` como secondary
 
-4. **Salvar em parquet** — persistir os topic assignments como `data/curated/enriched_topics.parquet` (ou adicionar ao enriched_projects existente).
+Resultado: **0 secondaries órfãos** — todos os valores de `topic_secondary` existem no `topic_type_map`.
 
-5. **Visualizações** — Sankey group_type → project_group → topic quando a massa crítica permitir. Timeline de topics por período.
+```{python}
+#| label: vocabulary-check
+#| code-summary: "Verificacao: todos secondaries sao topics validos"
+
+_sec_vals = set(topic_secondary.values())
+_orphans = _sec_vals - set(topic_type_map.keys())
+display(Markdown(f"**Vocabulário unificado.** {len(topic_type_map)} topics no vocabulário, {len(_sec_vals)} secondaries distintos, **{len(_orphans)} órfãos**."))
+if _orphans:
+    display(Markdown(f"⚠️ Secondaries sem topic: {', '.join(sorted(_orphans))}"))
+```
+
+## 7. Próximos passos
+
+1. **Revisão geral das categorias** — validar os ~146 topics. Topics com 1 conversa (SDT, Game Theory, Affordances, Sensemaking) — avaliar se merecem topic próprio ou agrupam. Topics grandes (Tech-Dev 18, Research Methods 14) — verificar heterogeneidade interna. Topics do bulk DataFrame (53 topics das sessões 1-4) — validar que estão consistentes com os da sessão 5.
+
+2. **Export parquet** — persistir o vocabulário e os assignments:
+   - `data/curated/topics_vocabulary.parquet`: topic, topic_type
+   - `data/curated/conversation_topics.parquet`: conversation_id, topic, role (primary/secondary)
+
+3. **Conversas órfãs — rodada 3** — 923 conversas com project_group mas sem topic explícito (herdam project_group como topic). Verificar se a herança faz sentido.
+
+4. **Conversas sem project_group** — ~1.254 conversas fora do enriched. Inferência assistida com `project_candidates.csv` e `project_suggestions.csv`.
+
+5. **Visualizações** — Sankey group_type → project_group → topic. Timeline de topics. Rede de co-ocorrência topic↔secondary.
 
 ```{python}
 #| label: cleanup
