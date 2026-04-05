@@ -1,0 +1,243 @@
+---
+title: "Topic Review — Visão consolidada"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+from IPython.display import Markdown, HTML
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+# Parquets curados
+vocab = pd.read_parquet(curated_dir / "topics_vocabulary.parquet")
+ct = pd.read_parquet(curated_dir / "conversation_topics.parquet")
+ep = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+
+# Conversations do DuckDB
+convs = db.query("SELECT conversation_id, source, title, created_at, message_count, interaction_type FROM conversations")
+
+display(Markdown(
+    f"**Carregado:** {len(vocab)} topics no vocabulário · "
+    f"{len(ct)} registros em conversation_topics · "
+    f"{len(ep)} conversas com project_group · "
+    f"{len(convs)} conversas no unified"
+))
+```
+
+## 1. Vocabulário — topics × topic_type
+
+```{python}
+#| label: vocab-overview
+#| code-summary: "Contagem de topics por topic_type"
+
+# Contagem por role
+primary = ct[ct["role"] == "primary"].groupby("topic").size().rename("primary")
+secondary = ct[ct["role"] == "secondary"].groupby("topic").size().rename("secondary")
+
+# Merge com vocabulário
+df_vocab = (vocab
+    .merge(primary, left_on="topic", right_index=True, how="left")
+    .merge(secondary, left_on="topic", right_index=True, how="left")
+    .fillna({"primary": 0, "secondary": 0})
+    .assign(
+        primary=lambda x: x["primary"].astype(int),
+        secondary=lambda x: x["secondary"].astype(int),
+        total=lambda x: x["primary"] + x["secondary"],
+    )
+    .sort_values("total", ascending=False)
+    .reset_index(drop=True)
+)
+
+display(Markdown(
+    f"**{len(df_vocab)} topics** · "
+    f"{df_vocab['primary'].sum()} atribuições primary · "
+    f"{df_vocab['secondary'].sum()} atribuições secondary · "
+    f"{len(df_vocab[df_vocab['total'] == 0])} topics sem nenhuma conversa"
+))
+```
+
+```{python}
+#| label: vocab-by-type
+#| code-summary: "Agregado por topic_type"
+
+type_agg = (df_vocab
+    .groupby("topic_type")
+    .agg(topics=("topic", "size"), primary=("primary", "sum"), secondary=("secondary", "sum"), total=("total", "sum"))
+    .sort_values("total", ascending=False)
+    .reset_index()
+)
+
+_styled = (type_agg.style
+    .format({"primary": "{:,}", "secondary": "{:,}", "total": "{:,}"})
+    .hide(axis="index")
+    .bar(subset=["total"], color="#d4e6f1", vmin=0)
+)
+display(_styled)
+```
+
+## 2. Tabela completa — topic × type × contagens × project_groups
+
+```{python}
+#| label: topic-groups
+#| code-summary: "Quais project_groups cada topic toca"
+
+# Linkar conversation_topics → enriched_projects pra saber os groups
+ct_groups = ct.merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="left")
+
+# Agregar groups por topic (lista de groups únicos)
+topic_groups = (ct_groups
+    .dropna(subset=["project_group"])
+    .groupby("topic")["project_group"]
+    .apply(lambda x: sorted(x.unique()))
+    .rename("project_groups")
+)
+
+# Merge na tabela principal
+df_full = (df_vocab
+    .merge(topic_groups, left_on="topic", right_index=True, how="left")
+    .assign(
+        n_groups=lambda x: x["project_groups"].apply(lambda v: len(v) if isinstance(v, list) else 0),
+        groups_str=lambda x: x["project_groups"].apply(lambda v: ", ".join(v) if isinstance(v, list) else "—"),
+    )
+)
+```
+
+```{python}
+#| label: full-table
+#| code-summary: "Tabela completa ordenada por volume"
+
+_display = df_full[["topic", "topic_type", "primary", "secondary", "total", "n_groups", "groups_str"]].copy()
+_display.columns = ["topic", "topic_type", "primary", "secondary", "total", "groups", "project_groups"]
+
+def _color_row(row):
+    base = [""] * len(row)
+    if row["total"] == 0:
+        base = ["background-color: #fff3cd; color: #856404"] * len(row)
+    elif row["total"] >= 50:
+        base = ["background-color: #d4edda; color: #155724"] * len(row)
+    return base
+
+_styled = (_display.style
+    .apply(_color_row, axis=1)
+    .hide(axis="index")
+    .format({"primary": "{:,}", "secondary": "{:,}", "total": "{:,}", "groups": "{:,}"})
+)
+display(_styled)
+```
+
+## 3. Topics sem project_group (órfãos de enrichment)
+
+```{python}
+#| label: orphan-topics
+#| code-summary: "Topics cujas conversas nao tem project_group"
+
+# Conversas com topic mas sem project_group
+ct_no_group = ct[~ct["conversation_id"].isin(ep["conversation_id"])]
+orphan_counts = ct_no_group.groupby("topic").size().rename("convs_sem_group").sort_values(ascending=False)
+
+if len(orphan_counts) > 0:
+    _orphan_df = (orphan_counts
+        .reset_index()
+        .merge(vocab, on="topic", how="left")
+        [["topic", "topic_type", "convs_sem_group"]]
+    )
+    _styled = (_orphan_df.style
+        .hide(axis="index")
+        .bar(subset=["convs_sem_group"], color="#f5c6cb", vmin=0)
+    )
+    display(_styled)
+else:
+    display(Markdown("Nenhum topic órfão — todas as conversas com topic têm project_group."))
+```
+
+## 4. Secundários solitários
+
+Topics que aparecem APENAS como secondary (nunca como primary).
+
+```{python}
+#| label: secondary-only
+#| code-summary: "Topics que so aparecem como secondary"
+
+primary_topics = set(ct[ct["role"] == "primary"]["topic"].unique())
+secondary_topics = set(ct[ct["role"] == "secondary"]["topic"].unique())
+secondary_only = secondary_topics - primary_topics
+
+if secondary_only:
+    _sec_rows = df_full[df_full["topic"].isin(secondary_only)][["topic", "topic_type", "secondary", "groups_str"]].copy()
+    _sec_rows.columns = ["topic", "topic_type", "como_secondary", "project_groups"]
+    _sec_rows = _sec_rows.sort_values("como_secondary", ascending=False)
+    _styled = (_sec_rows.style
+        .hide(axis="index")
+        .format({"como_secondary": "{:,}"})
+    )
+    display(Markdown(f"**{len(secondary_only)} topics** aparecem apenas como secondary:"))
+    display(_styled)
+else:
+    display(Markdown("Nenhum topic é exclusivamente secondary."))
+```
+
+## 5. Distribuição de topic_types
+
+```{python}
+#| label: type-distribution
+#| code-summary: "Quantos topics e conversas por tipo"
+
+type_dist = (df_vocab
+    .groupby("topic_type")
+    .agg(
+        n_topics=("topic", "size"),
+        convs_primary=("primary", "sum"),
+        convs_secondary=("secondary", "sum"),
+        convs_total=("total", "sum"),
+        topics_lista=("topic", lambda x: ", ".join(sorted(x))),
+    )
+    .sort_values("convs_total", ascending=False)
+    .reset_index()
+)
+
+_styled = (type_dist[["topic_type", "n_topics", "convs_primary", "convs_secondary", "convs_total"]].style
+    .hide(axis="index")
+    .format({"convs_primary": "{:,}", "convs_secondary": "{:,}", "convs_total": "{:,}"})
+    .bar(subset=["convs_total"], color="#d4e6f1", vmin=0)
+)
+display(_styled)
+```
+
+```{python}
+#| label: type-members
+#| code-summary: "Membros de cada topic_type"
+
+for _, row in type_dist.iterrows():
+    display(Markdown(f"**{row['topic_type']}** ({row['n_topics']} topics): {row['topics_lista']}"))
+```
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```

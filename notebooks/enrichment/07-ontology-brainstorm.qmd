@@ -1,0 +1,1427 @@
+---
+title: "Brainstorm — Ontologia de Topics"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+## V1 — Abordagem C: Hierarquia + Facetas
+
+Primeira versão do modelo. A hierarquia organiza **"sobre o que"** (projetos e assuntos). As facetas capturam **"como"** (atividades, qualidade) por conversa.
+
+### Estrutura da hierarquia (exemplo parcial)
+
+```{mermaid}
+%%| fig-width: 14
+flowchart TD
+    subgraph WORK["🔧 Work"]
+        direction TB
+        DASA["Dasa<br/><small>contexto</small>"]
+        DASA_NAV["Dasa_Nav Pro<br/><small>projeto</small>"]
+        DASA_PM["Dasa_Painel Médico<br/><small>projeto</small>"]
+        DASA_PDI["Dasa_PDI<br/><small>projeto</small>"]
+        SICREDI["Sicredi<br/><small>projeto</small>"]
+        SICREDI_DR["Sicredi - Desk Research<br/><small>projeto</small>"]
+        SICREDI_AH["Sicredi - Análise Heurística<br/><small>projeto</small>"]
+        SICREDI_PP["Sicredi - Plano de Pesquisa<br/><small>projeto</small>"]
+        CAJU["Caju<br/><small>projeto</small>"]
+        JOBSEARCH["Job Search<br/><small>assunto</small>"]
+        CVLI["CV & LinkedIn<br/><small>assunto</small>"]
+
+        DASA --> DASA_NAV
+        DASA --> DASA_PM
+        DASA --> DASA_PDI
+        SICREDI --> SICREDI_DR
+        SICREDI --> SICREDI_AH
+        SICREDI --> SICREDI_PP
+    end
+
+    subgraph LEARNING["📚 Learning"]
+        direction TB
+        STATS["Statistics<br/><small>assunto</small>"]
+        BAYES["Bayesian Inference<br/><small>assunto</small>"]
+        AMOSTRAG["Amostragem<br/><small>assunto</small>"]
+        MCA_T["MCA<br/><small>assunto</small>"]
+        FILO["Filosofia<br/><small>assunto</small>"]
+        ONTO["Ontologia do Design<br/><small>assunto</small>"]
+        PKM_T["PKM<br/><small>assunto</small>"]
+        GT["GT Mixed Analysis<br/><small>projeto</small>"]
+        ISOMM["Isomorphism and Mixed Methods<br/><small>assunto</small>"]
+
+        STATS --> BAYES
+        STATS --> AMOSTRAG
+        STATS --> MCA_T
+        GT --> ISOMM
+    end
+
+    subgraph PERSONAL["🏠 Personal"]
+        direction TB
+        FIN["Financial<br/><small>assunto</small>"]
+        FINC6["Finances C6 GAS<br/><small>projeto</small>"]
+        GPHOTO["Google Photos Organize<br/><small>projeto</small>"]
+        BLOG["Blog Ideas<br/><small>projeto</small>"]
+
+        FIN --> FINC6
+    end
+
+    subgraph PROJECTS["⚡ Projects"]
+        direction TB
+        OQC["Obsidian Qualia Coding<br/><small>projeto</small>"]
+        OMP["Obsidian Mirror Plugin<br/><small>projeto</small>"]
+        AIA["AI Interaction Analysis<br/><small>projeto</small>"]
+        AIA_INS["/insights<br/><small>projeto</small>"]
+        AIA_TEL["telemetry-exploration<br/><small>projeto</small>"]
+        AIA_PB["Profile Backup<br/><small>projeto</small>"]
+        RENDER["renderYAML<br/><small>projeto</small>"]
+
+        AIA --> AIA_INS
+        AIA --> AIA_TEL
+        AIA --> AIA_PB
+    end
+
+    style WORK fill:#e8f4fd,stroke:#2196F3
+    style LEARNING fill:#e8f8e8,stroke:#4CAF50
+    style PERSONAL fill:#fff8e1,stroke:#FFC107
+    style PROJECTS fill:#f3e5f5,stroke:#9C27B0
+```
+
+### Árvore completa — Area → Domain → Codes
+
+::: {.column-page-inset}
+
+#### Work
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    WORK["🔧 <b>Work</b><br/><small>area</small>"]
+
+    W_SICREDI["<b>Sicredi</b><br/><small>domain · projeto</small>"]
+    W_SIC_DR["<b>Sicredi - Desk Research</b><br/><small>domain · projeto</small>"]
+    W_SIC_AH["<b>Sicredi - Análise Heurística</b><br/><small>domain · projeto</small>"]
+    W_SIC_PP["<b>Sicredi - Plano de Pesquisa</b><br/><small>domain · projeto</small>"]
+    W_SIC_TE["<b>Sicredi - Territórios de Experiência</b><br/><small>domain · projeto</small>"]
+    W_SIC_PC["<b>Sicredi - Portfolio Case</b><br/><small>domain · projeto</small>"]
+
+    W_SIC_DR_C["desk-research · benchmark"]
+    W_SIC_AH_C["heuristics-evaluation · UX-research"]
+    W_SIC_PP_C["research-planning · survey-design"]
+    W_SIC_TE_C["data-analysis · MCA"]
+    W_SIC_PC_C["portfolio-organization · documentation"]
+
+    WORK --> W_SICREDI
+    W_SICREDI --> W_SIC_DR --> W_SIC_DR_C
+    W_SICREDI --> W_SIC_AH --> W_SIC_AH_C
+    W_SICREDI --> W_SIC_PP --> W_SIC_PP_C
+    W_SICREDI --> W_SIC_TE --> W_SIC_TE_C
+    W_SICREDI --> W_SIC_PC --> W_SIC_PC_C
+
+    W_DASA["<b>Dasa</b><br/><small>domain · contexto</small>"]
+    W_DASA_NAV["<b>Dasa_Nav Pro</b><br/><small>domain · projeto</small>"]
+    W_DASA_PM["<b>Dasa_Painel Médico</b><br/><small>domain · projeto</small>"]
+    W_DASA_PDI["<b>Dasa_PDI</b><br/><small>domain · projeto</small>"]
+    W_DASA_NAV_C["dev · UX-research · heuristics-evaluation"]
+    W_DASA_PM_C["dev · data-analysis"]
+    W_DASA_PDI_C["career-development"]
+
+    WORK --> W_DASA
+    W_DASA --> W_DASA_NAV --> W_DASA_NAV_C
+    W_DASA --> W_DASA_PM --> W_DASA_PM_C
+    W_DASA --> W_DASA_PDI --> W_DASA_PDI_C
+
+    W_CAJU["<b>Caju</b><br/><small>domain · projeto</small>"]
+    W_CAJU_C["UX-research · desk-research"]
+    WORK --> W_CAJU --> W_CAJU_C
+
+    W_ONB["<b>Onboarding Smiles</b><br/><small>domain · projeto</small>"]
+    W_ONB_C["documentation · onboarding"]
+    WORK --> W_ONB --> W_ONB_C
+
+    W_JS["<b>Job Search</b><br/><small>domain · assunto</small>"]
+    W_CVLI["<b>CV & LinkedIn</b><br/><small>domain · assunto</small>"]
+    W_JS_C["career-development · interview-prep"]
+    W_CVLI_C["portfolio-organization · writing"]
+    WORK --> W_JS --> W_JS_C
+    W_JS --> W_CVLI --> W_CVLI_C
+
+    W_SENAC["<b>SENAC Teaching</b><br/><small>domain · assunto</small>"]
+    W_SENAC_C["teaching · curriculum-design"]
+    WORK --> W_SENAC --> W_SENAC_C
+
+    style WORK fill:#e8f4fd,stroke:#2196F3,stroke-width:3px
+    style W_SIC_DR_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_AH_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_PP_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_TE_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_PC_C fill:#fff,stroke:#ccc,color:#666
+    style W_DASA_NAV_C fill:#fff,stroke:#ccc,color:#666
+    style W_DASA_PM_C fill:#fff,stroke:#ccc,color:#666
+    style W_DASA_PDI_C fill:#fff,stroke:#ccc,color:#666
+    style W_CAJU_C fill:#fff,stroke:#ccc,color:#666
+    style W_ONB_C fill:#fff,stroke:#ccc,color:#666
+    style W_JS_C fill:#fff,stroke:#ccc,color:#666
+    style W_CVLI_C fill:#fff,stroke:#ccc,color:#666
+    style W_SENAC_C fill:#fff,stroke:#ccc,color:#666
+```
+
+#### Learning
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    LEARNING["📚 <b>Learning</b><br/><small>area</small>"]
+
+    L_STATS["<b>Statistics</b><br/><small>domain · assunto</small>"]
+    L_BAYES["<b>Bayesian Inference</b><br/><small>domain · assunto</small>"]
+    L_AMOST["<b>Amostragem</b><br/><small>domain · assunto</small>"]
+    L_MCA_D["<b>MCA</b><br/><small>domain · assunto</small>"]
+    L_PROB["<b>Probability Distributions</b><br/><small>domain · assunto</small>"]
+
+    L_STATS_C["MCA · PCA · regression"]
+    L_BAYES_C["bayesian · prior · posterior"]
+    L_AMOST_C["sampling · sample-size · power-analysis"]
+    L_MCA_C["MCA · PCA · correspondence-analysis"]
+    L_PROB_C["distributions · probability"]
+
+    LEARNING --> L_STATS
+    L_STATS --> L_STATS_C
+    L_STATS --> L_BAYES --> L_BAYES_C
+    L_STATS --> L_AMOST --> L_AMOST_C
+    L_STATS --> L_MCA_D --> L_MCA_C
+    L_STATS --> L_PROB --> L_PROB_C
+
+    L_FILO["<b>Filosofia</b><br/><small>domain · assunto</small>"]
+    L_ONTO["<b>Ontologia do Design</b><br/><small>domain · assunto</small>"]
+    L_EPIST["<b>Epistemologia da Ciência</b><br/><small>domain · assunto</small>"]
+    L_FILO_C["ontology · epistemology · phenomenology"]
+    L_ONTO_C["design-theory · Harman · OOO"]
+    L_EPIST_C["scientific-method · paradigms"]
+
+    LEARNING --> L_FILO
+    L_FILO --> L_FILO_C
+    L_FILO --> L_ONTO --> L_ONTO_C
+    L_FILO --> L_EPIST --> L_EPIST_C
+
+    L_PKM["<b>PKM</b><br/><small>domain · assunto</small>"]
+    L_PKM_C["note-taking · zettelkasten · linking"]
+    LEARNING --> L_PKM --> L_PKM_C
+
+    L_RM["<b>Research Methods</b><br/><small>domain · assunto</small>"]
+    L_RM_C["quali · quanti · mixed-methods · grounded-theory"]
+    LEARNING --> L_RM --> L_RM_C
+
+    L_GT["<b>GT Mixed Analysis</b><br/><small>domain · projeto</small>"]
+    L_ISOMM["<b>Isomorphism and Mixed Methods</b><br/><small>domain · assunto</small>"]
+    L_GT_C["mixed-methods · von-Foerster · isomorphism · ACM"]
+    L_ISOMM_C["isomorphism · epistemology"]
+    LEARNING --> L_GT
+    L_GT --> L_GT_C
+    L_GT --> L_ISOMM --> L_ISOMM_C
+
+    L_MESTRADO["<b>Mestrado</b><br/><small>domain · projeto</small>"]
+    L_MESTRADO_C["dissertation · research-design"]
+    LEARNING --> L_MESTRADO --> L_MESTRADO_C
+
+    style LEARNING fill:#e8f8e8,stroke:#4CAF50,stroke-width:3px
+    style L_STATS_C fill:#fff,stroke:#ccc,color:#666
+    style L_BAYES_C fill:#fff,stroke:#ccc,color:#666
+    style L_AMOST_C fill:#fff,stroke:#ccc,color:#666
+    style L_MCA_C fill:#fff,stroke:#ccc,color:#666
+    style L_PROB_C fill:#fff,stroke:#ccc,color:#666
+    style L_FILO_C fill:#fff,stroke:#ccc,color:#666
+    style L_ONTO_C fill:#fff,stroke:#ccc,color:#666
+    style L_EPIST_C fill:#fff,stroke:#ccc,color:#666
+    style L_PKM_C fill:#fff,stroke:#ccc,color:#666
+    style L_RM_C fill:#fff,stroke:#ccc,color:#666
+    style L_GT_C fill:#fff,stroke:#ccc,color:#666
+    style L_ISOMM_C fill:#fff,stroke:#ccc,color:#666
+    style L_MESTRADO_C fill:#fff,stroke:#ccc,color:#666
+```
+
+#### Projects
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    PROJECTS["⚡ <b>Projects</b><br/><small>area</small>"]
+
+    P_OQC["<b>Obsidian Qualia Coding</b><br/><small>domain · projeto</small>"]
+    P_OQC_C["dev · CodeMirror · StateField · CSS"]
+    PROJECTS --> P_OQC --> P_OQC_C
+
+    P_OMP["<b>Obsidian Mirror Plugin</b><br/><small>domain · projeto</small>"]
+    P_OMP_C["dev · markdown-parsing · templates"]
+    PROJECTS --> P_OMP --> P_OMP_C
+
+    P_AIA["<b>AI Interaction Analysis</b><br/><small>domain · projeto</small>"]
+    P_AIA_TEL["<b>telemetry-exploration</b><br/><small>domain · projeto</small>"]
+    P_AIA_PB["<b>Profile Backup</b><br/><small>domain · projeto</small>"]
+    P_AIA_INS["<b>/insights</b><br/><small>domain · projeto</small>"]
+    P_AIA_C["data-analysis · parsing · DuckDB · pipeline"]
+    P_AIA_TEL_C["telemetry · data-collection"]
+    P_AIA_PB_C["backup · data-collection"]
+    P_AIA_INS_C["exploration · data-analysis"]
+
+    PROJECTS --> P_AIA
+    P_AIA --> P_AIA_C
+    P_AIA --> P_AIA_TEL --> P_AIA_TEL_C
+    P_AIA --> P_AIA_PB --> P_AIA_PB_C
+    P_AIA --> P_AIA_INS --> P_AIA_INS_C
+
+    P_RENDER["<b>renderYAML</b><br/><small>domain · projeto</small>"]
+    P_RENDER_C["dev · Obsidian-API"]
+    PROJECTS --> P_RENDER --> P_RENDER_C
+
+    P_FIGMA["<b>Figma Plugin</b><br/><small>domain · projeto</small>"]
+    P_FIGMA_C["design-tokens · ideation"]
+    PROJECTS --> P_FIGMA --> P_FIGMA_C
+
+    style PROJECTS fill:#f3e5f5,stroke:#9C27B0,stroke-width:3px
+    style P_OQC_C fill:#fff,stroke:#ccc,color:#666
+    style P_OMP_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_TEL_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_PB_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_INS_C fill:#fff,stroke:#ccc,color:#666
+    style P_RENDER_C fill:#fff,stroke:#ccc,color:#666
+    style P_FIGMA_C fill:#fff,stroke:#ccc,color:#666
+```
+
+#### Personal
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    PERSONAL["🏠 <b>Personal</b><br/><small>area</small>"]
+
+    PE_FIN["<b>Financial</b><br/><small>domain · assunto</small>"]
+    PE_FINC6["<b>Finances C6 GAS</b><br/><small>domain · projeto</small>"]
+    PE_FIN_C["budgeting · planning"]
+    PE_FINC6_C["dev · GAS · spreadsheet"]
+
+    PERSONAL --> PE_FIN
+    PE_FIN --> PE_FIN_C
+    PE_FIN --> PE_FINC6 --> PE_FINC6_C
+
+    PE_GPHOTO["<b>Google Photos Organize</b><br/><small>domain · projeto</small>"]
+    PE_GPHOTO_C["cleanup · organization"]
+    PERSONAL --> PE_GPHOTO --> PE_GPHOTO_C
+
+    style PERSONAL fill:#fff8e1,stroke:#FFC107,stroke-width:3px
+    style PE_FIN_C fill:#fff,stroke:#ccc,color:#666
+    style PE_FINC6_C fill:#fff,stroke:#ccc,color:#666
+    style PE_GPHOTO_C fill:#fff,stroke:#ccc,color:#666
+```
+
+:::
+
+O cruzamento entre Areas acontece pelos **codes** — `MCA` aparece em Learning (estudando) E em Work/Sicredi (aplicando). `desk-research` aparece em Sicredi E em Caju. `dev` aparece em Projects E em Work/Dasa. Os codes são a ponte cross-domain.
+
+### Facetas (vocabulário controlado, atribuídas por conversa)
+
+```{python}
+#| label: facets-table
+#| code-summary: "Facetas — tipos e valores"
+
+import pandas as pd
+from IPython.display import HTML
+
+facets = pd.DataFrame([
+    {"faceta": "atividade", "descricao": "O que estava sendo feito", "valores_exemplo": "dev, documentation, UX-research, data-analysis, desk-research, heuristics-evaluation, survey-critique, portfolio-organization", "cardinalidade": "0..N por conversa"},
+    {"faceta": "qualidade", "descricao": "Flag de confiança/utilidade", "valores_exemplo": "trash, duplicada", "cardinalidade": "0..1 por conversa"},
+])
+
+_styled = (facets.style
+    .set_properties(**{"text-align": "left"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+### Como fica na prática — 20 exemplos reais
+
+```{python}
+#| label: examples
+#| code-summary: "20 conversas reais, categorizadas no modelo novo"
+
+examples = pd.DataFrame([
+    # --- Work: projetos profissionais ---
+    {
+        "conversa": "Sicredi — levantamento de benchmarks de apps bancários",
+        "source": "claude_ai",
+        "area": "Work",
+        "topic": "Sicredi - Desk Research",
+        "parent": "Sicredi",
+        "natureza": "projeto",
+        "atividades": "desk-research",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Dasa — redesenhando fluxo de notificações do app",
+        "source": "chatgpt",
+        "area": "Work",
+        "topic": "Dasa_Notificações",
+        "parent": "Dasa",
+        "natureza": "projeto",
+        "atividades": "dev, UX-research",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Caju — mapeamento de jornada do cartão benefício",
+        "source": "claude_ai",
+        "area": "Work",
+        "topic": "Caju",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "UX-research",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Onboarding Smiles — documentando fluxo de integração",
+        "source": "chatgpt",
+        "area": "Work",
+        "topic": "Onboarding Smiles",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "documentation",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Sicredi — análise heurística dos canais digitais PJ",
+        "source": "claude_ai",
+        "area": "Work",
+        "topic": "Sicredi - Análise Heurística",
+        "parent": "Sicredi",
+        "natureza": "projeto",
+        "atividades": "heuristics-evaluation",
+        "qualidade": "—",
+    },
+    # --- Projects: projetos pessoais de tech ---
+    {
+        "conversa": "Refatorando o parser de markdown do Mirror Notes",
+        "source": "claude_code",
+        "area": "Projects",
+        "topic": "Obsidian Mirror Plugin",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "dev",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Qualia Coding — implementando StateField pro editor",
+        "source": "claude_code",
+        "area": "Projects",
+        "topic": "Obsidian Qualia Coding",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "dev",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "AI Interaction Analysis — explorando telemetria das plataformas",
+        "source": "claude_code",
+        "area": "Projects",
+        "topic": "telemetry-exploration",
+        "parent": "AI Interaction Analysis",
+        "natureza": "projeto",
+        "atividades": "data-analysis",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Construindo o renderYAML pra Obsidian",
+        "source": "chatgpt",
+        "area": "Projects",
+        "topic": "renderYAML",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "dev",
+        "qualidade": "—",
+    },
+    # --- Learning: assuntos estudados ---
+    {
+        "conversa": "Estudando inferência bayesiana pra análise de survey",
+        "source": "chatgpt",
+        "area": "Learning",
+        "topic": "Bayesian Inference",
+        "parent": "Statistics",
+        "natureza": "assunto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Como funciona MCA e quando usar vs PCA",
+        "source": "claude_ai",
+        "area": "Learning",
+        "topic": "MCA",
+        "parent": "Statistics",
+        "natureza": "assunto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Lendo sobre ontologia do design e Harman",
+        "source": "chatgpt",
+        "area": "Learning",
+        "topic": "Ontologia do Design",
+        "parent": "Filosofia",
+        "natureza": "assunto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Organizando sistema de notas e links no Obsidian",
+        "source": "chatgpt",
+        "area": "Learning",
+        "topic": "PKM",
+        "parent": "—",
+        "natureza": "assunto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "GT Mixed Analysis — costura conceitual isomorfismo e von Foerster",
+        "source": "claude_ai",
+        "area": "Learning",
+        "topic": "GT Mixed Analysis",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Métodos de pesquisa quali — quando usar entrevista vs survey",
+        "source": "chatgpt",
+        "area": "Learning",
+        "topic": "Research Methods",
+        "parent": "—",
+        "natureza": "assunto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    # --- Personal ---
+    {
+        "conversa": "Planilha de controle financeiro no C6 com GAS",
+        "source": "chatgpt",
+        "area": "Personal",
+        "topic": "Finances C6 GAS",
+        "parent": "Financial",
+        "natureza": "projeto",
+        "atividades": "dev",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Preparando CV pra vaga de UX Lead",
+        "source": "chatgpt",
+        "area": "Work",
+        "topic": "CV & LinkedIn",
+        "parent": "Job Search",
+        "natureza": "assunto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    # --- Edge cases ---
+    {
+        "conversa": "Ideia de fazer um plugin de Figma pra design tokens",
+        "source": "chatgpt",
+        "area": "Projects",
+        "topic": "Figma Plugin",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+    {
+        "conversa": "Sessão que não levou a nada, teste de prompt",
+        "source": "qwen",
+        "area": "—",
+        "topic": "—",
+        "parent": "—",
+        "natureza": "—",
+        "atividades": "—",
+        "qualidade": "trash",
+    },
+    {
+        "conversa": "Mestrado — discussão sobre tema de dissertação",
+        "source": "chatgpt",
+        "area": "Learning",
+        "topic": "Mestrado",
+        "parent": "—",
+        "natureza": "projeto",
+        "atividades": "—",
+        "qualidade": "—",
+    },
+])
+
+# Tabela principal com cores por area
+def _color_area(row):
+    colors = {
+        "Work": "background-color: #e8f4fd",
+        "Learning": "background-color: #e8f8e8",
+        "Personal": "background-color: #fff8e1",
+        "Projects": "background-color: #f3e5f5",
+    }
+    base = [colors.get(row["area"], "")] * len(row)
+    if row["qualidade"] == "trash":
+        base = ["background-color: #f5f5f5; color: #999"] * len(row)
+    return base
+
+display(HTML("<h4>20 conversas no modelo novo</h4>"))
+main_cols = examples[["conversa", "source", "area", "topic", "parent", "natureza", "atividades", "qualidade"]]
+_styled = (main_cols.style
+    .apply(_color_area, axis=1)
+    .set_properties(**{"text-align": "left"})
+    .set_properties(subset=["natureza"], **{"font-weight": "bold"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+### Antes → Depois (3 exemplos detalhados)
+
+```{python}
+#| label: migration-examples
+#| code-summary: "3 conversas — o que muda do modelo atual pro proposto"
+
+migration = pd.DataFrame([
+    {
+        "conversa": "Sicredi — levantamento de benchmarks de apps bancários",
+        "antes": "topic=Sicredi - Desk Research, type=sub-project, secondary=desk-research",
+        "depois": "topic=Sicredi - Desk Research, parent=Sicredi, natureza=projeto, atividade=desk-research",
+        "o_que_muda": "A hierarquia (parent=Sicredi) substitui o sub-project. A atividade desk-research vira faceta separada."
+    },
+    {
+        "conversa": "Estudando inferência bayesiana pra análise de survey",
+        "antes": "topic=Bayesian Inference, type=learning, secondary=—",
+        "depois": "topic=Bayesian Inference, parent=Statistics, natureza=assunto, atividade=—",
+        "o_que_muda": "O type 'learning' desaparece — era redundante com a posição na hierarquia (parent=Statistics, area=Learning)."
+    },
+    {
+        "conversa": "Refatorando o parser de markdown do Mirror Notes",
+        "antes": "topic=Obsidian Mirror Plugin, type=project, secondary=dev",
+        "depois": "topic=Obsidian Mirror Plugin, parent=—, natureza=projeto, atividade=dev",
+        "o_que_muda": "O secondary vira faceta de atividade. O conceito de secondary desaparece — a faceta faz o mesmo trabalho de forma mais clara."
+    },
+])
+
+_styled = (migration.style
+    .set_properties(**{"text-align": "left", "white-space": "pre-wrap"})
+    .set_properties(subset=["conversa"], **{"font-weight": "bold"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+### Comparação: modelo atual vs proposto
+
+```{python}
+#| label: comparison
+#| code-summary: "Estrutura atual vs proposta"
+
+comparison = pd.DataFrame([
+    {"aspecto": "O que cada conversa tem", "modelo_atual": "topic + topic_type + topic_secondary (opcional)", "modelo_proposto": "topic + natureza + atividade(s) + qualidade (opcional)"},
+    {"aspecto": "Hierarquia", "modelo_atual": "Flat (project_group → topic, sem níveis)", "modelo_proposto": "DAG com Areas no topo, parents em N níveis"},
+    {"aspecto": "Natureza do topic", "modelo_atual": "16 topic_types misturando 6 dimensões", "modelo_proposto": "3 valores: projeto, assunto, atividade"},
+    {"aspecto": "Atividades transversais", "modelo_atual": "Codificadas como secondary (1 valor, mesmo namespace dos topics)", "modelo_proposto": "Faceta separada, vocabulário próprio, 0..N por conversa"},
+    {"aspecto": "Contexto de vida", "modelo_atual": "Implícito no project_group ou no topic_type (personal, career, study)", "modelo_proposto": "Calculado: subir a hierarquia até a Area raiz"},
+    {"aspecto": "Escala (macro/project/sub)", "modelo_atual": "Codificada no topic_type", "modelo_proposto": "Implícita na hierarquia (parent/child)"},
+    {"aspecto": "Qualidade (trash)", "modelo_atual": "Misturada no topic_type como grunt-work", "modelo_proposto": "Faceta separada"},
+    {"aspecto": "Extensibilidade", "modelo_atual": "Adicionar dimensão = novo topic_type (piora o problema)", "modelo_proposto": "Adicionar dimensão = nova faceta (independente)"},
+])
+
+_styled = (comparison.style
+    .set_properties(**{"text-align": "left", "vertical-align": "top"})
+    .set_properties(subset=["aspecto"], **{"font-weight": "bold", "white-space": "nowrap"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+### Schema dos parquets resultantes (proposta)
+
+```{mermaid}
+%%| fig-width: 10
+erDiagram
+    topic_hierarchy {
+        string topic PK
+        string parent FK "null = raiz (Area)"
+        string natureza "projeto | assunto | contexto"
+        string area "calculado — raiz da árvore"
+    }
+
+    conversation_topics_v2 {
+        string conversation_id FK
+        string topic FK
+    }
+
+    conversation_facets {
+        string conversation_id FK
+        string faceta "atividade | qualidade"
+        string valor "dev, documentation, trash..."
+    }
+
+    facet_vocabulary {
+        string faceta PK
+        string valor PK
+        string descricao
+    }
+
+    topic_hierarchy ||--o{ conversation_topics_v2 : "topic"
+    topic_hierarchy ||--o| topic_hierarchy : "parent"
+    conversation_facets }o--|| facet_vocabulary : "faceta+valor"
+```
+
+---
+
+## V2 — Area → Domain → Codes
+
+Após discussão, o modelo evoluiu. Mudanças principais:
+
+1. **Renomeação:** "topic" sai do vocabulário. O nível granular se chama **code** (como em qualitative coding). O container se chama **domain**.
+2. **Inversão:** o que era "atividade/faceta" (desk-research, dev, MCA) vira o nível mais granular — os **codes**. O que era "topic" (Sicredi - Desk Research, Bayesian Inference) vira **domain**.
+3. **Codes aceitam múltiplos por conversa** (1..N) — uma conversa sobre MCA vs PCA tem dois codes.
+4. **Codes são a ponte cross-domain** — `MCA` aparece em Learning (estudando) e em Work/Sicredi (aplicando). `dev` aparece em Projects e em Work/Dasa.
+
+### Árvore revisada — Area → Domain → Codes
+
+::: {.column-page-inset}
+
+#### Work
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    WORK["🔧 <b>Work</b><br/><small>area</small>"]
+
+    W_SICREDI["<b>Sicredi</b><br/><small>domain · projeto</small>"]
+    W_SIC_DR["<b>Sicredi - Desk Research</b><br/><small>domain · projeto</small>"]
+    W_SIC_AH["<b>Sicredi - Análise Heurística</b><br/><small>domain · projeto</small>"]
+    W_SIC_PP["<b>Sicredi - Plano de Pesquisa</b><br/><small>domain · projeto</small>"]
+    W_SIC_TE["<b>Sicredi - Territórios de Experiência</b><br/><small>domain · projeto</small>"]
+    W_SIC_PC["<b>Sicredi - Portfolio Case</b><br/><small>domain · projeto</small>"]
+
+    W_SIC_DR_C["desk-research · benchmark"]
+    W_SIC_AH_C["heuristics-evaluation · UX-research"]
+    W_SIC_PP_C["research-planning · survey-design"]
+    W_SIC_TE_C["data-analysis · MCA"]
+    W_SIC_PC_C["portfolio-organization · documentation"]
+
+    WORK --> W_SICREDI
+    W_SICREDI --> W_SIC_DR --> W_SIC_DR_C
+    W_SICREDI --> W_SIC_AH --> W_SIC_AH_C
+    W_SICREDI --> W_SIC_PP --> W_SIC_PP_C
+    W_SICREDI --> W_SIC_TE --> W_SIC_TE_C
+    W_SICREDI --> W_SIC_PC --> W_SIC_PC_C
+
+    W_DASA["<b>Dasa</b><br/><small>domain · contexto</small>"]
+    W_DASA_NAV["<b>Dasa_Nav Pro</b><br/><small>domain · projeto</small>"]
+    W_DASA_PM["<b>Dasa_Painel Médico</b><br/><small>domain · projeto</small>"]
+    W_DASA_PDI["<b>Dasa_PDI</b><br/><small>domain · projeto</small>"]
+    W_DASA_NAV_C["dev · UX-research · heuristics-evaluation"]
+    W_DASA_PM_C["dev · data-analysis"]
+    W_DASA_PDI_C["career-development"]
+
+    WORK --> W_DASA
+    W_DASA --> W_DASA_NAV --> W_DASA_NAV_C
+    W_DASA --> W_DASA_PM --> W_DASA_PM_C
+    W_DASA --> W_DASA_PDI --> W_DASA_PDI_C
+
+    W_CAJU["<b>Caju</b><br/><small>domain · projeto</small>"]
+    W_CAJU_C["UX-research · desk-research"]
+    WORK --> W_CAJU --> W_CAJU_C
+
+    W_ONB["<b>Onboarding Smiles</b><br/><small>domain · projeto</small>"]
+    W_ONB_C["documentation · onboarding"]
+    WORK --> W_ONB --> W_ONB_C
+
+    W_JS["<b>Job Search</b><br/><small>domain · assunto</small>"]
+    W_CVLI["<b>CV & LinkedIn</b><br/><small>domain · assunto</small>"]
+    W_JS_C["career-development · interview-prep"]
+    W_CVLI_C["portfolio-organization · writing"]
+    WORK --> W_JS --> W_JS_C
+    W_JS --> W_CVLI --> W_CVLI_C
+
+    W_SENAC["<b>SENAC Teaching</b><br/><small>domain · assunto</small>"]
+    W_SENAC_C["teaching · curriculum-design"]
+    WORK --> W_SENAC --> W_SENAC_C
+
+    style WORK fill:#e8f4fd,stroke:#2196F3,stroke-width:3px
+    style W_SIC_DR_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_AH_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_PP_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_TE_C fill:#fff,stroke:#ccc,color:#666
+    style W_SIC_PC_C fill:#fff,stroke:#ccc,color:#666
+    style W_DASA_NAV_C fill:#fff,stroke:#ccc,color:#666
+    style W_DASA_PM_C fill:#fff,stroke:#ccc,color:#666
+    style W_DASA_PDI_C fill:#fff,stroke:#ccc,color:#666
+    style W_CAJU_C fill:#fff,stroke:#ccc,color:#666
+    style W_ONB_C fill:#fff,stroke:#ccc,color:#666
+    style W_JS_C fill:#fff,stroke:#ccc,color:#666
+    style W_CVLI_C fill:#fff,stroke:#ccc,color:#666
+    style W_SENAC_C fill:#fff,stroke:#ccc,color:#666
+```
+
+#### Learning
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    LEARNING["📚 <b>Learning</b><br/><small>area</small>"]
+
+    L_STATS["<b>Statistics</b><br/><small>domain · assunto</small>"]
+    L_BAYES["<b>Bayesian Inference</b><br/><small>domain · assunto</small>"]
+    L_AMOST["<b>Amostragem</b><br/><small>domain · assunto</small>"]
+    L_MCA_D["<b>MCA</b><br/><small>domain · assunto</small>"]
+    L_PROB["<b>Probability Distributions</b><br/><small>domain · assunto</small>"]
+
+    L_STATS_C["MCA · PCA · regression"]
+    L_BAYES_C["bayesian · prior · posterior"]
+    L_AMOST_C["sampling · sample-size · power-analysis"]
+    L_MCA_C["MCA · PCA · correspondence-analysis"]
+    L_PROB_C["distributions · probability"]
+
+    LEARNING --> L_STATS
+    L_STATS --> L_STATS_C
+    L_STATS --> L_BAYES --> L_BAYES_C
+    L_STATS --> L_AMOST --> L_AMOST_C
+    L_STATS --> L_MCA_D --> L_MCA_C
+    L_STATS --> L_PROB --> L_PROB_C
+
+    L_FILO["<b>Filosofia</b><br/><small>domain · assunto</small>"]
+    L_ONTO["<b>Ontologia do Design</b><br/><small>domain · assunto</small>"]
+    L_EPIST["<b>Epistemologia da Ciência</b><br/><small>domain · assunto</small>"]
+    L_FILO_C["ontology · epistemology · phenomenology"]
+    L_ONTO_C["design-theory · Harman · OOO"]
+    L_EPIST_C["scientific-method · paradigms"]
+
+    LEARNING --> L_FILO
+    L_FILO --> L_FILO_C
+    L_FILO --> L_ONTO --> L_ONTO_C
+    L_FILO --> L_EPIST --> L_EPIST_C
+
+    L_PKM["<b>PKM</b><br/><small>domain · assunto</small>"]
+    L_PKM_C["note-taking · zettelkasten · linking"]
+    LEARNING --> L_PKM --> L_PKM_C
+
+    L_RM["<b>Research Methods</b><br/><small>domain · assunto</small>"]
+    L_RM_C["quali · quanti · mixed-methods · grounded-theory"]
+    LEARNING --> L_RM --> L_RM_C
+
+    L_GT["<b>GT Mixed Analysis</b><br/><small>domain · projeto</small>"]
+    L_ISOMM["<b>Isomorphism and Mixed Methods</b><br/><small>domain · assunto</small>"]
+    L_GT_C["mixed-methods · von-Foerster · isomorphism · ACM"]
+    L_ISOMM_C["isomorphism · epistemology"]
+    LEARNING --> L_GT
+    L_GT --> L_GT_C
+    L_GT --> L_ISOMM --> L_ISOMM_C
+
+    L_MESTRADO["<b>Mestrado</b><br/><small>domain · projeto</small>"]
+    L_MESTRADO_C["dissertation · research-design"]
+    LEARNING --> L_MESTRADO --> L_MESTRADO_C
+
+    style LEARNING fill:#e8f8e8,stroke:#4CAF50,stroke-width:3px
+    style L_STATS_C fill:#fff,stroke:#ccc,color:#666
+    style L_BAYES_C fill:#fff,stroke:#ccc,color:#666
+    style L_AMOST_C fill:#fff,stroke:#ccc,color:#666
+    style L_MCA_C fill:#fff,stroke:#ccc,color:#666
+    style L_PROB_C fill:#fff,stroke:#ccc,color:#666
+    style L_FILO_C fill:#fff,stroke:#ccc,color:#666
+    style L_ONTO_C fill:#fff,stroke:#ccc,color:#666
+    style L_EPIST_C fill:#fff,stroke:#ccc,color:#666
+    style L_PKM_C fill:#fff,stroke:#ccc,color:#666
+    style L_RM_C fill:#fff,stroke:#ccc,color:#666
+    style L_GT_C fill:#fff,stroke:#ccc,color:#666
+    style L_ISOMM_C fill:#fff,stroke:#ccc,color:#666
+    style L_MESTRADO_C fill:#fff,stroke:#ccc,color:#666
+```
+
+#### Projects
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    PROJECTS["⚡ <b>Projects</b><br/><small>area</small>"]
+
+    P_OQC["<b>Obsidian Qualia Coding</b><br/><small>domain · projeto</small>"]
+    P_OQC_C["dev · CodeMirror · StateField · CSS"]
+    PROJECTS --> P_OQC --> P_OQC_C
+
+    P_OMP["<b>Obsidian Mirror Plugin</b><br/><small>domain · projeto</small>"]
+    P_OMP_C["dev · markdown-parsing · templates"]
+    PROJECTS --> P_OMP --> P_OMP_C
+
+    P_AIA["<b>AI Interaction Analysis</b><br/><small>domain · projeto</small>"]
+    P_AIA_TEL["<b>telemetry-exploration</b><br/><small>domain · projeto</small>"]
+    P_AIA_PB["<b>Profile Backup</b><br/><small>domain · projeto</small>"]
+    P_AIA_INS["<b>/insights</b><br/><small>domain · projeto</small>"]
+    P_AIA_C["data-analysis · parsing · DuckDB · pipeline"]
+    P_AIA_TEL_C["telemetry · data-collection"]
+    P_AIA_PB_C["backup · data-collection"]
+    P_AIA_INS_C["exploration · data-analysis"]
+
+    PROJECTS --> P_AIA
+    P_AIA --> P_AIA_C
+    P_AIA --> P_AIA_TEL --> P_AIA_TEL_C
+    P_AIA --> P_AIA_PB --> P_AIA_PB_C
+    P_AIA --> P_AIA_INS --> P_AIA_INS_C
+
+    P_RENDER["<b>renderYAML</b><br/><small>domain · projeto</small>"]
+    P_RENDER_C["dev · Obsidian-API"]
+    PROJECTS --> P_RENDER --> P_RENDER_C
+
+    P_FIGMA["<b>Figma Plugin</b><br/><small>domain · projeto</small>"]
+    P_FIGMA_C["design-tokens · ideation"]
+    PROJECTS --> P_FIGMA --> P_FIGMA_C
+
+    style PROJECTS fill:#f3e5f5,stroke:#9C27B0,stroke-width:3px
+    style P_OQC_C fill:#fff,stroke:#ccc,color:#666
+    style P_OMP_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_TEL_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_PB_C fill:#fff,stroke:#ccc,color:#666
+    style P_AIA_INS_C fill:#fff,stroke:#ccc,color:#666
+    style P_RENDER_C fill:#fff,stroke:#ccc,color:#666
+    style P_FIGMA_C fill:#fff,stroke:#ccc,color:#666
+```
+
+#### Personal
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    PERSONAL["🏠 <b>Personal</b><br/><small>area</small>"]
+
+    PE_FIN["<b>Financial</b><br/><small>domain · assunto</small>"]
+    PE_FINC6["<b>Finances C6 GAS</b><br/><small>domain · projeto</small>"]
+    PE_FIN_C["budgeting · planning"]
+    PE_FINC6_C["dev · GAS · spreadsheet"]
+
+    PERSONAL --> PE_FIN
+    PE_FIN --> PE_FIN_C
+    PE_FIN --> PE_FINC6 --> PE_FINC6_C
+
+    PE_GPHOTO["<b>Google Photos Organize</b><br/><small>domain · projeto</small>"]
+    PE_GPHOTO_C["cleanup · organization"]
+    PERSONAL --> PE_GPHOTO --> PE_GPHOTO_C
+
+    style PERSONAL fill:#fff8e1,stroke:#FFC107,stroke-width:3px
+    style PE_FIN_C fill:#fff,stroke:#ccc,color:#666
+    style PE_FINC6_C fill:#fff,stroke:#ccc,color:#666
+    style PE_GPHOTO_C fill:#fff,stroke:#ccc,color:#666
+```
+
+:::
+
+### 20 conversas no modelo V2
+
+```{python}
+#| label: examples-v2
+#| code-summary: "20 conversas — modelo Area → Domain → Codes"
+
+import pandas as pd
+from IPython.display import HTML
+
+examples_v2 = pd.DataFrame([
+    # --- Work ---
+    {"conversa": "Sicredi — levantamento de benchmarks de apps bancários", "source": "claude_ai", "area": "Work", "domain": "Sicredi - Desk Research", "parent": "Sicredi", "natureza": "projeto", "codes": "desk-research, benchmark", "qualidade": "—"},
+    {"conversa": "Dasa — redesenhando fluxo de notificações do app", "source": "chatgpt", "area": "Work", "domain": "Dasa_Notificações", "parent": "Dasa", "natureza": "projeto", "codes": "dev, UX-research", "qualidade": "—"},
+    {"conversa": "Caju — mapeamento de jornada do cartão benefício", "source": "claude_ai", "area": "Work", "domain": "Caju", "parent": "—", "natureza": "projeto", "codes": "UX-research, desk-research", "qualidade": "—"},
+    {"conversa": "Onboarding Smiles — documentando fluxo de integração", "source": "chatgpt", "area": "Work", "domain": "Onboarding Smiles", "parent": "—", "natureza": "projeto", "codes": "documentation", "qualidade": "—"},
+    {"conversa": "Sicredi — análise heurística dos canais digitais PJ", "source": "claude_ai", "area": "Work", "domain": "Sicredi - Análise Heurística", "parent": "Sicredi", "natureza": "projeto", "codes": "heuristics-evaluation, UX-research", "qualidade": "—"},
+    # --- Projects ---
+    {"conversa": "Refatorando o parser de markdown do Mirror Notes", "source": "claude_code", "area": "Projects", "domain": "Obsidian Mirror Plugin", "parent": "—", "natureza": "projeto", "codes": "dev, markdown-parsing", "qualidade": "—"},
+    {"conversa": "Qualia Coding — implementando StateField pro editor", "source": "claude_code", "area": "Projects", "domain": "Obsidian Qualia Coding", "parent": "—", "natureza": "projeto", "codes": "dev, CodeMirror, StateField", "qualidade": "—"},
+    {"conversa": "AI Interaction Analysis — explorando telemetria das plataformas", "source": "claude_code", "area": "Projects", "domain": "telemetry-exploration", "parent": "AI Interaction Analysis", "natureza": "projeto", "codes": "telemetry, data-collection", "qualidade": "—"},
+    {"conversa": "Construindo o renderYAML pra Obsidian", "source": "chatgpt", "area": "Projects", "domain": "renderYAML", "parent": "—", "natureza": "projeto", "codes": "dev, Obsidian-API", "qualidade": "—"},
+    # --- Learning ---
+    {"conversa": "Estudando inferência bayesiana pra análise de survey", "source": "chatgpt", "area": "Learning", "domain": "Bayesian Inference", "parent": "Statistics", "natureza": "assunto", "codes": "bayesian, prior, posterior", "qualidade": "—"},
+    {"conversa": "Como funciona MCA e quando usar vs PCA", "source": "claude_ai", "area": "Learning", "domain": "MCA", "parent": "Statistics", "natureza": "assunto", "codes": "MCA, PCA, correspondence-analysis", "qualidade": "—"},
+    {"conversa": "Lendo sobre ontologia do design e Harman", "source": "chatgpt", "area": "Learning", "domain": "Ontologia do Design", "parent": "Filosofia", "natureza": "assunto", "codes": "design-theory, Harman, OOO", "qualidade": "—"},
+    {"conversa": "Organizando sistema de notas e links no Obsidian", "source": "chatgpt", "area": "Learning", "domain": "PKM", "parent": "—", "natureza": "assunto", "codes": "note-taking, zettelkasten, linking", "qualidade": "—"},
+    {"conversa": "GT Mixed Analysis — costura conceitual isomorfismo e von Foerster", "source": "claude_ai", "area": "Learning", "domain": "GT Mixed Analysis", "parent": "—", "natureza": "projeto", "codes": "mixed-methods, von-Foerster, isomorphism", "qualidade": "—"},
+    {"conversa": "Métodos de pesquisa quali — quando usar entrevista vs survey", "source": "chatgpt", "area": "Learning", "domain": "Research Methods", "parent": "—", "natureza": "assunto", "codes": "quali, quanti, interview, survey", "qualidade": "—"},
+    # --- Personal ---
+    {"conversa": "Planilha de controle financeiro no C6 com GAS", "source": "chatgpt", "area": "Personal", "domain": "Finances C6 GAS", "parent": "Financial", "natureza": "projeto", "codes": "dev, GAS, spreadsheet", "qualidade": "—"},
+    {"conversa": "Preparando CV pra vaga de UX Lead", "source": "chatgpt", "area": "Work", "domain": "CV & LinkedIn", "parent": "Job Search", "natureza": "assunto", "codes": "portfolio-organization, writing", "qualidade": "—"},
+    # --- Edge cases ---
+    {"conversa": "Ideia de fazer um plugin de Figma pra design tokens", "source": "chatgpt", "area": "Projects", "domain": "Figma Plugin", "parent": "—", "natureza": "projeto", "codes": "design-tokens, ideation", "qualidade": "—"},
+    {"conversa": "Sessão que não levou a nada, teste de prompt", "source": "qwen", "area": "—", "domain": "—", "parent": "—", "natureza": "—", "codes": "—", "qualidade": "trash"},
+    {"conversa": "Mestrado — discussão sobre tema de dissertação", "source": "chatgpt", "area": "Learning", "domain": "Mestrado", "parent": "—", "natureza": "projeto", "codes": "dissertation, research-design", "qualidade": "—"},
+])
+
+def _color_area_v2(row):
+    colors = {
+        "Work": "background-color: #e8f4fd",
+        "Learning": "background-color: #e8f8e8",
+        "Personal": "background-color: #fff8e1",
+        "Projects": "background-color: #f3e5f5",
+    }
+    base = [colors.get(row["area"], "")] * len(row)
+    if row["qualidade"] == "trash":
+        base = ["background-color: #f5f5f5; color: #999"] * len(row)
+    return base
+
+main_v2 = examples_v2[["conversa", "source", "area", "domain", "parent", "natureza", "codes", "qualidade"]]
+_styled = (main_v2.style
+    .apply(_color_area_v2, axis=1)
+    .set_properties(**{"text-align": "left"})
+    .set_properties(subset=["natureza"], **{"font-weight": "bold"})
+    .set_properties(subset=["codes"], **{"font-style": "italic", "color": "#555"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+---
+
+## V3 — Operacionalização completa
+
+O modelo evoluiu novamente. Mudanças da V2 → V3:
+
+1. **Natureza do domain** ganha 4 valores: projeto, assunto, area, atividade
+2. **Codes** são hierárquicos (codebook): codes finos atribuídos por conversa, codes amplos derivados automaticamente
+3. **Atividade como natureza** de domain resolve Job Search, Livros e Resumos — algo que se faz (sem exigir recorrência)
+4. **Area como natureza** resolve Financial (esfera de vida contínua, sem fim)
+5. Codes amplos **nunca são atribuídos manualmente** — emergem do codebook. Em qualquer area, o code amplo diz **o que se faz** (dev, design, reading, exploring, UX-research), e os codes finos dizem **com o quê** (codemirror, Harman, MCA). O domain já diz **sobre o quê** — sem redundância
+
+### Exemplo completo: Obsidian Qualia Coding
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    subgraph HIERARCHY["Hierarquia de Domains"]
+        direction LR
+        AREA["⚡ <b>Projects</b><br/><small>area</small>"]
+        OQC["<b>Obsidian Qualia Coding</b><br/><small>domain · projeto</small>"]
+        AREA --> OQC
+    end
+
+    subgraph CONVERSATIONS["Conversas (3 exemplos de ~400)"]
+        direction TB
+        C1["Conversa 1<br/><small>Implementando StateField pro editor</small>"]
+        C2["Conversa 2<br/><small>Ajustando CSS dark mode do overlay</small>"]
+        C3["Conversa 3<br/><small>Desenhando UX do painel de settings</small>"]
+    end
+
+    subgraph CODEBOOK["Codebook (hierárquico)"]
+        direction TB
+        DEV["<b>dev</b><br/><small>code amplo — derivado</small>"]
+        DESIGN["<b>design</b><br/><small>code amplo — derivado</small>"]
+        CM["codemirror"]
+        SF["StateField"]
+        DEC["decorations"]
+        CSS["CSS"]
+        DM["dark-mode"]
+        UI["UI-layout"]
+        SET["settings-tab"]
+
+        DEV --> CM
+        DEV --> SF
+        DEV --> DEC
+        DESIGN --> CSS
+        DESIGN --> DM
+        DESIGN --> UI
+        DESIGN --> SET
+    end
+
+    OQC -.- C1
+    OQC -.- C2
+    OQC -.- C3
+
+    C1 -.-> SF
+    C1 -.-> CM
+    C2 -.-> CSS
+    C2 -.-> DM
+    C3 -.-> UI
+    C3 -.-> SET
+
+    style HIERARCHY fill:#f3e5f5,stroke:#9C27B0
+    style CONVERSATIONS fill:#f5f5f5,stroke:#999
+    style CODEBOOK fill:#fff,stroke:#ccc
+    style DEV fill:#e8f4fd,stroke:#2196F3
+    style DESIGN fill:#e8f8e8,stroke:#4CAF50
+    style CM fill:#fff,stroke:#ccc,color:#666
+    style SF fill:#fff,stroke:#ccc,color:#666
+    style DEC fill:#fff,stroke:#ccc,color:#666
+    style CSS fill:#fff,stroke:#ccc,color:#666
+    style DM fill:#fff,stroke:#ccc,color:#666
+    style UI fill:#fff,stroke:#ccc,color:#666
+    style SET fill:#fff,stroke:#ccc,color:#666
+```
+
+- **Conversa 1** tem codes `StateField`, `codemirror` → codebook deriva `dev`
+- **Conversa 2** tem codes `CSS`, `dark-mode` → codebook deriva `design`
+- **Conversa 3** tem codes `UI-layout`, `settings-tab` → codebook deriva `design`
+- `dev` e `design` nunca são atribuídos manualmente — emergem do codebook
+
+### Exemplo completo: Sicredi
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    subgraph HIERARCHY["Hierarquia de Domains"]
+        direction LR
+        AREA["🔧 <b>Work</b><br/><small>area</small>"]
+        SIC["<b>Sicredi</b><br/><small>domain · projeto</small>"]
+        SIC_DR["<b>Sicredi - Desk Research</b><br/><small>domain · projeto</small>"]
+        SIC_AH["<b>Sicredi - Análise Heurística</b><br/><small>domain · projeto</small>"]
+        AREA --> SIC
+        SIC --> SIC_DR
+        SIC --> SIC_AH
+    end
+
+    subgraph CONVERSATIONS["Conversas"]
+        direction TB
+        C1["Conversa A<br/><small>Benchmarks de apps bancários</small>"]
+        C2["Conversa B<br/><small>Avaliação heurística canais PJ</small>"]
+        C3["Conversa C<br/><small>Análise MCA dos territórios</small>"]
+    end
+
+    subgraph CODEBOOK["Codebook"]
+        direction TB
+        UXR["<b>UX-research</b><br/><small>code amplo</small>"]
+        DA["<b>data-analysis</b><br/><small>code amplo</small>"]
+        BM["benchmark"]
+        DR["desk-research"]
+        HE["heuristics-evaluation"]
+        NJ["nielsen-jakobs"]
+        MCA["MCA"]
+        CORR["correspondence-analysis"]
+
+        UXR --> BM
+        UXR --> DR
+        UXR --> HE
+        UXR --> NJ
+        DA --> MCA
+        DA --> CORR
+    end
+
+    SIC_DR -.- C1
+    SIC_AH -.- C2
+    SIC -.- C3
+
+    C1 -.-> BM
+    C1 -.-> DR
+    C2 -.-> HE
+    C2 -.-> NJ
+    C3 -.-> MCA
+    C3 -.-> CORR
+
+    style HIERARCHY fill:#e8f4fd,stroke:#2196F3
+    style CONVERSATIONS fill:#f5f5f5,stroke:#999
+    style CODEBOOK fill:#fff,stroke:#ccc
+    style UXR fill:#e8f4fd,stroke:#2196F3
+    style DA fill:#e8f8e8,stroke:#4CAF50
+    style BM fill:#fff,stroke:#ccc,color:#666
+    style DR fill:#fff,stroke:#ccc,color:#666
+    style HE fill:#fff,stroke:#ccc,color:#666
+    style NJ fill:#fff,stroke:#ccc,color:#666
+    style MCA fill:#fff,stroke:#ccc,color:#666
+    style CORR fill:#fff,stroke:#ccc,color:#666
+```
+
+### Exemplo: Livros e Resumos (atividade) + Financial (area)
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    subgraph HIER1["Hierarquia"]
+        direction LR
+        LEARN["📚 <b>Learning</b><br/><small>area topo</small>"]
+        LR_D["<b>Livros e Resumos</b><br/><small>domain · atividade</small>"]
+        LEARN --> LR_D
+
+        PERS["🏠 <b>Personal</b><br/><small>area topo</small>"]
+        FIN["<b>Financial</b><br/><small>domain · area</small>"]
+        FINC6["<b>Finances C6 GAS</b><br/><small>domain · projeto</small>"]
+        PERS --> FIN --> FINC6
+
+        WORK["🔧 <b>Work</b><br/><small>area topo</small>"]
+        JS["<b>Job Search</b><br/><small>domain · atividade</small>"]
+        WORK --> JS
+    end
+
+    subgraph CONVS["Conversas"]
+        direction TB
+        C1["Resumo Working Backwards"]
+        C2["Resumo Bartleby Escrivão"]
+        C3["Planilha C6 com GAS"]
+        C4["Preparando CV pra vaga UX Lead"]
+    end
+
+    subgraph CB["Codebook"]
+        direction TB
+        BS["<b>book-summary</b>"]
+        WB["working-backwards"]
+        BART["bartleby"]
+        DEV2["<b>dev</b>"]
+        GAS["GAS"]
+        SHEET["spreadsheet"]
+        CAREER["<b>career-development</b>"]
+        CVW["cv-writing"]
+        LNKD["linkedin-optimization"]
+
+        BS --> WB
+        BS --> BART
+        DEV2 --> GAS
+        DEV2 --> SHEET
+        CAREER --> CVW
+        CAREER --> LNKD
+    end
+
+    LR_D -.- C1
+    LR_D -.- C2
+    FINC6 -.- C3
+    JS -.- C4
+
+    C1 -.-> WB
+    C2 -.-> BART
+    C3 -.-> GAS
+    C3 -.-> SHEET
+    C4 -.-> CVW
+    C4 -.-> LNKD
+
+    style HIER1 fill:#f9f9f9,stroke:#999
+    style CONVS fill:#f5f5f5,stroke:#999
+    style CB fill:#fff,stroke:#ccc
+    style BS fill:#e8f8e8,stroke:#4CAF50
+    style DEV2 fill:#e8f4fd,stroke:#2196F3
+    style CAREER fill:#fff8e1,stroke:#FFC107
+    style WB fill:#fff,stroke:#ccc,color:#666
+    style BART fill:#fff,stroke:#ccc,color:#666
+    style GAS fill:#fff,stroke:#ccc,color:#666
+    style SHEET fill:#fff,stroke:#ccc,color:#666
+    style CVW fill:#fff,stroke:#ccc,color:#666
+    style LNKD fill:#fff,stroke:#ccc,color:#666
+```
+
+### Exemplo completo: Learning (codes amplos = modo de engajamento)
+
+```{mermaid}
+%%| fig-width: 14
+flowchart LR
+    subgraph HIERARCHY["Hierarquia de Domains"]
+        direction LR
+        AREA["📚 <b>Learning</b><br/><small>area</small>"]
+        STATS["<b>Statistics</b><br/><small>domain · assunto</small>"]
+        MCA_D["<b>MCA</b><br/><small>domain · assunto</small>"]
+        BAYES["<b>Bayesian Inference</b><br/><small>domain · assunto</small>"]
+        FILO["<b>Filosofia</b><br/><small>domain · assunto</small>"]
+        ONTO["<b>Ontologia do Design</b><br/><small>domain · assunto</small>"]
+        LR_D["<b>Livros e Resumos</b><br/><small>domain · atividade</small>"]
+
+        AREA --> STATS --> MCA_D
+        STATS --> BAYES
+        AREA --> FILO --> ONTO
+        AREA --> LR_D
+    end
+
+    subgraph CONVERSATIONS["Conversas"]
+        direction TB
+        C1["MCA vs PCA — quando usar"]
+        C2["Inferência bayesiana pra survey"]
+        C3["Ontologia do design e Harman"]
+        C4["Resumo Working Backwards"]
+    end
+
+    subgraph CODEBOOK["Codebook"]
+        direction TB
+        EXPLORING["<b>exploring</b><br/><small>code amplo</small>"]
+        STUDYING["<b>studying</b><br/><small>code amplo</small>"]
+        READING["<b>reading</b><br/><small>code amplo</small>"]
+        BOOKSUMMARY["<b>book-summary</b><br/><small>code amplo</small>"]
+
+        CC["concept-comparison"]
+        MCA_C["MCA"]
+        PCA["PCA"]
+        BAY["bayesian"]
+        PRI["prior"]
+        POST["posterior"]
+        LIT["literature-review"]
+        HAR["Harman"]
+        OOO["OOO"]
+        WB["working-backwards"]
+
+        EXPLORING --> CC
+        EXPLORING --> MCA_C
+        EXPLORING --> PCA
+        STUDYING --> BAY
+        STUDYING --> PRI
+        STUDYING --> POST
+        READING --> LIT
+        READING --> HAR
+        READING --> OOO
+        BOOKSUMMARY --> WB
+    end
+
+    MCA_D -.- C1
+    BAYES -.- C2
+    ONTO -.- C3
+    LR_D -.- C4
+
+    C1 -.-> CC
+    C1 -.-> MCA_C
+    C1 -.-> PCA
+    C2 -.-> BAY
+    C2 -.-> PRI
+    C2 -.-> POST
+    C3 -.-> LIT
+    C3 -.-> HAR
+    C3 -.-> OOO
+    C4 -.-> WB
+
+    style HIERARCHY fill:#e8f8e8,stroke:#4CAF50
+    style CONVERSATIONS fill:#f5f5f5,stroke:#999
+    style CODEBOOK fill:#fff,stroke:#ccc
+    style EXPLORING fill:#e8f4fd,stroke:#2196F3
+    style STUDYING fill:#fff8e1,stroke:#FFC107
+    style READING fill:#f3e5f5,stroke:#9C27B0
+    style BOOKSUMMARY fill:#e8f8e8,stroke:#4CAF50
+    style CC fill:#fff,stroke:#ccc,color:#666
+    style MCA_C fill:#fff,stroke:#ccc,color:#666
+    style PCA fill:#fff,stroke:#ccc,color:#666
+    style BAY fill:#fff,stroke:#ccc,color:#666
+    style PRI fill:#fff,stroke:#ccc,color:#666
+    style POST fill:#fff,stroke:#ccc,color:#666
+    style LIT fill:#fff,stroke:#ccc,color:#666
+    style HAR fill:#fff,stroke:#ccc,color:#666
+    style OOO fill:#fff,stroke:#ccc,color:#666
+    style WB fill:#fff,stroke:#ccc,color:#666
+```
+
+- **Domain** diz sobre o quê (MCA, Bayesian Inference, Ontologia do Design)
+- **Code fino** diz com o quê especificamente (concept-comparison, bayesian, Harman)
+- **Code amplo** diz o que estava fazendo (exploring, studying, reading) — derivado do codebook, nunca atribuído manualmente
+- Em **Work/Projects**, os codes amplos são atividades de trabalho (dev, design, UX-research)
+- Em **Learning**, os codes amplos são modos de engajamento (exploring, studying, reading, book-summary)
+- A lógica é a mesma: o code amplo responde **"o que se faz"**, os codes finos respondem **"com o quê"**
+
+### Schema dos parquets — V3
+
+```{mermaid}
+%%| fig-width: 12
+erDiagram
+    domain_hierarchy {
+        string domain PK
+        string parent FK "null para raiz (area topo)"
+        string natureza "projeto | assunto | area | atividade"
+        string area_topo "calculado — raiz da árvore"
+    }
+
+    codebook {
+        string code PK
+        string parent_code FK "null = code raiz (amplo)"
+    }
+
+    conversation_domains {
+        string conversation_id FK
+        string domain FK
+    }
+
+    conversation_codes {
+        string conversation_id FK
+        string code FK "code fino, 1..N por conversa"
+    }
+
+    conversation_quality {
+        string conversation_id FK
+        string flag "trash | duplicada"
+    }
+
+    domain_hierarchy ||--o{ conversation_domains : "domain"
+    domain_hierarchy ||--o| domain_hierarchy : "parent"
+    codebook ||--o{ conversation_codes : "code"
+    codebook ||--o| codebook : "parent_code"
+```
+
+### O que se consegue consultar
+
+```{python}
+#| label: queries-example
+#| code-summary: "Exemplos de queries possíveis"
+
+queries = pd.DataFrame([
+    {"pergunta": "Em que áreas da vida eu mais uso AI?", "como_consulta": "Agrupar por area_topo, contar conversas", "tabelas": "conversation_domains + domain_hierarchy"},
+    {"pergunta": "Quais codes aparecem em Work E em Learning?", "como_consulta": "JOIN conversation_codes com domain_hierarchy, filtrar por area_topo, intersectar codes", "tabelas": "conversation_codes + conversation_domains + domain_hierarchy"},
+    {"pergunta": "Como meu uso de MCA evoluiu no tempo?", "como_consulta": "Filtrar code=MCA (ou qualquer filho no codebook), agrupar por mês", "tabelas": "conversation_codes + conversations (created_at)"},
+    {"pergunta": "Que plataforma uso mais pra dev?", "como_consulta": "Filtrar codes filhos de 'dev' no codebook, agrupar por source", "tabelas": "conversation_codes + codebook + conversations"},
+    {"pergunta": "Quais projetos envolvem UX-research?", "como_consulta": "Filtrar codes filhos de 'UX-research', JOIN com domains de natureza=projeto", "tabelas": "conversation_codes + codebook + conversation_domains + domain_hierarchy"},
+    {"pergunta": "Que assuntos de Learning aparecem dentro de projetos de Work?", "como_consulta": "Codes compartilhados entre conversas de domains Learning e domains Work", "tabelas": "conversation_codes + conversation_domains + domain_hierarchy"},
+    {"pergunta": "Qual o perfil de codes de cada plataforma?", "como_consulta": "Modo Q de Cattell: plataformas × codes amplos (derivados do codebook)", "tabelas": "conversation_codes + codebook + conversations"},
+    {"pergunta": "Existem ciclos sazonais nos meus interesses?", "como_consulta": "Modo T de Cattell: meses × codes amplos, procurar padrões", "tabelas": "conversation_codes + codebook + conversations"},
+])
+
+_styled = (queries.style
+    .set_properties(**{"text-align": "left", "vertical-align": "top"})
+    .set_properties(subset=["pergunta"], **{"font-weight": "bold"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+### 20 conversas no modelo V3
+
+```{python}
+#| label: examples-v3
+#| code-summary: "20 conversas — modelo V3 com natureza expandida e codes"
+
+examples_v3 = pd.DataFrame([
+    # --- Work ---
+    {"conversa": "Sicredi — levantamento de benchmarks de apps bancários", "source": "claude_ai", "area": "Work", "domain": "Sicredi - Desk Research", "parent": "Sicredi", "natureza": "projeto", "codes": "benchmark, desk-research", "codes_amplos": "UX-research"},
+    {"conversa": "Dasa — redesenhando fluxo de notificações do app", "source": "chatgpt", "area": "Work", "domain": "Dasa_Notificações", "parent": "Dasa", "natureza": "projeto", "codes": "notification-flow, wireframe", "codes_amplos": "dev, design"},
+    {"conversa": "Caju — mapeamento de jornada do cartão benefício", "source": "claude_ai", "area": "Work", "domain": "Caju", "parent": "—", "natureza": "projeto", "codes": "journey-mapping, card-benefit", "codes_amplos": "UX-research"},
+    {"conversa": "Onboarding Smiles — documentando fluxo de integração", "source": "chatgpt", "area": "Work", "domain": "Onboarding Smiles", "parent": "—", "natureza": "projeto", "codes": "integration-flow, process-doc", "codes_amplos": "documentation"},
+    {"conversa": "Preparando CV pra vaga de UX Lead", "source": "chatgpt", "area": "Work", "domain": "Job Search", "parent": "—", "natureza": "atividade", "codes": "cv-writing, linkedin-optimization", "codes_amplos": "career-development"},
+    # --- Projects ---
+    {"conversa": "Qualia Coding — implementando StateField pro editor", "source": "claude_code", "area": "Projects", "domain": "Obsidian Qualia Coding", "parent": "—", "natureza": "projeto", "codes": "StateField, codemirror", "codes_amplos": "dev"},
+    {"conversa": "Qualia Coding — ajustando CSS dark mode do overlay", "source": "claude_code", "area": "Projects", "domain": "Obsidian Qualia Coding", "parent": "—", "natureza": "projeto", "codes": "CSS, dark-mode", "codes_amplos": "design"},
+    {"conversa": "Refatorando o parser de markdown do Mirror Notes", "source": "claude_code", "area": "Projects", "domain": "Obsidian Mirror Plugin", "parent": "—", "natureza": "projeto", "codes": "markdown-parsing, regex", "codes_amplos": "dev"},
+    {"conversa": "AI Interaction Analysis — explorando telemetria", "source": "claude_code", "area": "Projects", "domain": "telemetry-exploration", "parent": "AI Interaction Analysis", "natureza": "projeto", "codes": "telemetry, data-collection", "codes_amplos": "data-analysis"},
+    {"conversa": "Construindo o renderYAML pra Obsidian", "source": "chatgpt", "area": "Projects", "domain": "renderYAML", "parent": "—", "natureza": "projeto", "codes": "Obsidian-API, YAML-parsing", "codes_amplos": "dev"},
+    # --- Learning ---
+    {"conversa": "Estudando inferência bayesiana pra análise de survey", "source": "chatgpt", "area": "Learning", "domain": "Bayesian Inference", "parent": "Statistics", "natureza": "assunto", "codes": "bayesian, prior, posterior", "codes_amplos": "studying"},
+    {"conversa": "Como funciona MCA e quando usar vs PCA", "source": "claude_ai", "area": "Learning", "domain": "MCA", "parent": "Statistics", "natureza": "assunto", "codes": "MCA, PCA, concept-comparison", "codes_amplos": "exploring"},
+    {"conversa": "Lendo sobre ontologia do design e Harman", "source": "chatgpt", "area": "Learning", "domain": "Ontologia do Design", "parent": "Filosofia", "natureza": "assunto", "codes": "Harman, OOO, literature-review", "codes_amplos": "reading"},
+    {"conversa": "GT Mixed Analysis — costura conceitual isomorfismo", "source": "claude_ai", "area": "Learning", "domain": "GT Mixed Analysis", "parent": "—", "natureza": "projeto", "codes": "von-Foerster, isomorphism, ACM", "codes_amplos": "researching"},
+    {"conversa": "Resumo do livro Working Backwards", "source": "chatgpt", "area": "Learning", "domain": "Livros e Resumos", "parent": "—", "natureza": "atividade", "codes": "working-backwards", "codes_amplos": "book-summary"},
+    # --- Personal ---
+    {"conversa": "Planilha de controle financeiro no C6 com GAS", "source": "chatgpt", "area": "Personal", "domain": "Finances C6 GAS", "parent": "Financial", "natureza": "projeto", "codes": "GAS, spreadsheet", "codes_amplos": "dev"},
+    {"conversa": "Planejando orçamento do mês", "source": "chatgpt", "area": "Personal", "domain": "Financial", "parent": "—", "natureza": "area", "codes": "budgeting, planning", "codes_amplos": "—"},
+    # --- Edge cases ---
+    {"conversa": "Ideia de fazer um plugin de Figma", "source": "chatgpt", "area": "Projects", "domain": "Figma Plugin", "parent": "—", "natureza": "projeto", "codes": "design-tokens, ideation", "codes_amplos": "design"},
+    {"conversa": "Sessão que não levou a nada", "source": "qwen", "area": "—", "domain": "—", "parent": "—", "natureza": "—", "codes": "—", "codes_amplos": "—"},
+    {"conversa": "Mestrado — discussão sobre tema de dissertação", "source": "chatgpt", "area": "Learning", "domain": "Mestrado", "parent": "—", "natureza": "projeto", "codes": "dissertation, research-design", "codes_amplos": "planning"},
+])
+
+def _color_v3(row):
+    colors = {
+        "Work": "background-color: #e8f4fd",
+        "Learning": "background-color: #e8f8e8",
+        "Personal": "background-color: #fff8e1",
+        "Projects": "background-color: #f3e5f5",
+    }
+    base = [colors.get(row["area"], "")] * len(row)
+    if row.get("natureza") == "—":
+        base = ["background-color: #f5f5f5; color: #999"] * len(row)
+    return base
+
+main_v3 = examples_v3[["codes", "codes_amplos", "domain", "natureza", "parent", "area", "conversa", "source"]]
+main_v3.columns = ["codes (finos)", "code amplo", "domain", "natureza", "parent", "area", "conversa", "source"]
+_styled = (main_v3.style
+    .apply(_color_v3, axis=1)
+    .set_properties(**{"text-align": "left"})
+    .set_properties(subset=["natureza"], **{"font-weight": "bold"})
+    .set_properties(subset=["codes (finos)"], **{"font-style": "italic", "color": "#555"})
+    .set_properties(subset=["code amplo"], **{"color": "#2196F3", "font-weight": "bold"})
+    .hide(axis="index")
+)
+display(_styled)
+```
