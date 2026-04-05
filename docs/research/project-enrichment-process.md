@@ -219,12 +219,34 @@ Hierarquia: `group_type → project_group → topic (topic_type, [topic_secondar
 Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`
 Doc de processo: `docs/research/processo-dissecacao-topics.md`
 
-Progresso: **38/38 groups dissecados (04/abr/2026)** — rodada 2 completa. Ver doc de processo para detalhes da evolucao conceitual.
+Progresso: **rodada 2 completa + normalizacao (05/abr/2026)** — 39 groups dissecados, 152 topics no vocabulario unificado, parquets exportados. Ver doc de processo para detalhes.
 
-## 11. Proximos passos
+## 11. Artefatos produzidos — rodada 2
 
-1. **Continuar dissecacao** — 30 groups pendentes. Priorizar os maiores e mais heterogeneos (Studies, Portfolio, Club Smiles)
-2. **Conversas orfas** — 146 do ChatGPT + 612 do Claude.ai + fontes web: usar topics ja mapeados + CSVs de candidates/suggestions pra inferencia assistida
-3. **Atualizar o template** (`_template.qmd` secao 2.5) com o de/para pos-enrichment
-4. **Integrar no DuckDB** — view que faz LEFT JOIN automatico com enriched_projects
-5. **Sankey** — visualizacao de fluxo group_type → project_group → topic quando a dissecacao tiver massa critica
+| Artefato | Caminho | Descricao |
+|---|---|---|
+| Notebook enrichment v2 | `notebooks/enrichment/05-project-enrichment-v2.qmd` | Dissecacao + normalizacao, tabelas resumo, export |
+| Topics vocabulary | `data/curated/topics_vocabulary.parquet` | 152 topics, 16 topic_types |
+| Conversation topics | `data/curated/conversation_topics.parquet` | 3.535 registros (2.010 primary + 1.525 secondary) |
+| Doc de processo | `docs/research/processo-dissecacao-topics.md` | Evolucao conceitual, merges, normalizacao |
+
+Os parquets curados sao complementares (JOIN por conversation_id):
+- `enriched_projects.parquet` → project_group (rodada 1)
+- `topics_vocabulary.parquet` → vocabulario de topics (rodada 2)
+- `conversation_topics.parquet` → assignments primary + secondary (rodada 2)
+
+## 12. Problema em aberto — hierarquia de topics
+
+Os 152 topics sao flat — nao ha relacao hierarquica entre eles. Mas o conteudo exige uma taxonomia com N niveis que variam por dominio. Exemplo: `Bayesian Inference` (nivel granular) → `Inferencial` → `Estatistica Avancada` → `Estatistica` → `Metodologia` (nivel macro).
+
+Os topics com 1 ocorrencia (ex: `sensory-analysis`, `text-classification`) nao sao ruido — sao o nivel mais fino do corpus, semantico ao conteudo real da conversa. A granularidade e o dado; os niveis acima sao agregacoes analiticas.
+
+O `topic_secondary` foi uma tentativa de capturar a relacao entre niveis, mas limitado a 1 valor. O modelo real exige que cada topic conheca seu(s) parent(s) numa taxonomia — e nem sempre e arvore pura (um topic pode ter multiplos parents, ex: MCA e tanto Estatistica Multivariada quanto Metodos Qualitativos). E um DAG (grafo aciclico dirigido).
+
+Proximo passo: discussao conceitual sobre a estrutura da taxonomia em notebook dedicado.
+
+## 13. Proximos passos
+
+1. **Discussao e revisao dos topics** — novo notebook que lê os parquets e apresenta os dados pra discussao conceitual sobre hierarquia e agrupamento
+2. **Conversas orfas — rodada 3** — ~1.254 conversas sem project_group
+3. **Visualizacoes** — Sankey, timeline de topics, rede de co-ocorrencia
