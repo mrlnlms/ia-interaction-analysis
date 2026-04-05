@@ -1533,22 +1533,17 @@ topic_type_map = {
     "Estapar, MCA": "deep-dive",
     "telemetry-exploration": "exploration",
     "synthetic-market-research": "exploring-ideas",
-    "whatsapp-ds": "project",
     "mba-data-science": "study",
     "ufscar-ihc": "study",
     "research-project": "study",
     # Secondaries sessoes 1-4 promovidos a topics
     "portfolio-organization": "theme",
-    "research-plan": "learning",
     "desk-research": "learning",
     "heuristics-evaluation": "learning",
     "data-visualization": "learning",
     "research-analysis-discussions": "learning",
-    "business-design-research": "learning",
     "MCA/PCA": "deep-dive",
-    "survey-critique": "learning",
     "sensory-analysis": "learning",
-    "research-design": "learning",
     "text-classification": "learning",
     "claude-skills": "exploring-ideas",
 
@@ -1590,9 +1585,9 @@ topic_secondary = {
     "927b4c8c-0138-4593-ae1c-23136f3ee1fd": "research-analysis-discussions",  # "Regex extrai texto."
     "67ef1d1d-24a0-800c-be3e-9f4e80529ee2": "research-analysis-discussions",  # "Pesquisa Mercado Pet"
     # Ernesto Business Thinking
-    "67a6510c-4530-800c-9a3c-6a7cea246100": "business-design-research",  # "Sumário de Desempenho RIX"
-    "67df9409-9ea0-800c-982a-1317433b74d4": "business-design-research",  # "Business Model Café Ernesto"
-    "68057729-ef08-800c-b437-c1a16bd7827e": "business-design-research",  # "Contribuições de Design Estratégico"
+    "67a6510c-4530-800c-9a3c-6a7cea246100": "Business Design",  # "Sumário de Desempenho RIX"
+    "67df9409-9ea0-800c-982a-1317433b74d4": "Business Design",  # "Business Model Café Ernesto"
+    "68057729-ef08-800c-b437-c1a16bd7827e": "Business Design",  # "Contribuições de Design Estratégico"
     # Math for Statistics
     "27914568-21f1-446a-a39a-dca94ad5f5f8": "Statistics",  # "Matemática básica para estatística"
     "aa33e9aa-8515-4e83-8c94-bee2d4f473c3": "Statistics",  # "Basic Math Before Linear Algebra"
@@ -1614,11 +1609,11 @@ topic_secondary = {
     "6726861a-c7a8-800c-873b-f16ee7976a09": "data-visualization",  # "Agrupamento de tópicos sobre heatmaps"
     "672685b5-42c4-800c-8556-f42250088515": "data-visualization",  # "Agrupamento de tópicos sobre heatmaps"
     # Dasa - Pesquisa de Alertas de Risco
-    "75b18ae0-ce28-4ac4-a98f-011a3bb8529e": "research-plan",       # "Amostra por conveniência"
+    "75b18ae0-ce28-4ac4-a98f-011a3bb8529e": "Research Planning",       # "Amostra por conveniência"
     "adf293f3-b8d4-4fff-9770-fbacfe3d3b17": "Amostragem",          # "Limite de Amostragem Hotjar"
     # Amostragem (learning)
     "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "MCA/PCA",            # "Análises em Amostras Não Probabilísticas"
-    "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "survey-critique",    # "Tipo de amostra: Não probabilística"
+    "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "Questionário Review - TCC Mercado Pet",    # "Tipo de amostra: Não probabilística"
     # Probability Distributions
     "03504566-0c2f-4a22-b595-8df8b5c0ad07": "Statistics",        # "Probability distribution sources"
     "5c9d1434-8bb7-4bd3-8b1a-6728de3e64fb": "Statistics",        # "Probability distributions in ux research"
@@ -1655,7 +1650,7 @@ topic_secondary = {
     # Psicologia Social
     "578ba3da-e5a6-435e-b6ef-b24534ce9cfd": "Psicologia",        # "Psicologia Social Fundacional"
     # Scientific Methodology (mais 1)
-    "6d464f08-5198-47e9-8447-34cef9c7068b": "research-design",   # "Pesquisa UX e Marketing"
+    "6d464f08-5198-47e9-8447-34cef9c7068b": "Research Methods",   # "Pesquisa UX e Marketing"
     # MCA (mais 2)
     "3f26ef4e-d19d-4f49-8310-235b0790e007": "UX Research",       # "Análise de UX e Mercado"
     "5e12bbb0-f8a2-4834-92ed-710e0a191f9f": "text-classification",  # "Classificação Automática de Feedbacks"
@@ -1754,27 +1749,27 @@ topic_secondary = {
     "68110c26-21d0-800c-9337-feddf96ec50a": "MCA",               # "Consolidação de Insights PJ"
 
     # Sicredi - Plano de Pesquisa → research-plan
-    "681dbc6b-6f34-800c-b952-7ef26f66d988": "research-plan",     # "Estrutura de pesquisa PJ"
-    "681ecdd0-8f3c-800c-827b-b49ed8f7cae9": "research-plan",     # "Plano de Consolidação de Testes"
-    "681ee105-4880-800c-8abf-119c35fadd5e": "research-plan",     # "Teste de Conceito PJ"
-    "681ee890-29c4-800c-b40c-76217d833dc2": "research-plan",     # "Objetivos Estratégicos Redesign PJ"
-    "681efbd8-74a4-800c-bd9b-9de5e36eb7a5": "research-plan",     # "Ajuste de OS e Pesquisa"
-    "681fabb3-5310-800c-a4b7-154695f64914": "research-plan",     # "Objetivos Estratégicos Redesign PJ"
-    "6821308c-ddf4-800c-a4eb-566e141010b2": "research-plan",     # "Territórios de Experiência Finalizados"
-    "6821aedf-a2a0-800c-8102-c636f5b17f48": "research-plan",     # "Análise crítica do plano"
-    "6821b534-6aa8-800c-b8f1-58e792389cc5": "research-plan",     # "Análise crítica de pesquisa"
-    "6821cf53-6ed4-800c-9b16-324c3c463ab2": "research-plan",     # "Plano de Pesquisa Sicredi"
-    "6821cfe5-0220-800c-a183-f11ce720b71b": "research-plan",     # "Redesign Sicredi PJ Digital"
-    "6821d042-7100-800c-8be0-3aecbca122ea": "research-plan",     # "Plano de Pesquisa Resumido"
-    "6821e07b-af60-800c-9827-3d452af829db": "research-plan",     # "Plano de Pesquisa PJ"
-    "6821e300-ecb4-800c-81f5-2b14d754a106": "research-plan",     # "Organização de Plano de Pesquisa"
-    "6821ea81-65c4-800c-bea6-c90f97cabdd4": "research-plan",     # "Plano de Pesquisa PJ"
-    "6822bb70-fa14-800c-8bf9-48d1ef91bbe7": "research-plan",     # "Redesign canais PJ Sicredi"
-    "6822bc11-a7d0-800c-8af0-a7e8a6780cb8": "research-plan",     # "Redesign Canais Digitais PJ"
-    "6822dde3-7a88-800c-a695-cbb6188011e6": "research-plan",     # "Plano de pesquisa e melhorias"
-    "6822ddf7-a9e4-800c-8902-22e3c6bbee33": "research-plan",     # "Avaliação de plano de pesquisa"
-    "683cccc1-ec20-800c-8f51-e5d96839de25": "research-plan",     # "Consolidação de Insights PJ"
-    "684fe73a-0918-800c-945e-48bf8cffc3fd": "research-plan",     # "Briefing Validação Resumo"
+    "681dbc6b-6f34-800c-b952-7ef26f66d988": "Research Planning",     # "Estrutura de pesquisa PJ"
+    "681ecdd0-8f3c-800c-827b-b49ed8f7cae9": "Research Planning",     # "Plano de Consolidação de Testes"
+    "681ee105-4880-800c-8abf-119c35fadd5e": "Research Planning",     # "Teste de Conceito PJ"
+    "681ee890-29c4-800c-b40c-76217d833dc2": "Research Planning",     # "Objetivos Estratégicos Redesign PJ"
+    "681efbd8-74a4-800c-bd9b-9de5e36eb7a5": "Research Planning",     # "Ajuste de OS e Pesquisa"
+    "681fabb3-5310-800c-a4b7-154695f64914": "Research Planning",     # "Objetivos Estratégicos Redesign PJ"
+    "6821308c-ddf4-800c-a4eb-566e141010b2": "Research Planning",     # "Territórios de Experiência Finalizados"
+    "6821aedf-a2a0-800c-8102-c636f5b17f48": "Research Planning",     # "Análise crítica do plano"
+    "6821b534-6aa8-800c-b8f1-58e792389cc5": "Research Planning",     # "Análise crítica de pesquisa"
+    "6821cf53-6ed4-800c-9b16-324c3c463ab2": "Research Planning",     # "Plano de Pesquisa Sicredi"
+    "6821cfe5-0220-800c-a183-f11ce720b71b": "Research Planning",     # "Redesign Sicredi PJ Digital"
+    "6821d042-7100-800c-8be0-3aecbca122ea": "Research Planning",     # "Plano de Pesquisa Resumido"
+    "6821e07b-af60-800c-9827-3d452af829db": "Research Planning",     # "Plano de Pesquisa PJ"
+    "6821e300-ecb4-800c-81f5-2b14d754a106": "Research Planning",     # "Organização de Plano de Pesquisa"
+    "6821ea81-65c4-800c-bea6-c90f97cabdd4": "Research Planning",     # "Plano de Pesquisa PJ"
+    "6822bb70-fa14-800c-8bf9-48d1ef91bbe7": "Research Planning",     # "Redesign canais PJ Sicredi"
+    "6822bc11-a7d0-800c-8af0-a7e8a6780cb8": "Research Planning",     # "Redesign Canais Digitais PJ"
+    "6822dde3-7a88-800c-a695-cbb6188011e6": "Research Planning",     # "Plano de pesquisa e melhorias"
+    "6822ddf7-a9e4-800c-8902-22e3c6bbee33": "Research Planning",     # "Avaliação de plano de pesquisa"
+    "683cccc1-ec20-800c-8f51-e5d96839de25": "Research Planning",     # "Consolidação de Insights PJ"
+    "684fe73a-0918-800c-945e-48bf8cffc3fd": "Research Planning",     # "Briefing Validação Resumo"
 
     # Sicredi - Portfolio Case → documentation
     "aa52d741-a639-45c1-b4bd-793eec73340c": "documentation",     # "Sicredi Project Memory Preservation"
@@ -2479,7 +2474,7 @@ _deepvoc_convs = _ep_eduzz[_ep_eduzz['project_group'] == 'DeepVoC']['conversatio
 for _cid in _deepvoc_convs:
     if _cid not in topic_assignments:
         topic_assignments[_cid] = "Observatorio VoC"
-        topic_secondary[_cid] = "whatsapp-ds"
+        topic_secondary[_cid] = "Whatsapp Interaction"
 
 # Reclassificar as 3 TQSA já assignadas do CLI Exploration
 topic_assignments["dfa72e5a-713f-44a9-8607-8c8dcb268579"] = "Observatorio VoC"  # "Reorganizar layout de análise de reminders"
