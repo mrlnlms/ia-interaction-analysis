@@ -3488,13 +3488,61 @@ display(_sec_styled)
 
 ## 6. Normalização do vocabulário
 
-A sessão 5 revelou que `topic_secondary` e `topic` usavam vocabulários separados — secondaries eram labels ad-hoc (lowercase com hifens: `estapar`, `job-search`, `ux-research`) enquanto topics usavam nomes formais. O modelo correto trata ambos como **o mesmo vocabulário controlado**: o secondary é uma relação *entre* topics, não um namespace paralelo.
+### 6.1 O problema: dois formatos de assignment
 
-Normalização realizada:
+Os dicts `topic_assignments` e `topic_secondary` são populados de **duas formas diferentes** ao longo do notebook:
 
-- **9 merges de duplicatas**: `estapar` → `Estapar`, `job-search` → `Job Search`, `obsidian-qualia-coding` → `Obsidian Qualia Coding`, `observatorio` → `Observatorio VoC`, `indrive-try` → `Indrive Try`, `ux-research` → `UX Research`, `AI-interaction` → `AI Interaction Analysis`, `statistics` → `Statistics`, `Hotjar Deep-dive` → `Hotjar`
-- **15 secondaries promovidos a topics**: `dev`, `/insights`, `trash`, `ufscar-condicao-humana`, `documentation`, `career-development`, `git-archaeologist`, `data-analysis`, `Estapar, MCA`, `telemetry-exploration`, `synthetic-market-research`, `whatsapp-ds`, `mba-data-science`, `ufscar-ihc`, `research-project`
-- **`Basic Statistics` → `Statistics`** como primary, `Basic Statistics` como secondary
+1. **Dict literal** (sessões 1-4): entradas como `"uuid": "Topic"` dentro de `topic_assignments = { ... }` e `topic_secondary = { ... }`. Populado diretamente no dict ou via loops sobre DataFrames (`for _cid in df[...]: topic_assignments[_cid] = "Topic"`).
+
+2. **Assignment explícito** (sessão 5): linhas como `topic_assignments["uuid"] = "Topic"` fora do dict literal.
+
+Ambos produzem o mesmo resultado no dict em runtime. Mas ferramentas que leem o arquivo .qmd como texto (regex, grep) só pegam o formato 2 — o formato 1 é invisível sem executar o código Python. Isso causa:
+
+- **Contagens incorretas** ao contar por regex (53 topics pareciam ter 0 assignments)
+- **Falsos órfãos** ao verificar vocabulário sem rodar o notebook
+- **Confusão** ao tentar listar todos os assignments de um topic
+
+**Solução**: o export pra parquet (seção 7) resolve isso — os parquets são gerados pelo dict em runtime e capturam TODOS os assignments independente do formato. Qualquer notebook consumidor deve ler os parquets, não parsear o .qmd.
+
+### 6.2 Vocabulário unificado: topic = secondary
+
+A sessão 5 revelou que `topic_secondary` e `topic` usavam vocabulários separados — secondaries eram labels ad-hoc (lowercase com hifens: `estapar`, `job-search`, `ux-research`) enquanto topics usavam nomes formais.
+
+O modelo correto: **topic_secondary é uma relação entre topics**. Ambos os campos usam o mesmo vocabulário controlado (`topic_type_map`). Uma conversa com `topic = "Goomer - Pesquisa de Preços"` e `secondary = "Amostragem"` está dizendo: esta conversa pertence ao topic Goomer E se relaciona com o topic Amostragem. Ao consultar "Amostragem", essa conversa aparece (via secondary).
+
+### 6.3 Merges realizados
+
+**9 normalizações de nome** (secondary → topic canônico):
+
+| De | Para |
+|---|---|
+| `estapar` | Estapar |
+| `observatorio` | Observatorio VoC |
+| `obsidian-qualia-coding` | Obsidian Qualia Coding |
+| `job-search` | Job Search |
+| `indrive-try` | Indrive Try |
+| `ux-research` / `UX-research` | UX Research |
+| `AI-interaction` | AI Interaction Analysis |
+| `statistics` | Statistics |
+| `Hotjar Deep-dive` | Hotjar |
+
+**6 merges de duplicatas** (conceito idêntico, nome diferente):
+
+| De | Para |
+|---|---|
+| `business-design-research` | Business Design |
+| `research-plan` | Research Planning |
+| `research-design` | Research Methods |
+| `research-methods` | Research Methods |
+| `whatsapp-ds` | Whatsapp Interaction |
+| `Questionário Review - TCC Mercado Pet` | survey-critique |
+
+**11 merges no dict literal** (sessões 1-4, mesmo problema de nomenclatura):
+`ux-research` (79), `statistics` (32), `job-search` (23), `research-plan` (22), `pkm` (16), `learning` (4), `observatorio` (4), `estapar` (3), `research-methods` (3), `basic-statistics` (1), `psychology` (1)
+
+**1 renomeação**: Basic Statistics (primary) → Statistics + Basic Statistics (secondary)
+
+**28 secondaries promovidos ao vocabulário**: valores que só existiam como secondary e não estavam no `topic_type_map` — adicionados como topics válidos.
 
 Resultado: **0 secondaries órfãos** — todos os valores de `topic_secondary` existem no `topic_type_map`.
 
