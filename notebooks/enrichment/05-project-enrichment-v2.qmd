@@ -813,7 +813,7 @@ topic_assignments = {
 
     # --- Estatistica e Teoria (parcial — 2 de 59 com topic especifico) ---
     "1d7bdf20-d6c8-4e89-b8ef-b3c77422924b": "Goomer - Pesquisa de Preços",  # "Correção e próximos passos"
-    "25e45075-4850-4a37-880e-bc6b4f5466a2": "Hotjar Deep-dive",               # "Hotjar for Social & Data Scientists"
+    "25e45075-4850-4a37-880e-bc6b4f5466a2": "Hotjar",               # "Hotjar for Social & Data Scientists"
     # math-for-statistics (learning)
     "27914568-21f1-446a-a39a-dca94ad5f5f8": "Math for Statistics",            # "Matemática básica para estatística"
     "aa33e9aa-8515-4e83-8c94-bee2d4f473c3": "Math for Statistics",            # "Basic Math Before Linear Algebra"
@@ -1535,8 +1535,8 @@ topic_secondary = {
     "9f512870-4430-42c9-aeed-204e90c9cc87": "Amostragem",  # "Tamanho amostra proporcional"
     "28faf2f2-ab6b-4499-997e-1df2ea01f080": "Amostragem",  # "Amostragem Proporcional: 382 Respondentes"
     "ba9c0364-e4a1-484e-b783-ef047c1a6658": "Amostragem",  # "Tamanho amostra proporcional"
-    # Hotjar Deep-dive
-    "25e45075-4850-4a37-880e-bc6b4f5466a2": "research-analysis-methods",  # "Hotjar for Social & Data Scientists"
+    # Hotjar
+    "25e45075-4850-4a37-880e-bc6b4f5466a2": "Research Methods",  # "Hotjar for Social & Data Scientists"
     # Isomorphism and Mixed Methods
     "f529ef97-8fa6-4e9f-b02b-44a80443fda6": "statistics",  # "Isomorfismo e Métodos Qualitativos"
     "e6277982-18ea-4b1c-a2c1-ba40591361c7": "statistics",  # "Isomorfismo em Estatística"
@@ -1815,12 +1815,12 @@ topic_secondary = {
     "d0e828df-21a4-400f-a490-12c9c9bff471": "ux-research",
     "4bb61733-ace8-4b1c-9f1c-e76cf32b56b5": "ux-research",
     "1d062e69-678a-45f9-8f8e-5035b8052271": "ux-research",
-    # Dasa_Hotjar → Hotjar Deep-dive
-    "f4604ed6-0b39-4cce-a3fd-25b80f6ebe73": "Hotjar Deep-dive",
-    "10f382fc-c76e-4452-b786-8cd2fdee0698": "Hotjar Deep-dive",
-    "98eaf6ea-097d-4878-a767-878fd5f8318d": "Hotjar Deep-dive",
-    "c658bf41-07c8-4794-bc38-76cc9d654b77": "Hotjar Deep-dive",
-    "610e8a38-5413-4278-88e9-bc95bc76b897": "Hotjar Deep-dive",
+    # Dasa_Hotjar → Hotjar
+    "f4604ed6-0b39-4cce-a3fd-25b80f6ebe73": "Hotjar",
+    "10f382fc-c76e-4452-b786-8cd2fdee0698": "Hotjar",
+    "98eaf6ea-097d-4878-a767-878fd5f8318d": "Hotjar",
+    "c658bf41-07c8-4794-bc38-76cc9d654b77": "Hotjar",
+    "610e8a38-5413-4278-88e9-bc95bc76b897": "Hotjar",
     # Dasa_Engajamento Médico → ux-research
     "a4d1141b-a7d3-4e28-9259-18c2095ceb80": "ux-research",
     "be256cf9-fd62-4272-8121-4e78f3864942": "ux-research",
