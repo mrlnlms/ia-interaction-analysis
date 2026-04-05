@@ -1537,6 +1537,21 @@ topic_type_map = {
     "mba-data-science": "study",
     "ufscar-ihc": "study",
     "research-project": "study",
+    # Secondaries sessoes 1-4 promovidos a topics
+    "portfolio-organization": "theme",
+    "research-plan": "learning",
+    "desk-research": "learning",
+    "heuristics-evaluation": "learning",
+    "data-visualization": "learning",
+    "research-analysis-discussions": "learning",
+    "business-design-research": "learning",
+    "MCA/PCA": "deep-dive",
+    "survey-critique": "learning",
+    "sensory-analysis": "learning",
+    "research-design": "learning",
+    "text-classification": "learning",
+    "claude-skills": "exploring-ideas",
+
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
@@ -1554,15 +1569,15 @@ topic_secondary = {
     # Hotjar
     "25e45075-4850-4a37-880e-bc6b4f5466a2": "Research Methods",  # "Hotjar for Social & Data Scientists"
     # Isomorphism and Mixed Methods
-    "f529ef97-8fa6-4e9f-b02b-44a80443fda6": "statistics",  # "Isomorfismo e Métodos Qualitativos"
-    "e6277982-18ea-4b1c-a2c1-ba40591361c7": "statistics",  # "Isomorfismo em Estatística"
+    "f529ef97-8fa6-4e9f-b02b-44a80443fda6": "Statistics",  # "Isomorfismo e Métodos Qualitativos"
+    "e6277982-18ea-4b1c-a2c1-ba40591361c7": "Statistics",  # "Isomorfismo em Estatística"
     # Estatistica_ESPM (TCC Mercado Pet group)
-    "45666ecc-83b8-4fd4-ae82-90dbed8a6137": "statistics",  # "Sampling Methods and Calculators"
-    "c023e9f2-8148-442b-b124-74088295bdcd": "statistics",  # "Survey Tools & Resources"
-    "062886de-a2fc-4231-9cc6-e33608a4dc39": "statistics",  # "Statistics Chat Laughter"
-    "9a642cf8-5934-486e-a7c5-56a001283275": "statistics",  # "Dúvidas sobre análise de dados"
-    "8c51a844-7de8-4bd3-8305-271bad892500": "statistics",  # "Aula sobre dúvidas e agradecimentos"
-    "45edbd8b-b2a3-4207-9728-2dccc5940252": "statistics",  # "Análise de Segmentação B2B"
+    "45666ecc-83b8-4fd4-ae82-90dbed8a6137": "Statistics",  # "Sampling Methods and Calculators"
+    "c023e9f2-8148-442b-b124-74088295bdcd": "Statistics",  # "Survey Tools & Resources"
+    "062886de-a2fc-4231-9cc6-e33608a4dc39": "Statistics",  # "Statistics Chat Laughter"
+    "9a642cf8-5934-486e-a7c5-56a001283275": "Statistics",  # "Dúvidas sobre análise de dados"
+    "8c51a844-7de8-4bd3-8305-271bad892500": "Statistics",  # "Aula sobre dúvidas e agradecimentos"
+    "45edbd8b-b2a3-4207-9728-2dccc5940252": "Statistics",  # "Análise de Segmentação B2B"
     # Questionário Review - TCC Mercado Pet
     "6f2b85ac-9c52-4d62-8ad9-e640739f8a06": "research-analysis-discussions",  # "Fluxo Avaliação Pet Shop"
     "65be30f8-d9da-475e-9a2a-92f52ef691d7": "research-analysis-discussions",  # "Pesquisa Satisfação Pet Shops"
@@ -1579,9 +1594,9 @@ topic_secondary = {
     "67df9409-9ea0-800c-982a-1317433b74d4": "business-design-research",  # "Business Model Café Ernesto"
     "68057729-ef08-800c-b437-c1a16bd7827e": "business-design-research",  # "Contribuições de Design Estratégico"
     # Math for Statistics
-    "27914568-21f1-446a-a39a-dca94ad5f5f8": "statistics",  # "Matemática básica para estatística"
-    "aa33e9aa-8515-4e83-8c94-bee2d4f473c3": "statistics",  # "Basic Math Before Linear Algebra"
-    "18618021-6468-4df5-a0e1-51d6d31b0b5b": "statistics",  # "Interpretação de Números Zero"
+    "27914568-21f1-446a-a39a-dca94ad5f5f8": "Statistics",  # "Matemática básica para estatística"
+    "aa33e9aa-8515-4e83-8c94-bee2d4f473c3": "Statistics",  # "Basic Math Before Linear Algebra"
+    "18618021-6468-4df5-a0e1-51d6d31b0b5b": "Statistics",  # "Interpretação de Números Zero"
     # Heatmap
     "67314c30-c654-800c-b8bd-6eb19bf2bc3c": "data-visualization",  # "História e Aplicações de Heatmaps"
     "673149e2-5f34-800c-8d6c-16c6d4a8e513": "data-visualization",  # "História dos Heatmaps"
@@ -1605,10 +1620,10 @@ topic_secondary = {
     "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "MCA/PCA",            # "Análises em Amostras Não Probabilísticas"
     "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "survey-critique",    # "Tipo de amostra: Não probabilística"
     # Probability Distributions
-    "03504566-0c2f-4a22-b595-8df8b5c0ad07": "statistics",        # "Probability distribution sources"
-    "5c9d1434-8bb7-4bd3-8b1a-6728de3e64fb": "statistics",        # "Probability distributions in ux research"
+    "03504566-0c2f-4a22-b595-8df8b5c0ad07": "Statistics",        # "Probability distribution sources"
+    "5c9d1434-8bb7-4bd3-8b1a-6728de3e64fb": "Statistics",        # "Probability distributions in ux research"
     # Scientific Methodology
-    "6a9ab089-011b-4b00-927e-3f915c3e85bd": "statistics",        # "Estatística Aplicada em Psicobiologia 2024"
+    "6a9ab089-011b-4b00-927e-3f915c3e85bd": "Statistics",        # "Estatística Aplicada em Psicobiologia 2024"
     # TCC MBA
     "b1c965d0-fa32-45ef-9bb0-de6c51a3b01a": "MCA",               # "Análise de Correspondência Múltipla"
     "8c5ba200-5e6d-4b2a-934a-548ff3c571cb": "MCA",               # "Interpretação de porcentagem do biplot"
@@ -1617,61 +1632,61 @@ topic_secondary = {
     "052b4b33-c7f6-4dd7-a895-32d659a8d6a7": "MCA",               # "Dicas ACM Segmentação"
     # MCA learning
     # Dasa - Classificação de Pesquisas
-    "644aeb59-3188-45fd-8242-38f46dedd93e": "research-methods",   # "Research Methodology Inference"
+    "644aeb59-3188-45fd-8242-38f46dedd93e": "Research Methods",   # "Research Methodology Inference"
     # Conjoint
-    "b3c9e595-b9b4-4259-a2f3-4de2dfba4f2e": "statistics",        # "Dúvidas sobre ferramenta Conjoint"
+    "b3c9e595-b9b4-4259-a2f3-4de2dfba4f2e": "Statistics",        # "Dúvidas sobre ferramenta Conjoint"
     # Basic Statistics
     "c15eb571-7f2b-445a-8acb-feee05995a71": "EDA",               # "Tabela 3 Vias Independência"
     # Estatistica_ESPM (mais 1)
-    "1e4a6a0c-5ba7-41c2-96c1-a346eb75e530": "statistics",        # "Creating Statistical Problems"
+    "1e4a6a0c-5ba7-41c2-96c1-a346eb75e530": "Statistics",        # "Creating Statistical Problems"
     # Word Association Test
     "cc2da8ac-1fb5-4df9-bdfe-28385124b5d5": "sensory-analysis",  # "Associação livre teste"
     # Conjoint (grunt-work)
-    "cfe8434f-0e27-4096-bfa3-83ead0c8791d": "grunt-work",        # "Academic Resources on Marketing"
+    "cfe8434f-0e27-4096-bfa3-83ead0c8791d": "Grunt Work",        # "Academic Resources on Marketing"
     # Scientific Methodology (mais 2)
-    "1856b846-8818-489e-a1b2-4f5b4189ee31": "statistics",        # "Market Research Tools"
-    "48621657-dbea-4819-8713-e1dd621c6635": "statistics",        # "Lógica: Indução, Dedução, Abdução"
+    "1856b846-8818-489e-a1b2-4f5b4189ee31": "Statistics",        # "Market Research Tools"
+    "48621657-dbea-4819-8713-e1dd621c6635": "Statistics",        # "Lógica: Indução, Dedução, Abdução"
     # Lean Analytics
-    "3553976c-7f28-43d9-9294-25057e608ee8": "statistics",        # "Ratio Metrics in Finance"
+    "3553976c-7f28-43d9-9294-25057e608ee8": "Statistics",        # "Ratio Metrics in Finance"
     # Basic Statistics (mais 1)
     "449975d7-23fc-428f-a3f0-bcffe07803e5": "EDA",               # "Three-Way Tables Analysis"
     # Goomer - Pesquisa de Lojas
     "92510451-03fd-4e38-9953-7ac4d232d2b0": "EDA",               # "Estatísticas Descritivas e Testes"
     # Psicologia Social
-    "578ba3da-e5a6-435e-b6ef-b24534ce9cfd": "psychology",        # "Psicologia Social Fundacional"
+    "578ba3da-e5a6-435e-b6ef-b24534ce9cfd": "Psicologia",        # "Psicologia Social Fundacional"
     # Scientific Methodology (mais 1)
     "6d464f08-5198-47e9-8447-34cef9c7068b": "research-design",   # "Pesquisa UX e Marketing"
     # MCA (mais 2)
-    "3f26ef4e-d19d-4f49-8310-235b0790e007": "UX-research",       # "Análise de UX e Mercado"
+    "3f26ef4e-d19d-4f49-8310-235b0790e007": "UX Research",       # "Análise de UX e Mercado"
     "5e12bbb0-f8a2-4834-92ed-710e0a191f9f": "text-classification",  # "Classificação Automática de Feedbacks"
     # Bayesian Inference
-    "ca605b02-f5ed-46e3-b3ec-b6c397563447": "statistics",        # "Inferência Bayesiana na UX"
-    "ce40c91c-b700-4277-bc00-3f528b492b59": "statistics",        # "Teoria de Bayes UX"
+    "ca605b02-f5ed-46e3-b3ec-b6c397563447": "Statistics",        # "Inferência Bayesiana na UX"
+    "ce40c91c-b700-4277-bc00-3f528b492b59": "Statistics",        # "Teoria de Bayes UX"
     # Regression and Factor Analysis
-    "151bff84-1ba4-4611-9ec1-5fd6c25764bd": "statistics",        # "Análise Wald de regressão"
-    "e3050f37-eb02-4243-a06d-f723893243e9": "statistics",        # "Reg. e Fator: Explicação Criança"
-    "723082e3-88bc-4682-a044-462093f445c7": "statistics",        # "Regressão vs Análise Fatorial"
+    "151bff84-1ba4-4611-9ec1-5fd6c25764bd": "Statistics",        # "Análise Wald de regressão"
+    "e3050f37-eb02-4243-a06d-f723893243e9": "Statistics",        # "Reg. e Fator: Explicação Criança"
+    "723082e3-88bc-4682-a044-462093f445c7": "Statistics",        # "Regressão vs Análise Fatorial"
     # Multiple Response Analysis
-    "4080070a-9cec-434e-a764-e68c21cfc738": "statistics",        # "Análise de múltipla escolha"
+    "4080070a-9cec-434e-a764-e68c21cfc738": "Statistics",        # "Análise de múltipla escolha"
     # Data Cleaning
-    "03d4c5a9-01c1-4243-876f-4661356bb2a2": "statistics",        # "Tratamento de Dados Ausentes"
+    "03d4c5a9-01c1-4243-876f-4661356bb2a2": "Statistics",        # "Tratamento de Dados Ausentes"
     # Small Sample UX
     "b3c1c1fa-0169-473f-a337-fac39a243680": "Amostragem",        # "Small Sample UX Validity"
     # Usability Testing
-    "2c360e73-1503-4597-bc53-ee191c8ec39c": "research-methods",  # "Estudos Formativos e Sumativos"
-    "189b0c91-c326-421f-ab4e-f45e0bebe796": "statistics",        # "Tempo de tarefa em protótipo"
+    "2c360e73-1503-4597-bc53-ee191c8ec39c": "Research Methods",  # "Estudos Formativos e Sumativos"
+    "189b0c91-c326-421f-ab4e-f45e0bebe796": "Statistics",        # "Tempo de tarefa em protótipo"
     # UX Metrics
-    "91563983-d067-4290-b717-990e1e69cf28": "statistics",        # "Estatísticas SUS e UMUX-Lite"
-    "65566a9e-440b-465f-8abb-ef12bd131866": "statistics",        # "Método de Alocação de Pontos"
+    "91563983-d067-4290-b717-990e1e69cf28": "Statistics",        # "Estatísticas SUS e UMUX-Lite"
+    "65566a9e-440b-465f-8abb-ef12bd131866": "Statistics",        # "Método de Alocação de Pontos"
     # Kano Model
-    "67253d3b-d524-800c-8eea-5bc4b25a3696": "research-methods",  # "Modelo de Kano e Estatística"
+    "67253d3b-d524-800c-8eea-5bc4b25a3696": "Research Methods",  # "Modelo de Kano e Estatística"
     # GSheets Frequency Tables
-    "3f9e8b5c-10fc-417f-b956-789fcde87e29": "basic-statistics",  # "Dynamic frequency table in Google Sheets"
+    "3f9e8b5c-10fc-417f-b956-789fcde87e29": "Basic Statistics",  # "Dynamic frequency table in Google Sheets"
     # EDA
-    "6813800f-8569-4402-9356-7b12e2e5ba60": "statistics",         # "Explorando dados de pesquisa"
+    "6813800f-8569-4402-9356-7b12e2e5ba60": "Statistics",         # "Explorando dados de pesquisa"
     # MCA learning
-    "7e98285d-2954-4502-9e3d-12395846b938": "statistics",         # "ACM: Análise de Correspondência"
-    "70329d53-ed4c-4212-a33c-5e95f9878ac2": "statistics",         # "Interview Data MCA Guide"
+    "7e98285d-2954-4502-9e3d-12395846b938": "Statistics",         # "ACM: Análise de Correspondência"
+    "70329d53-ed4c-4212-a33c-5e95f9878ac2": "Statistics",         # "Interview Data MCA Guide"
     # Sicredi — conversas MCA do project_group Sicredi
     "67f59c5e-77d0-800c-be0f-150cba3a711c": "MCA",               # "Conversão de datas MCA"
     "67f6c492-1944-800c-9147-9289fd4ef8a3": "MCA",               # "Documentação Projeto ACM PJ"
@@ -1781,56 +1796,56 @@ topic_secondary = {
     # Youtube_Gemini Skill
     "51556595-0bd0-46f3-9bf1-34785d472ddd": "claude-skills",     # "radiant-crafting-bubble"
     # obsidian-e2e-visual-test-kit
-    "a259300e-932c-4607-869d-d96b8cec11a8": "obsidian-qualia-coding",  # "lovely-floating-widget"
+    "a259300e-932c-4607-869d-d96b8cec11a8": "Obsidian Qualia Coding",  # "lovely-floating-widget"
     # Obsidian Qualia Coding, Obsidian Mirror Plugin
-    "566f7b1f-267f-450e-9258-8091d15dcadf": "notion-projects",   # "soft-zooming-book"
+    "566f7b1f-267f-450e-9258-8091d15dcadf": "Notion Projects",   # "soft-zooming-book"
     "e4791747-c4c1-4c19-8394-54ed75991f61": "git-archaeologist",  # "tingly-sleeping-mango"
 
     # === DASA — secondaries ===
     # Dasa_Nav Pro → ux-research
-    "755165d8-852e-427b-ac05-57a5ff86f3f0": "ux-research",
-    "f6c05ae4-7ab2-45b4-9bf7-530cde5a0dbb": "ux-research",
-    "d643dc3b-a0ef-46f8-9485-be213a667e03": "ux-research",
-    "f3753f77-c495-4b7a-b7c7-a590d0ac2ddf": "ux-research",
-    "16be6fb1-5322-49dc-8de3-62f689ebcd35": "ux-research",
-    "7afc7639-5012-4659-9f23-3ef7d9d2a3b8": "ux-research",
-    "be72ecf2-92a1-40fb-922f-2e16b7eff0ce": "ux-research",
-    "60b6c869-47e1-45ed-b90d-2ebf0be08c0c": "ux-research",
-    "41c9e2dd-28ba-4cd0-95a5-b7b329e24944": "ux-research",
-    "6d315803-8341-4cad-9c65-9bb29d7c0ecf": "ux-research",
-    "36873d53-b9f1-40cd-b880-ae1460488f7a": "ux-research",
-    "4dc2978a-3bdc-42a3-b173-24fa80bc3db7": "ux-research",
-    "efa66505-836c-4367-bcb4-704375425825": "ux-research",
-    "3c72bafc-c9ab-4b6b-ab25-5621010372f1": "ux-research",
+    "755165d8-852e-427b-ac05-57a5ff86f3f0": "UX Research",
+    "f6c05ae4-7ab2-45b4-9bf7-530cde5a0dbb": "UX Research",
+    "d643dc3b-a0ef-46f8-9485-be213a667e03": "UX Research",
+    "f3753f77-c495-4b7a-b7c7-a590d0ac2ddf": "UX Research",
+    "16be6fb1-5322-49dc-8de3-62f689ebcd35": "UX Research",
+    "7afc7639-5012-4659-9f23-3ef7d9d2a3b8": "UX Research",
+    "be72ecf2-92a1-40fb-922f-2e16b7eff0ce": "UX Research",
+    "60b6c869-47e1-45ed-b90d-2ebf0be08c0c": "UX Research",
+    "41c9e2dd-28ba-4cd0-95a5-b7b329e24944": "UX Research",
+    "6d315803-8341-4cad-9c65-9bb29d7c0ecf": "UX Research",
+    "36873d53-b9f1-40cd-b880-ae1460488f7a": "UX Research",
+    "4dc2978a-3bdc-42a3-b173-24fa80bc3db7": "UX Research",
+    "efa66505-836c-4367-bcb4-704375425825": "UX Research",
+    "3c72bafc-c9ab-4b6b-ab25-5621010372f1": "UX Research",
     # Dasa_Notificações → ux-research
-    "9b4d9040-e0a7-47fb-9278-44330f664473": "ux-research",
-    "d9ade5dd-a72d-441e-8d7c-8e21a23ef404": "ux-research",
-    "94ed16df-4251-4b9d-9fa1-9d4817bc0987": "ux-research",
-    "19d27fe2-9c6c-4be2-9592-a633d0342f83": "ux-research",
-    "a6d53892-c10f-484c-9815-ddee56dd53ec": "ux-research",
-    "100a085b-0696-470f-a4f5-1c54530d50db": "ux-research",
-    "cf6a9159-aa6a-42c8-923c-0cda7ee133cb": "ux-research",
+    "9b4d9040-e0a7-47fb-9278-44330f664473": "UX Research",
+    "d9ade5dd-a72d-441e-8d7c-8e21a23ef404": "UX Research",
+    "94ed16df-4251-4b9d-9fa1-9d4817bc0987": "UX Research",
+    "19d27fe2-9c6c-4be2-9592-a633d0342f83": "UX Research",
+    "a6d53892-c10f-484c-9815-ddee56dd53ec": "UX Research",
+    "100a085b-0696-470f-a4f5-1c54530d50db": "UX Research",
+    "cf6a9159-aa6a-42c8-923c-0cda7ee133cb": "UX Research",
     # Dasa_UX Roadmap → ux-research
-    "14335754-12e0-44c3-965c-3772064926c6": "ux-research",
-    "a30f1d62-45d0-42f7-85a4-862957c25335": "ux-research",
-    "4fb28c47-4541-46bc-a931-58f29138b957": "ux-research",
-    "10801ae8-5637-4fb4-82be-d28dc88e6199": "ux-research",
-    "2c6993fc-12cf-4d0a-abf4-406a411b56fb": "ux-research",
-    "d3d439ac-f364-4194-9d05-ec4546431cd2": "ux-research",
-    "cb0a2644-5ba2-43c1-8bcf-820a4283303c": "ux-research",
-    "57490df1-c712-4f44-bfd8-6f74d64013c1": "ux-research",
-    "89cc3aa5-d5cc-4be8-95d5-8252dd65afd1": "ux-research",
-    "31c58f20-e35e-4637-b989-2feed15dd201": "ux-research",
-    "3d7a13d9-2740-4499-8805-a81ab13356cd": "ux-research",
-    "b3069239-71d6-4c62-92b6-af48019529b6": "ux-research",
-    "a0567cfe-3fa5-42f8-9969-0cd197f1c1b2": "ux-research",
-    "356730ea-5c18-4eec-9660-61e8630bcd73": "ux-research",
-    "2c5af271-7e77-47b7-92ef-0a7a11210744": "ux-research",
-    "9832be48-187e-4e83-b1b1-52d7aa186a04": "ux-research",
-    "670efa03-508c-4276-9742-a72d6074d17e": "ux-research",
-    "d0e828df-21a4-400f-a490-12c9c9bff471": "ux-research",
-    "4bb61733-ace8-4b1c-9f1c-e76cf32b56b5": "ux-research",
-    "1d062e69-678a-45f9-8f8e-5035b8052271": "ux-research",
+    "14335754-12e0-44c3-965c-3772064926c6": "UX Research",
+    "a30f1d62-45d0-42f7-85a4-862957c25335": "UX Research",
+    "4fb28c47-4541-46bc-a931-58f29138b957": "UX Research",
+    "10801ae8-5637-4fb4-82be-d28dc88e6199": "UX Research",
+    "2c6993fc-12cf-4d0a-abf4-406a411b56fb": "UX Research",
+    "d3d439ac-f364-4194-9d05-ec4546431cd2": "UX Research",
+    "cb0a2644-5ba2-43c1-8bcf-820a4283303c": "UX Research",
+    "57490df1-c712-4f44-bfd8-6f74d64013c1": "UX Research",
+    "89cc3aa5-d5cc-4be8-95d5-8252dd65afd1": "UX Research",
+    "31c58f20-e35e-4637-b989-2feed15dd201": "UX Research",
+    "3d7a13d9-2740-4499-8805-a81ab13356cd": "UX Research",
+    "b3069239-71d6-4c62-92b6-af48019529b6": "UX Research",
+    "a0567cfe-3fa5-42f8-9969-0cd197f1c1b2": "UX Research",
+    "356730ea-5c18-4eec-9660-61e8630bcd73": "UX Research",
+    "2c5af271-7e77-47b7-92ef-0a7a11210744": "UX Research",
+    "9832be48-187e-4e83-b1b1-52d7aa186a04": "UX Research",
+    "670efa03-508c-4276-9742-a72d6074d17e": "UX Research",
+    "d0e828df-21a4-400f-a490-12c9c9bff471": "UX Research",
+    "4bb61733-ace8-4b1c-9f1c-e76cf32b56b5": "UX Research",
+    "1d062e69-678a-45f9-8f8e-5035b8052271": "UX Research",
     # Dasa_Hotjar → Hotjar
     "f4604ed6-0b39-4cce-a3fd-25b80f6ebe73": "Hotjar",
     "10f382fc-c76e-4452-b786-8cd2fdee0698": "Hotjar",
@@ -1838,43 +1853,43 @@ topic_secondary = {
     "c658bf41-07c8-4794-bc38-76cc9d654b77": "Hotjar",
     "610e8a38-5413-4278-88e9-bc95bc76b897": "Hotjar",
     # Dasa_Engajamento Médico → ux-research
-    "a4d1141b-a7d3-4e28-9259-18c2095ceb80": "ux-research",
-    "be256cf9-fd62-4272-8121-4e78f3864942": "ux-research",
-    "8a118e19-0e34-47af-882d-df946549edc8": "ux-research",
-    "72350564-16d9-4ed4-a9d0-b0610c188f31": "ux-research",
-    "584d0ad1-6c80-431b-af8c-4db952278ecf": "ux-research",
-    "8ef766c8-810a-45d0-8fa4-a35c3a51f1e8": "ux-research",
-    "f5c9d020-6766-4db8-9292-29f8e9fce3b7": "ux-research",
+    "a4d1141b-a7d3-4e28-9259-18c2095ceb80": "UX Research",
+    "be256cf9-fd62-4272-8121-4e78f3864942": "UX Research",
+    "8a118e19-0e34-47af-882d-df946549edc8": "UX Research",
+    "72350564-16d9-4ed4-a9d0-b0610c188f31": "UX Research",
+    "584d0ad1-6c80-431b-af8c-4db952278ecf": "UX Research",
+    "8ef766c8-810a-45d0-8fa4-a35c3a51f1e8": "UX Research",
+    "f5c9d020-6766-4db8-9292-29f8e9fce3b7": "UX Research",
     # Dasa_Labels → ux-research
-    "ee1a28a0-c96b-4954-ad9b-79d854d79962": "ux-research",
-    "119f2f8c-e055-4b26-ad56-7c1c81965ee0": "ux-research",
-    "80cbbab2-8e49-48e3-a2b5-6180abd85adc": "ux-research",
-    "142c1822-ce47-425f-8a52-9c2b691b78a9": "ux-research",
-    "ca38ad8e-0b20-437c-8b39-06e2bfd0cdf4": "ux-research",
-    "4635d115-b8ad-4d3d-8b7d-dfae8510e31e": "ux-research",
-    "7de235e6-a06a-4a9d-a379-a37d80d2649d": "ux-research",
-    "a9ffff16-0b9a-46ba-9529-be0068485288": "ux-research",
-    "5fc03392-faf6-4dba-947e-43236af689bf": "ux-research",
-    "79e11fb3-809e-4f35-941e-e160fa22728c": "ux-research",
-    "c16f60c7-443d-473d-a945-4a368e242ae4": "ux-research",
-    "21cf0ac4-de44-479d-b503-c0101a488740": "ux-research",
-    "a95ae6eb-4755-4140-a44b-e6e3e62c11b8": "ux-research",
-    "925ffcee-b304-4fd5-a103-89fe516b35a1": "ux-research",
+    "ee1a28a0-c96b-4954-ad9b-79d854d79962": "UX Research",
+    "119f2f8c-e055-4b26-ad56-7c1c81965ee0": "UX Research",
+    "80cbbab2-8e49-48e3-a2b5-6180abd85adc": "UX Research",
+    "142c1822-ce47-425f-8a52-9c2b691b78a9": "UX Research",
+    "ca38ad8e-0b20-437c-8b39-06e2bfd0cdf4": "UX Research",
+    "4635d115-b8ad-4d3d-8b7d-dfae8510e31e": "UX Research",
+    "7de235e6-a06a-4a9d-a379-a37d80d2649d": "UX Research",
+    "a9ffff16-0b9a-46ba-9529-be0068485288": "UX Research",
+    "5fc03392-faf6-4dba-947e-43236af689bf": "UX Research",
+    "79e11fb3-809e-4f35-941e-e160fa22728c": "UX Research",
+    "c16f60c7-443d-473d-a945-4a368e242ae4": "UX Research",
+    "21cf0ac4-de44-479d-b503-c0101a488740": "UX Research",
+    "a95ae6eb-4755-4140-a44b-e6e3e62c11b8": "UX Research",
+    "925ffcee-b304-4fd5-a103-89fe516b35a1": "UX Research",
     # Dasa_Painel Médico → ux-research
-    "207d8583-2c59-40c9-8dc3-85b24d9fac2d": "ux-research",
-    "4efb3f7b-0ed4-4371-9a0d-419e7adb28e9": "ux-research",
-    "9f521ccb-5a8f-4a13-ad80-394404b8c47a": "ux-research",
-    "689db0a4-12f0-4a73-8094-752d198056dd": "ux-research",
-    "8a96e9ba-7157-44db-a72c-58cd9ff2ea06": "ux-research",
-    "42676911-9292-4852-b57e-8530d3ec0677": "ux-research",
-    "7baaaeed-8a60-4731-83e6-34589c0288d9": "ux-research",
-    "3269cd86-94ee-4985-b8a0-5fe19a8a1bbe": "ux-research",
-    "584125d9-aad3-44e5-acb5-020e083544cf": "ux-research",
-    "b2cbfb31-e7fb-44cb-ba6a-d4688df935f4": "ux-research",
-    "2c11fa11-9843-402d-b81f-ad5f5099528d": "ux-research",
-    "824470b2-e291-48ed-b59b-7ebba170c418": "ux-research",
-    "1faf7934-b8b0-4fc8-a520-8779f62761aa": "ux-research",
-    "6acf8099-b589-47f9-b8f3-5430cd8d2f31": "ux-research",
+    "207d8583-2c59-40c9-8dc3-85b24d9fac2d": "UX Research",
+    "4efb3f7b-0ed4-4371-9a0d-419e7adb28e9": "UX Research",
+    "9f521ccb-5a8f-4a13-ad80-394404b8c47a": "UX Research",
+    "689db0a4-12f0-4a73-8094-752d198056dd": "UX Research",
+    "8a96e9ba-7157-44db-a72c-58cd9ff2ea06": "UX Research",
+    "42676911-9292-4852-b57e-8530d3ec0677": "UX Research",
+    "7baaaeed-8a60-4731-83e6-34589c0288d9": "UX Research",
+    "3269cd86-94ee-4985-b8a0-5fe19a8a1bbe": "UX Research",
+    "584125d9-aad3-44e5-acb5-020e083544cf": "UX Research",
+    "b2cbfb31-e7fb-44cb-ba6a-d4688df935f4": "UX Research",
+    "2c11fa11-9843-402d-b81f-ad5f5099528d": "UX Research",
+    "824470b2-e291-48ed-b59b-7ebba170c418": "UX Research",
+    "1faf7934-b8b0-4fc8-a520-8779f62761aa": "UX Research",
+    "6acf8099-b589-47f9-b8f3-5430cd8d2f31": "UX Research",
     # Dasa_PDI — sem secondary
 
     # === PORTFOLIO — secondaries PKM (organização pastas) → Notion Projects ===
@@ -1902,11 +1917,11 @@ topic_secondary = {
     # Figma Plugin — sem secondary
     # DaVinci Resolve — sem secondary
     "48880d45-9ae8-4c56-9049-a792ff2a45b2": "dev",
-    "79eb4749-7172-44ac-82b8-3e0ece4ded38": "pkm",
+    "79eb4749-7172-44ac-82b8-3e0ece4ded38": "PKM",
     "fc1e2984-0e43-4357-84ce-b251e13738a4": "dev",
     "3f927d19-ec27-4a8b-866a-ceb717a54d2b": "dev",
     "658329bd-0228-4ea0-b092-e8d27281af1b": "dev",
-    "96a694ba-c12d-4c64-9703-4290a14d9039": "ux-research",
+    "96a694ba-c12d-4c64-9703-4290a14d9039": "UX Research",
     # Compilation Video — sem secondary
     # Youtube Video — sem secondary
     # Newsletter UX (Dicas resenhas) — sem secondary
@@ -1917,7 +1932,7 @@ topic_secondary = {
     "df1f4953-a373-4f2d-a0dd-8d1c595da239": "Notion Projects",
     "a823bfa7-469e-4e1d-ae9c-10b9493aedba": "portfolio-organization",
     "e52702f8-e03d-4c08-8437-e5b3aa4b874b": "portfolio-organization",
-    "b8dcead9-0320-46bb-9ebe-833de6ea666d": "ux-research",
+    "b8dcead9-0320-46bb-9ebe-833de6ea666d": "UX Research",
     "67157047-e8d0-800c-b3ec-ae12a4e27e40": "dev",
     "67f1c867-9ab4-800c-b62e-827aadeee8ac": "GT Mixed Analysis",
     "67f3e37f-6eb0-800c-b6e1-e3421f163f13": "dev",
@@ -1926,37 +1941,37 @@ topic_secondary = {
     "d36638cf-6cd3-49eb-8772-ee0f17257710": "portfolio-organization",
     # Newsletter UX — sem secondary
     # === PORTFOLIO — secondaries misc KM ===
-    "2cf78699-0445-4692-96b1-2f961094e915": "learning",
+    "2cf78699-0445-4692-96b1-2f961094e915": "Learning",
     "44ceddc6-b1d1-4cc8-8c21-4253362ead9a": "dev",
     "858a9bdd-b16e-4038-9406-bafcec34e9e6": "portfolio-organization",
     "79231dbb-0d45-4309-8482-0adb827e4359": "dev",
     # === PORTFOLIO — secondaries projetos/portfolio reclassificados ===
-    "9e6de1ac-4df0-4e21-8a1a-50c5f017de33": "learning",
+    "9e6de1ac-4df0-4e21-8a1a-50c5f017de33": "Learning",
     "464685c8-4377-4417-a434-e3154d73b3a6": "Notion Projects",
-    "d5d8005a-09fe-454b-8c7f-49b81671c427": "pkm",
-    "c256339e-b38a-4ac5-9cac-8f066592766c": "pkm",
+    "d5d8005a-09fe-454b-8c7f-49b81671c427": "PKM",
+    "c256339e-b38a-4ac5-9cac-8f066592766c": "PKM",
     # === PORTFOLIO — secondaries PKM (tradução/termos) ===
     "fd1fd07c-952e-4c03-bd15-a4f22b1fd26e": "portfolio-organization",
-    "c29a1750-f0aa-48f8-9faf-03c854e50860": "pkm",
+    "c29a1750-f0aa-48f8-9faf-03c854e50860": "PKM",
     "c5ca7aef-93b2-4183-905b-deba11e95b06": "portfolio-organization",
-    "931f877c-5a61-4534-b189-8d1d20a904a9": "learning",
+    "931f877c-5a61-4534-b189-8d1d20a904a9": "Learning",
     "a6f9d933-126a-4b6a-aec3-6e7636ede10c": "portfolio-organization",
-    "f9f54bcc-129e-4289-b418-4579df8a6cde": "pkm",
-    "516c8ed9-f078-405c-bcb0-0a685d91d247": "learning",
+    "f9f54bcc-129e-4289-b418-4579df8a6cde": "PKM",
+    "516c8ed9-f078-405c-bcb0-0a685d91d247": "Learning",
     "5013cfcd-4283-4670-8c71-66c770368fe1": "Notion Projects",
 
     # === PORTFOLIO — secondaries Obsidian Mirror Plugin (pkm) ===
-    "0b6d5660-b2ea-4a2e-9415-ee7ffdcf574f": "pkm",
-    "698c5b8d-44f2-48cf-b70b-242f79fa68b8": "pkm",
-    "457d2544-f680-41f0-828f-2e6d2e114828": "pkm",
-    "938bebd6-d8e5-42c0-8fb4-bce0319c1ace": "pkm",
-    "a7b627b6-77a5-474e-af81-fda6be132ead": "pkm",
-    "5d2875aa-f6c9-420e-a35a-dcb944641e34": "pkm",
-    "7fede63e-f88c-4d19-a7f7-d173037104b7": "pkm",
-    "278fed45-fa6d-4d5d-97c3-4e7589665611": "pkm",
-    "95be99bc-0dd6-4feb-8be9-10d164a7f413": "pkm",
-    "2bc171c4-83f4-41f6-8d5f-8bad6fad57e4": "pkm",
-    "3ddb4c71-1c05-4d1f-ace8-c0518b521410": "pkm",
+    "0b6d5660-b2ea-4a2e-9415-ee7ffdcf574f": "PKM",
+    "698c5b8d-44f2-48cf-b70b-242f79fa68b8": "PKM",
+    "457d2544-f680-41f0-828f-2e6d2e114828": "PKM",
+    "938bebd6-d8e5-42c0-8fb4-bce0319c1ace": "PKM",
+    "a7b627b6-77a5-474e-af81-fda6be132ead": "PKM",
+    "5d2875aa-f6c9-420e-a35a-dcb944641e34": "PKM",
+    "7fede63e-f88c-4d19-a7f7-d173037104b7": "PKM",
+    "278fed45-fa6d-4d5d-97c3-4e7589665611": "PKM",
+    "95be99bc-0dd6-4feb-8be9-10d164a7f413": "PKM",
+    "2bc171c4-83f4-41f6-8d5f-8bad6fad57e4": "PKM",
+    "3ddb4c71-1c05-4d1f-ace8-c0518b521410": "PKM",
     # Notion Projects (carreira) → portfolio-organization
     "76649644-b142-4b67-9079-57b305bb45e3": "portfolio-organization",
     "a1dde210-87f9-4971-9a93-6dbe777cf9c7": "portfolio-organization",
@@ -1970,7 +1985,7 @@ topic_secondary = {
     "a5d5e3e7-0022-48c3-b346-94c7411896ca": "Amostragem",
     "d05d0b1a-db4c-4a45-9442-43f77e4a8e45": "Amostragem",
     # ICP → ux-research
-    "2c91b3c7-dd58-433b-8d65-136eab06c2ab": "ux-research",
+    "2c91b3c7-dd58-433b-8d65-136eab06c2ab": "UX Research",
     # TCC MBA → MCA
     "32cc6555-f93d-4c96-a6f0-c77ba7579e13": "MCA",
 
