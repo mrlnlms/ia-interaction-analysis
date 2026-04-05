@@ -272,7 +272,9 @@ Apos a classificacao completa, revisao dos topics que estavam como buckets gener
 
 ### Estado final — rodada 2 completa
 
-**39 groups dissecados (38 originais + Academics como grupo separado). 78 topics distintos. ~533 topic assignments explicitos.** Conversas sem topic explicito herdam `topic = project_group` por default.
+**39 groups dissecados (38 originais + Academics como grupo separado). 146 topics no vocabulário unificado (topics + secondaries). ~533 topic assignments explicitos.** Conversas sem topic explicito herdam `topic = project_group` por default.
+
+Normalização final: todos os valores de `topic_secondary` foram promovidos ao vocabulário de topics (`topic_type_map`). O secondary é uma relação entre topics — ambos os campos usam o mesmo vocabulário controlado. 9 merges de duplicatas (ex: `estapar` → `Estapar`, `job-search` → `Job Search`), 15 secondaries promovidos a topics.
 
 Distribuicao por topic_type:
 - **project** (180 convs, 9 topics): renderYAML, Mirror Plugin, Qualia Coding, DataLab GAS, Briefing, etc.

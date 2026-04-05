@@ -1521,6 +1521,22 @@ topic_type_map = {
     "SENAC Teaching": "theme",
     "Job Search": "theme",
     "Meiuca": "theme",
+    # Secondaries promovidos a topics (sessao 5)
+    "dev": "grunt-work",
+    "/insights": "exploration",
+    "trash": "grunt-work",
+    "ufscar-condicao-humana": "study",
+    "documentation": "grunt-work",
+    "career-development": "theme",
+    "git-archaeologist": "exploring-ideas",
+    "data-analysis": "exploration",
+    "Estapar, MCA": "deep-dive",
+    "telemetry-exploration": "exploration",
+    "synthetic-market-research": "exploring-ideas",
+    "whatsapp-ds": "project",
+    "mba-data-science": "study",
+    "ufscar-ihc": "study",
+    "research-project": "study",
 }
 
 # --- Topic secundario (opcional) — so preenche quando a conversa tem duas dimensoes ---
