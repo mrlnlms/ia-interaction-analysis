@@ -642,7 +642,7 @@ group_type_map = {
     "Indrive Try": "projeto",
     "Estapar": "projeto",
     "Print Meiuca": "projeto",
-    "Whatsapp Interaction": "projeto",
+    "Whatsapp Interaction": "project",
     "Unimed Meiuca": "projeto",
     "AI Interaction Analysis": "projeto",
     "GT Mixed Analysis": "tema",
@@ -1376,7 +1376,7 @@ topic_assignments = {
 # --- Tipagem dos topics (natureza semantica de cada topic) ---
 topic_type_map = {
     # Smiles, Whatsapp Interaction
-    "Whatsapp Interaction": "projeto",
+    "Whatsapp Interaction": "project",
     "Smiles Research": "research-analysis-discussions",
     # TCC Mercado Pet
     "Estatistica_ESPM": "learning",
@@ -1530,7 +1530,6 @@ topic_type_map = {
     "career-development": "theme",
     "git-archaeologist": "exploring-ideas",
     "data-analysis": "exploration",
-    "Estapar, MCA": "deep-dive",
     "telemetry-exploration": "exploration",
     "synthetic-market-research": "exploring-ideas",
     "mba-data-science": "study",
@@ -1542,7 +1541,6 @@ topic_type_map = {
     "heuristics-evaluation": "learning",
     "data-visualization": "learning",
     "research-analysis-discussions": "learning",
-    "MCA/PCA": "deep-dive",
     "sensory-analysis": "learning",
     "text-classification": "learning",
     "claude-skills": "exploring-ideas",
@@ -1612,7 +1610,7 @@ topic_secondary = {
     "75b18ae0-ce28-4ac4-a98f-011a3bb8529e": "Research Planning",       # "Amostra por conveniência"
     "adf293f3-b8d4-4fff-9770-fbacfe3d3b17": "Amostragem",          # "Limite de Amostragem Hotjar"
     # Amostragem (learning)
-    "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "MCA/PCA",            # "Análises em Amostras Não Probabilísticas"
+    "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "MCA",            # "Análises em Amostras Não Probabilísticas"
     "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "Questionário Review - TCC Mercado Pet",    # "Tipo de amostra: Não probabilística"
     # Probability Distributions
     "03504566-0c2f-4a22-b595-8df8b5c0ad07": "Statistics",        # "Probability distribution sources"
@@ -2088,10 +2086,10 @@ topic_secondary["68252a69-c6a4-800c-aba5-77e83c42eb0c"] = "Estapar"
 topic_secondary["6824e011-131c-800c-91ba-cfa2311f86e2"] = "Estapar"
 
 # === SICREDI, GT MIXED ANALYSIS (3 convs — multi-membership) ===
-topic_assignments["680bad40-631c-800c-908d-f8124bf2f680"] = "GT Mixed Analysis"                    # "Coocorrência vs ACM"
+topic_assignments["680bad40-631c-800c-908d-f8124bf2f680"] = "MCA"                                  # "Coocorrência vs ACM"
 topic_assignments["683ae97c-c6e4-800c-9279-90658f54fbf4"] = "Sicredi - Territórios de Experiência" # "Resultados Territórios de Experiência"
 topic_assignments["683cccc1-ec20-800c-8f51-e5d96839de25"] = "Sicredi - Portfolio Case"              # "Avaliação crítica EITA.md"
-topic_secondary["680bad40-631c-800c-908d-f8124bf2f680"] = "Estapar, MCA"
+topic_secondary["680bad40-631c-800c-908d-f8124bf2f680"] = "Sicredi - Territórios de Experiência"
 topic_secondary["683ae97c-c6e4-800c-9279-90658f54fbf4"] = "MCA"
 topic_secondary["683cccc1-ec20-800c-8f51-e5d96839de25"] = "documentation"
 
