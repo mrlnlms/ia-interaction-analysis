@@ -1,6 +1,6 @@
 # Backlog do Projeto
 
-Estado em 04/abr/2026 (sessao 5 dissecacao). Atualizar conforme itens forem concluidos.
+Estado em 05/abr/2026 (sessao 5 dissecacao + normalizacao). Atualizar conforme itens forem concluidos.
 
 ---
 
@@ -67,8 +67,8 @@ Dois tipos de enrichment com arquiteturas diferentes:
 **Curado** (decisao humana, persiste em `data/curated/`, NUNCA sobrescrito pelo pipeline):
 - [ ] **topic_id** — agrupar conversas que sao continuacao do mesmo assunto em chats diferentes. Hipotese: fragmentacao por limite de contexto — usuario copia trecho final pra novo chat. Detectavel via: mesmo tema no titulo + criacao sequencial + primeiro prompt contem trecho de resposta anterior. Nota: Claude Code com 1M de contexto mudou essa dinamica — comparar pre e pos.
 - [x] **project_group — rodada 1** — 34 groups cross-plataforma mapeados manualmente a partir de 5 fontes (Claude.ai, ChatGPT, Claude Code, Codex, Gemini CLI). 166 mapeamentos individuais. Cobertura de project_group: 60.8% (1.944 de 3.198 conversas human_ai). Notebook: `notebooks/enrichment/04-project-enrichment.qmd`. Doc: `docs/research/project-enrichment-process.md`.
-- [x] **project_group — rodada 2 (completa, 39 groups dissecados, 78 topics, ~533 assignments)** — dissecacao de groups: atribuir `topic`, `topic_type` e opcionalmente `topic_secondary` a cada conversa dentro dos project_groups. Hierarquia: `group_type → project_group → topic (topic_type, [topic_secondary]) → conversations`. 5 sessoes (02-04/abr/2026). Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`. Doc de processo: `docs/research/processo-dissecacao-topics.md`.
-- [ ] **Revisao geral das categorias** — validar os 78 topics antes de avancar pra rodada 3. Topics com 1 conversa (SDT, Game Theory, Affordances, Sensemaking) podem ser agrupados. Topics grandes (Tech-Dev 18, Research Methods 14) podem esconder heterogeneidade.
+- [x] **project_group — rodada 2 (completa, 39 groups dissecados)** — dissecacao de groups + normalizacao de vocabulario. 154 topics no vocabulario unificado (topics + secondaries usam o mesmo vocabulario controlado). 26 merges de duplicatas, 28 secondaries promovidos a topics, 0 orfaos. 5 sessoes (02-05/abr/2026). Notebook: `notebooks/enrichment/05-project-enrichment-v2.qmd`. Doc de processo: `docs/research/processo-dissecacao-topics.md`.
+- [ ] **Revisao geral das categorias** — validar os 154 topics. Topics com 1 conversa (SDT, Game Theory, Affordances, Sensemaking) podem ser agrupados. Topics grandes (Tech-Dev 18, Research Methods 14) podem esconder heterogeneidade. 9 secondaries solitarios precisam de avaliacao. Export pra parquet pendente.
 - [ ] **project_group — rodada 3** — inferencia assistida pra conversas orfas (146 ChatGPT + 612 Claude.ai + 496 web) usando `project_candidates.csv` e `project_suggestions.csv`.
 - [ ] **Categorizar 606 conversas Claude.ai sem projeto** — CSV de candidatos em `data/processed/claude_ai_project_candidates.csv`. Curadoria manual usando URLs clicaveis. (parcialmente coberto pela rodada 1: 385 mapeadas via conversation_projects)
 

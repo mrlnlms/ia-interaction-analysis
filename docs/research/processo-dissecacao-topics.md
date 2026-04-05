@@ -274,7 +274,13 @@ Apos a classificacao completa, revisao dos topics que estavam como buckets gener
 
 **39 groups dissecados (38 originais + Academics como grupo separado). 146 topics no vocabulário unificado (topics + secondaries). ~533 topic assignments explicitos.** Conversas sem topic explicito herdam `topic = project_group` por default.
 
-Normalização final: todos os valores de `topic_secondary` foram promovidos ao vocabulário de topics (`topic_type_map`). O secondary é uma relação entre topics — ambos os campos usam o mesmo vocabulário controlado. 9 merges de duplicatas (ex: `estapar` → `Estapar`, `job-search` → `Job Search`), 15 secondaries promovidos a topics.
+### Normalização do vocabulário (04-05/abr/2026)
+
+Problema identificado: `topic` e `topic_secondary` usavam vocabulários separados — secondaries eram labels ad-hoc enquanto topics usavam nomes formais. Modelo correto: **secondary é uma relação entre topics**, ambos usam o mesmo vocabulário controlado.
+
+Dois formatos de assignment coexistem no notebook: (1) dict literal `"uuid": "Topic"` (sessões 1-4) e (2) assignment explícito `topic_assignments["uuid"] = "Topic"` (sessão 5). Ambos produzem o mesmo dict em runtime, mas ferramentas de texto (regex) só pegam o formato 2 — causando contagens incorretas e falsos órfãos. Solução: export pra parquet.
+
+Normalizações: 9 normalizações de nome, 6 merges de duplicatas, 11 merges no dict literal, 28 secondaries promovidos ao vocabulário. Resultado: **154 topics, 0 órfãos**.
 
 Distribuicao por topic_type:
 - **project** (180 convs, 9 topics): renderYAML, Mirror Plugin, Qualia Coding, DataLab GAS, Briefing, etc.
