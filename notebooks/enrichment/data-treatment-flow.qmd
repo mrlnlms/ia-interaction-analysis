@@ -1,0 +1,127 @@
+---
+title: "Fluxo de Tratamento dos Dados"
+format:
+  html:
+    toc: false
+    embed-resources: true
+    page-layout: full
+---
+
+## Pipeline → Enrichment → Topics
+
+```{mermaid}
+%%| fig-width: 12
+flowchart TD
+    subgraph PIPELINE["⚙️ Pipeline (Fase 1-3)"]
+        RAW["📁 data/raw/<br/>JSON exports brutos<br/>10 fontes"]
+        PARSERS["13 parsers<br/>src/parsers/"]
+        PROCESSED["📦 data/processed/<br/>Parquets por fonte"]
+        MERGE["src/merge.py"]
+        UNIFIED["📦 data/unified/<br/>5.010 convs | 169k msgs<br/>4 tabelas: conversations, messages,<br/>events, conversation_projects"]
+
+        RAW --> PARSERS --> PROCESSED --> MERGE --> UNIFIED
+    end
+
+    subgraph R1["📓 Rodada 1 — Project Groups"]
+        NB04["04-project-enrichment.qmd<br/>Mapeamento manual<br/>5 fontes → 39 project_groups"]
+        EP["📦 enriched_projects.parquet<br/>2.011 convs<br/>39 project_groups<br/>166 mapeamentos"]
+
+        NB04 --> EP
+    end
+
+    subgraph R2["📓 Rodada 2 — Topics + Normalização"]
+        NB05["05-project-enrichment-v2.qmd<br/>5 sessões (02-05/abr/2026)<br/>39 groups dissecados<br/>26 merges | 28 promoções"]
+        TV["📦 topics_vocabulary.parquet<br/>152 topics<br/>16 topic_types"]
+        CT["📦 conversation_topics.parquet<br/>3.535 registros<br/>2.010 primary<br/>1.525 secondary"]
+
+        NB05 --> TV
+        NB05 --> CT
+    end
+
+    subgraph NEXT["⏳ Próximo"]
+        NB06["06-topic-review.qmd<br/>Revisão dos topics<br/>Discussão de hierarquia"]
+        HIER["topic_hierarchy.parquet?<br/>Taxonomia N níveis<br/>DAG de parents"]
+        R3["Rodada 3<br/>~1.254 convs órfãs"]
+
+        NB06 -.-> HIER
+        NB06 -.-> R3
+    end
+
+    UNIFIED --> NB04
+    UNIFIED --> NB05
+    EP --> NB05
+    TV --> NB06
+    CT --> NB06
+    EP --> NB06
+    UNIFIED --> NB06
+
+    style PIPELINE fill:#f0f0ff,stroke:#99a
+    style R1 fill:#fff5e6,stroke:#c90
+    style R2 fill:#e6ffe6,stroke:#090
+    style NEXT fill:#fff9e6,stroke:#f90,stroke-width:3px,stroke-dasharray:5
+```
+
+## Detalhe: o que cada parquet contém
+
+```{mermaid}
+%%| fig-width: 10
+erDiagram
+    conversations {
+        string conversation_id PK
+        string source
+        string title
+        timestamp created_at
+        int message_count
+        string model
+        string project
+        string interaction_type
+    }
+
+    enriched_projects {
+        string conversation_id FK
+        string project_group
+        string method
+    }
+
+    conversation_topics {
+        string conversation_id FK
+        string topic
+        string role "primary | secondary"
+    }
+
+    topics_vocabulary {
+        string topic PK
+        string topic_type
+    }
+
+    conversations ||--o| enriched_projects : "LEFT JOIN"
+    conversations ||--o{ conversation_topics : "LEFT JOIN"
+    conversation_topics }o--|| topics_vocabulary : "topic → topic"
+```
+
+## Cobertura atual
+
+```{mermaid}
+%%| fig-width: 10
+flowchart LR
+    subgraph TOTAL["5.010 conversas"]
+        direction TB
+        COM_PG["2.011 com project_group<br/>✅ enriched_projects"]
+        SEM_PG["~1.254 sem project_group<br/>⏳ rodada 3"]
+        AIAI["~1.745 ai_ai<br/>🤖 subagents excluídos"]
+    end
+
+    subgraph TOPICS["2.011 com project_group"]
+        direction TB
+        COM_TOPIC["~1.088 com topic explícito<br/>✅ conversation_topics"]
+        HERDA["~923 herdam topic = project_group<br/>⏳ verificar"]
+    end
+
+    COM_PG --> TOPICS
+
+    style COM_PG fill:#bfb,stroke:#090
+    style COM_TOPIC fill:#bfb,stroke:#090
+    style SEM_PG fill:#fcc,stroke:#c33,stroke-dasharray:5
+    style HERDA fill:#ffe,stroke:#cc0,stroke-dasharray:5
+    style AIAI fill:#eee,stroke:#999
+```
