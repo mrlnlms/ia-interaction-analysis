@@ -222,10 +222,18 @@ NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .
 - `conversation_projects`: conversation_id, project_tag, tagged_by, confidence (NAO tem project_name — usar project_tag)
 - `events`: event_id, conversation_id, message_id, source, event_type, tool_name, file_path, command, duration_ms, success, metadata_json
 
-**Schema do enriched_projects.parquet (pd.read_parquet):**
-- Colunas: conversation_id, project_group, method
-- O project_group e o valor exato (ex: "DataLab GAS, Estapar, Eduzz NPS", nao "multi-membership")
-- Multi-memberships usam virgula no nome — filtrar com `==` exato, nao `LIKE`
+**Parquets curados em `data/curated/` (pd.read_parquet, NAO via DuckDB):**
+
+| Parquet | Colunas | Descricao |
+|---|---|---|
+| `enriched_projects.parquet` | conversation_id, project_group, method | Rodada 1 — 2.011 convs, 39 groups |
+| `topics_vocabulary.parquet` | topic, topic_type | Rodada 2 — 152 topics, 16 topic_types |
+| `conversation_topics.parquet` | conversation_id, topic, role | Rodada 2 — 3.535 registros (primary + secondary) |
+
+- `enriched_projects`: project_group e valor exato (ex: "DataLab GAS, Estapar, Eduzz NPS", nao "multi-membership"). Multi-memberships usam virgula no nome — filtrar com `==` exato, nao `LIKE`
+- `conversation_topics`: role e "primary" ou "secondary". Para ver TUDO de um topic: `topics[topics['topic'] == 'MCA']` (sem filtrar role). Topics e secondaries usam o mesmo vocabulario controlado.
+- `topics_vocabulary`: vocabulario unificado. Todo valor em conversation_topics.topic existe aqui.
+- Esses 3 parquets sao complementares (JOIN por conversation_id). Gerados pelo notebook `05-project-enrichment-v2.qmd`.
 
 **Dicas DuckDB (evitar erros comuns):**
 - `content` pode ser NULL — usar `COALESCE(content, '')` antes de funcoes de string
