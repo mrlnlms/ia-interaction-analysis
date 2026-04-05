@@ -3555,19 +3555,49 @@ if _orphans:
     display(Markdown(f"⚠️ Secondaries sem topic: {', '.join(sorted(_orphans))}"))
 ```
 
-## 7. Próximos passos
+## 7. Export parquet
 
-1. **Revisão geral das categorias** — validar os ~146 topics. Topics com 1 conversa (SDT, Game Theory, Affordances, Sensemaking) — avaliar se merecem topic próprio ou agrupam. Topics grandes (Tech-Dev 18, Research Methods 14) — verificar heterogeneidade interna. Topics do bulk DataFrame (53 topics das sessões 1-4) — validar que estão consistentes com os da sessão 5.
+```{python}
+#| label: export-parquet
+#| code-summary: "Export: topics_vocabulary + conversation_topics"
 
-2. **Export parquet** — persistir o vocabulário e os assignments:
-   - `data/curated/topics_vocabulary.parquet`: topic, topic_type
-   - `data/curated/conversation_topics.parquet`: conversation_id, topic, role (primary/secondary)
+import pathlib as _pathlib
 
-3. **Conversas órfãs — rodada 3** — 923 conversas com project_group mas sem topic explícito (herdam project_group como topic). Verificar se a herança faz sentido.
+_curated = _pathlib.Path(_project_root / "data" / "curated")
 
-4. **Conversas sem project_group** — ~1.254 conversas fora do enriched. Inferência assistida com `project_candidates.csv` e `project_suggestions.csv`.
+# --- topics_vocabulary.parquet ---
+_vocab_rows = [{"topic": t, "topic_type": tt} for t, tt in topic_type_map.items()]
+_vocab_df = pd.DataFrame(_vocab_rows).sort_values("topic").reset_index(drop=True)
+_vocab_df.to_parquet(_curated / "topics_vocabulary.parquet", index=False)
 
-5. **Visualizações** — Sankey group_type → project_group → topic. Timeline de topics. Rede de co-ocorrência topic↔secondary.
+# --- conversation_topics.parquet ---
+_ct_rows = []
+for _cid, _topic in topic_assignments.items():
+    _ct_rows.append({"conversation_id": _cid, "topic": _topic, "role": "primary"})
+for _cid, _sec in topic_secondary.items():
+    _ct_rows.append({"conversation_id": _cid, "topic": _sec, "role": "secondary"})
+
+_ct_df = pd.DataFrame(_ct_rows).sort_values(["conversation_id", "role"]).reset_index(drop=True)
+_ct_df.to_parquet(_curated / "conversation_topics.parquet", index=False)
+
+display(Markdown(f"""**Export concluído.**
+
+- `topics_vocabulary.parquet`: {len(_vocab_df)} topics
+- `conversation_topics.parquet`: {len(_ct_df)} registros ({len(_ct_df[_ct_df['role']=='primary'])} primary + {len(_ct_df[_ct_df['role']=='secondary'])} secondary)
+- Local: `data/curated/`
+- **Não sobrescreve** `enriched_projects.parquet` (rodada 1)
+"""))
+```
+
+## 8. Próximos passos
+
+1. **Revisão geral das categorias** — validar os {len(topic_type_map)} topics. 7 secondaries solitários pendentes de avaliação. Topics com 1 conversa (SDT, Game Theory, Affordances, Sensemaking) — avaliar se merecem topic próprio ou agrupam. Topics grandes (Tech-Dev 18, Research Methods 14) — verificar heterogeneidade.
+
+2. **Conversas órfãs — rodada 3** — conversas com project_group mas sem topic explícito (herdam project_group como topic). Verificar se a herança faz sentido.
+
+3. **Conversas sem project_group** — ~1.254 conversas fora do enriched. Inferência assistida com `project_candidates.csv` e `project_suggestions.csv`.
+
+4. **Visualizações** — Sankey group_type → project_group → topic. Timeline de topics. Rede de co-ocorrência topic↔secondary.
 
 ```{python}
 #| label: cleanup
