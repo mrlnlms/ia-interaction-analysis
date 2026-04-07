@@ -1,0 +1,272 @@
+---
+title: "Duas setas: juntar e desmembrar"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+## A história em uma frase
+
+As plataformas chegam bagunçadas. A primeira seta **junta o que é a mesma coisa com nome diferente**. A segunda seta **desmembra o que é coisa diferente com nome igual**. Esse notebook mostra só essas duas setas — sem códigos, sem natureza, sem hierarquia. Identidade, e nada mais.
+
+## Por que esse notebook existe
+
+Em algum momento entre a rodada 1 (juntar) e a rodada 2 (desmembrar), o modelo começou a empilhar coisas no mesmo eixo: identidade, interpretação, contexto e dimensão temática viraram tudo "topic". O resultado foi um diagrama onde a mesma conversa aparece duas vezes — uma como quem ela é, outra como sobre o que ela fala.
+
+Esse notebook volta um passo. Mantém a primeira seta exatamente como está (porque ela já estava certa) e refaz a segunda seta com uma única regra: **uma conversa, uma entidade**. Sem secondary. Se uma conversa tem uma segunda dimensão (método, ferramenta, conceito), isso é assunto de outra camada — não desse notebook.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup — carrega parquets e abre conexão"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+db3 = db  # alias usado pelo bloco do Sankey 0 (preservado verbatim)
+curated_dir = _project_root / "data" / "curated"
+
+# Inputs curados
+ct = pd.read_parquet(curated_dir / "conversation_topics.parquet")
+ep = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+```
+
+## Primeira seta — juntar
+
+As plataformas guardam projetos do jeito delas. Claude.ai tem um conceito formal de projeto. ChatGPT também. Os CLIs (Claude Code, Codex, Gemini CLI) usam o caminho da pasta de trabalho como proxy. NotebookLM usa o nome do notebook. O resultado: o mesmo trabalho aparece em vários lugares com nomes diferentes — `Qualia Coding` no Claude.ai, `qualia-coding` no path do Claude Code, `QDA Plugin` no ChatGPT.
+
+A primeira seta resolve isso. Um *de/para* manual, curado pelo pesquisador, mapeia esses nomes-de-plataforma pra um conjunto enxuto de **project_groups** — entidades que atravessam ferramenta. É a versão "agrupa o agrupável" do modelo.
+
+Esse Sankey já existia no notebook 8 e está reproduzido aqui **sem qualquer alteração no código**. À esquerda, o que veio das plataformas. À direita, os 34 grupos consolidados. As linhas mostram quantas conversas cada nome-de-plataforma contribuiu pra cada grupo final.
+
+::: {.column-page-inset}
+
+### Sankey 0: projetos da plataforma → project_groups (rodada 1)
+
+```{python}
+#| label: sankey-0
+#| code-summary: "Fluxo: projetos nativos das plataformas → project_groups"
+#| fig-height: 18
+
+import plotly.graph_objects as go
+
+# conversation_projects: project_tag → conversation_id
+# enriched_projects: conversation_id → project_group
+cp = db3.query("SELECT conversation_id, project_tag FROM conversation_projects")
+
+# JOIN: project_tag → project_group (via conversation_id)
+tag_to_group = (cp
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .groupby(["project_tag", "project_group"])
+    .size()
+    .reset_index(name="value")
+)
+
+# Também incluir conversas que entraram por source/project direto (sem conversation_projects)
+# Essas vieram do mapeamento manual no notebook 04
+convs_with_project = db3.query("""
+    SELECT conversation_id, source, project
+    FROM conversations
+    WHERE project IS NOT NULL AND project != ''
+""")
+
+direct_to_group = (convs_with_project
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .groupby(["project", "project_group"])
+    .size()
+    .reset_index(name="value")
+)
+direct_to_group.columns = ["project_tag", "project_group", "value"]
+
+# Combinar (sem duplicar)
+all_tag_group = pd.concat([tag_to_group, direct_to_group]).groupby(["project_tag", "project_group"])["value"].sum().reset_index()
+
+# Filtrar links pequenos
+all_tag_group = all_tag_group[all_tag_group["value"] >= 2].copy()
+
+# Nodes
+plat_tags = sorted(all_tag_group["project_tag"].unique())
+plat_groups = sorted(all_tag_group["project_group"].unique())
+
+nodes0 = [f"📁 {t}" for t in plat_tags] + [f"📦 {g}" for g in plat_groups]
+node_idx0_tag = {t: i for i, t in enumerate(plat_tags)}
+node_idx0_grp = {g: len(plat_tags) + i for i, g in enumerate(plat_groups)}
+
+node_colors0 = (
+    ["rgba(255, 152, 0, 0.4)"] * len(plat_tags) +  # tags = laranja
+    ["rgba(33, 150, 243, 0.4)"] * len(plat_groups)   # groups = azul
+)
+
+fig0 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes0,
+        color=node_colors0,
+    ),
+    link=dict(
+        source=[node_idx0_tag[r["project_tag"]] for _, r in all_tag_group.iterrows()],
+        target=[node_idx0_grp[r["project_group"]] for _, r in all_tag_group.iterrows()],
+        value=[r["value"] for _, r in all_tag_group.iterrows()],
+        color="rgba(200, 200, 200, 0.3)",
+    ),
+))
+
+fig0.update_layout(
+    title_text="Projetos da Plataforma (📁) → Project Groups (📦) — rodada 1",
+    font_size=9,
+    height=1600,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig0.show()
+```
+
+:::
+
+## O intervalo entre as setas
+
+A primeira seta resolve o problema da duplicação cross-plataforma, mas cria um problema novo: **alguns dos grupos resultantes são baldes**. "Studies + Academics" junta antropologia, filosofia, ontologia do design e psicologia numa caixa só. "Personal MOSx" junta sistemas pessoais de Obsidian de épocas diferentes. "DataLab GAS, Estapar, Eduzz NPS" é literalmente três projetos diferentes num nome só, separados por vírgula.
+
+Esses baldes existem porque a rodada 1 só sabia agrupar — não sabia desmembrar. E porque alguns trabalhos *de fato* compartilham contexto temporal e ferramental sem serem o mesmo projeto.
+
+A segunda seta entra aqui. Pra cada conversa dentro de um balde, uma única pergunta: **a qual entidade real essa conversa pertence?** Não "sobre o que ela fala", não "que método ela usa", não "qual é a natureza dela". Só identidade.
+
+## Segunda seta — desmembrar
+
+```{python}
+#| label: prep-primary
+#| code-summary: "Filtra apenas atribuições primárias — uma conversa, uma entidade"
+
+# A regra: só primary. Se uma conversa tem secondary, isso é assunto de outra camada.
+ct_primary = ct[ct["role"] == "primary"].copy()
+
+# Mesma lógica do notebook 8, mas sobre o subset primary
+ct_ep = ct_primary.merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+
+# migration_map vazio: sem hierarquia V3 nesse notebook, todos os topics ficam neutros
+migration_map = {}
+```
+
+O bloco abaixo é o **mesmo Sankey 1** do notebook 8, com uma única diferença upstream: o `ct_ep` que ele consome foi construído a partir de `role == 'primary'` apenas. O código do diagrama em si não muda — ele continua plotando `project_group → topic`. Mas agora cada conversa contribui pra exatamente uma linha, não duas.
+
+O efeito visual deve ser direto: os topics que eram *codes disfarçados de entidade* (data-analysis, mba-data-science, amostragem) ou somem do diagrama, ou ficam visivelmente menores. Os topics que são *entidades reais* (Antropologia, Eduzz NPS, Obsidian Qualia Coding) mantêm o peso.
+
+::: {.column-page-inset}
+
+### Sankey 1: project_groups → entidades (só primários)
+
+```{python}
+#| label: sankey-1
+#| code-summary: "Fluxo: project_groups → entidades (1 conversa = 1 entidade)"
+#| fig-height: 20
+
+import plotly.graph_objects as go
+
+# Construir links: project_group → topic (tanto primary quanto secondary)
+_links = (ct_ep
+    .groupby(["project_group", "topic"])
+    .size()
+    .reset_index(name="value")
+    .sort_values("value", ascending=False)
+)
+
+# Filtrar links muito pequenos pra legibilidade (min 2 atribuições)
+_links = _links[_links["value"] >= 2].copy()
+
+# Nodes: project_groups (prefixados) + topics (únicos)
+all_pgs = sorted(_links["project_group"].unique())
+all_topics = sorted(_links["topic"].unique())
+
+# Prefixar groups pra evitar colisão com topics de mesmo nome
+pg_labels = [f"[PG] {pg}" for pg in all_pgs]
+nodes = pg_labels + all_topics
+node_idx_pg = {pg: i for i, pg in enumerate(pg_labels)}
+node_idx_topic = {t: len(pg_labels) + i for i, t in enumerate(all_topics)}
+
+# Cores: project_groups em azul, topics por destino V3
+pg_color = "rgba(33, 150, 243, 0.4)"
+topic_colors = {
+    "domain": "rgba(76, 175, 80, 0.4)",
+    "code": "rgba(158, 158, 158, 0.4)",
+    "quality": "rgba(244, 67, 54, 0.3)",
+}
+
+node_colors = []
+for n in nodes:
+    if n.startswith("[PG] "):
+        node_colors.append(pg_color)
+    elif n in migration_map:
+        node_colors.append(topic_colors.get(migration_map[n]["destino"], "rgba(255, 193, 7, 0.4)"))
+    else:
+        node_colors.append("rgba(255, 193, 7, 0.4)")  # pendente = amarelo
+
+fig1 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=8,
+        thickness=15,
+        line=dict(color="white", width=0.5),
+        label=nodes,
+        color=node_colors,
+    ),
+    link=dict(
+        source=[node_idx_pg[f"[PG] {r['project_group']}"] for _, r in _links.iterrows()],
+        target=[node_idx_topic[r["topic"]] for _, r in _links.iterrows()],
+        value=[r["value"] for _, r in _links.iterrows()],
+        color="rgba(200, 200, 200, 0.3)",
+    ),
+))
+
+fig1.update_layout(
+    title_text="Project Groups → Topics (primários + secundários)",
+    font_size=10,
+    height=1800,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig1.show()
+```
+
+:::
+
+## O que ficou de fora — de propósito
+
+Tudo que não é identidade.
+
+- **Secundários** (`role == 'secondary'`): foram filtrados. Uma conversa da Estapar cujo método também é amostragem continua sendo, neste notebook, uma conversa da Estapar. A informação sobre amostragem não foi descartada — ela mora no parquet `conversation_topics`, esperando uma camada de codificação qualitativa que não é desse notebook.
+- **Tipos** (`topic_type`): nenhuma cor, nenhuma agregação por natureza. Uma entidade não tem natureza inerente; "projeto", "assunto", "atividade" são interpretações — outra camada.
+- **Áreas** (`Work | Learning | Personal | Projects`): contexto descritivo da entidade, não classificação dela. Outra camada.
+- **Codes**: a interpretação propriamente dita. A camada que entra *depois*, em cima de entidades estabilizadas.
+
+A regra de leitura é simples: **se você está olhando pra esse notebook e quer adicionar uma cor, uma faceta, uma hierarquia — para. Isso pertence a outro notebook.** Esse aqui só responde uma pergunta: *como o que chega bagunçado das plataformas vira um conjunto de entidades distintas?*
+
+## O que olhar nos dois Sankeys, lado a lado
+
+1. **No Sankey 0:** confirme que cada nome-de-plataforma cai num único project_group (a primeira seta é convergente — várias entradas, uma saída por conversa).
+2. **No Sankey 1:** olhe os project_groups que abrem em leque pra direita. São os baldes que precisam de desmembramento real. Os groups que desembocam num único topic são os que já são entidades atômicas — nada a fazer.
+3. **Compare a largura dos fluxos no Sankey 1 com o Sankey 1 do notebook 8.** Topics que encolheram são os que eram inflados por secondaries — ou seja, eram *codes vazando como entidade*. Topics que mantiveram o peso são entidades reais.
+4. **Procure topics que ainda aparecem em mais de um project_group à esquerda.** Esses são candidatos a virarem code na próxima camada — uma entidade real raramente é compartilhada por projetos diferentes; um code é.
+
+```{python}
+#| label: cleanup
+db.close()
+```

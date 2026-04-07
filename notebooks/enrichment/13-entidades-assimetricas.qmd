@@ -1,0 +1,1154 @@
+---
+title: "Entidades assimétricas — projetos atômicos, baldes que decompõem"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+## A virada conceitual
+
+V3 (Area→Domain→Code) tentou dar a mesma forma a tudo. Esse notebook abandona essa simetria forçada e reconhece que **projetos e temas não têm a mesma forma**:
+
+- **Projeto** é uma unidade coerente. Sicredi tem cliente, período, entregáveis. As fases internas (descoberta, codificação, análise) só existem *dentro* do Sicredi. O projeto é o nível natural de identidade; as fases são estrutura interna, acessível por drill-down.
+- **Tema** é uma folha. Antropologia não tem fase, não tem cliente, não está dentro de nada. O nome "Studies" que tentou ser pai dela é artificial. O tema *é* o nível natural de identidade.
+
+Forçar os dois no mesmo eixo é o que vinha criando carga cognitiva. Cada `project_group` recebe agora um **modo**, não uma posição numa hierarquia única:
+
+| modo | significado | a entidade é... |
+|---|---|---|
+| `atômico` | o group é a entidade; sem estrutura interna relevante | o próprio project_group |
+| `atômico+fases` | o group é a entidade, mas tem estrutura interna (drill-down) | o próprio project_group; topics da rodada 2 viram sub-entidades |
+| `balde` | o group não é entidade — é um saco onde o pipeline jogou coisas que não tinham casa | os topics primários da rodada 2 |
+
+A rodada 2 não foi desperdiçada — ela só estava registrando duas coisas distintas como se fossem a mesma. Pros baldes, ela estava criando entidades. Pros projetos, ela estava revelando estrutura interna. Esse notebook reposiciona cada coisa no nível certo.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+ep = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+ct = pd.read_parquet(curated_dir / "conversation_topics.parquet")
+convs = db.query("""
+    SELECT conversation_id, source, message_count, interaction_type
+    FROM conversations
+""")
+
+# Explodir multi-memberships pra contagem por group
+ep_exp = ep.assign(project_group=ep['project_group'].str.split(', ')).explode('project_group')
+ep_exp['project_group'] = ep_exp['project_group'].str.strip()
+
+# Marcar groups que vieram de multi-membership
+_multi_orig = set()
+for name in ep[ep['project_group'].str.contains(',', na=False)]['project_group'].unique():
+    for p in name.split(', '):
+        _multi_orig.add(p.strip())
+
+# Topics primários por group
+ct_primary = ct[ct['role'] == 'primary']
+ct_ep = ct_primary.merge(ep_exp, on='conversation_id', how='inner')
+topics_per_group = ct_ep.groupby('project_group')['topic'].agg(lambda x: sorted(set(x))).to_dict()
+```
+
+## 1. Marcação de modo — proposta inicial
+
+A marcação abaixo é uma **proposta** baseada no formato dos topics da rodada 2: groups com 1 topic ou cujos topics são fases nomeadas do próprio projeto viraram `atômico` / `atômico+fases`; groups com muitos topics não relacionados viraram `balde`. Casos ambíguos receberam `tbd` pra discussão.
+
+```{python}
+#| label: entity-mode
+#| code-summary: "Dict entity_mode — modo de cada project_group"
+
+# ============================================================
+# MODO POR PROJECT_GROUP — preenchido pelo pesquisador
+# Valores: atômico | atômico+fases | balde | tbd
+# ============================================================
+entity_mode = {
+    # ----- ATÔMICOS (1 topic, group = entidade) -----
+    "TQSA": "atômico",  # nota: predecessor temporal de Observatorio (capturar como linhagem em outra camada)
+    "Indrive Try": "atômico",
+    "Club Smiles": "atômico",
+    "Onboarding Smiles": "atômico",
+    "Print Meiuca": "atômico",
+    "Unimed Meiuca": "atômico",
+    "Caju": "atômico",
+    "AI Interaction Analysis": "atômico",
+    "Heatmap": "atômico",
+    "Observatorio": "atômico",
+    "Academics": "atômico",
+    "DeepVoC": "atômico",
+    "Onboarding Môre": "atômico",
+    "Obsidian Vault Exploration": "atômico",
+    "Youtube_Gemini Skill": "atômico",
+    "obsidian-e2e-visual-test-kit": "atômico",
+
+    # ----- ATÔMICOS COM FASES (group = entidade, topics = sub) -----
+    "Sicredi": "atômico+fases",                # topics = Sicredi - {Análise, Desk, Plano, Portfolio, Territórios}
+    "Dasa": "atômico+fases",                   # topics = Dasa_{Engajamento, Hotjar, Labels, ...}
+    "GT Mixed Analysis": "atômico+fases",      # pré-GT, GT, MCA, Isomorphism
+    "Obsidian Qualia Coding": "atômico+fases", # inclui Notion Projects (proto?)
+    "Obsidian Mirror Plugin": "atômico+fases", # 3 topics relacionados
+    "Ernesto": "atômico+fases",                # 2 topics (Ernesto + Grunt Work)
+    "TCC Mercado Pet": "atômico+fases",        # 2 topics
+    "Whatsapp Interaction": "atômico+fases",   # 2 topics
+    "Smiles": "atômico+fases",                 # 2 topics — pequeno mas coeso
+    "Estapar": "atômico+fases",                # fases do projeto (vazamentos serão limpos depois)
+    "Eduzz NPS": "atômico+fases",              # idem
+    "DataLab GAS": "atômico+fases",            # idem
+    "CLI Exploration": "atômico",              # temática/atividade — entidade única, sem fases
+    "Qualia Core (+transcript)": "atômico+fases",  # framework Qualia Core + sub-projeto transcript-analyser
+
+    # ----- BALDES (group não é entidade; topics são) -----
+    "Studies": "balde",                        # 41 topics: Antropologia, Filosofia, ...
+    "Portfolio": "balde",                      # 20 topics diversos
+    "Personal": "balde",                       # 12 topics: Blog Ideas, Financeiro, ...
+    "Work and Jobs": "balde",                  # CV, Job Search, SENAC, Meiuca — agrupamento profissional
+    "Estatistica e Teoria": "balde",           # 30 temas estatísticos independentes (Amostragem, Bayesian, etc)
+}
+```
+
+```{python}
+#| label: marking-table
+#| code-summary: "Tabela de marcação"
+
+# Agregar contagens
+m = ep_exp.merge(convs, on='conversation_id', how='left')
+m = m[m['interaction_type'] == 'human_ai']
+agg = m.groupby('project_group').agg(
+    convs=('conversation_id', 'nunique'),
+    msgs=('message_count', 'sum'),
+).reset_index()
+
+agg['modo'] = agg['project_group'].map(entity_mode).fillna('???')
+agg['multi'] = agg['project_group'].apply(lambda g: '⚠' if g in _multi_orig else '')
+agg['n_topics'] = agg['project_group'].map(lambda g: len(topics_per_group.get(g, [])))
+agg['topics'] = agg['project_group'].map(
+    lambda g: ', '.join(topics_per_group.get(g, [])[:6]) + (' …' if len(topics_per_group.get(g, [])) > 6 else '')
+)
+
+# Ordenar: tbd primeiro, depois balde, depois fases, depois atômicos; dentro de cada, convs desc
+mode_order = {'tbd': 0, '???': 0, 'balde': 1, 'atômico+fases': 2, 'atômico': 3}
+agg['_o'] = agg['modo'].map(mode_order).fillna(9)
+agg = agg.sort_values(['_o', 'convs'], ascending=[True, False]).drop(columns='_o')
+
+# Cores por modo
+mode_bg = {
+    'tbd': '#fff8e1',           # amarelo claro
+    '???': '#fff8e1',
+    'balde': '#fce4ec',         # rosa claro
+    'atômico+fases': '#e8f5e9', # verde claro
+    'atômico': '#e3f2fd',       # azul claro
+}
+mode_fg = {
+    'tbd': '#f57f17',
+    '???': '#f57f17',
+    'balde': '#c2185b',
+    'atômico+fases': '#2e7d32',
+    'atômico': '#1565c0',
+}
+
+def style_row(row):
+    bg = mode_bg.get(row['modo'], '#ffffff')
+    return [f'background-color: {bg}'] * len(row)
+
+def style_modo(val):
+    return f'color: {mode_fg.get(val, "#000")}; font-weight: 700'
+
+display_cols = ['project_group', 'modo', 'convs', 'msgs', 'n_topics', 'multi', 'topics']
+styled = (agg[display_cols]
+    .style
+    .apply(style_row, axis=1)
+    .map(style_modo, subset=['modo'])
+    .set_properties(**{'font-size': '11px', 'padding': '4px 8px'})
+    .hide(axis='index')
+)
+styled
+```
+
+## 2. Resumo da marcação
+
+```{python}
+#| label: summary
+#| code-summary: "Contagem por modo"
+
+summary = agg.groupby('modo').agg(
+    groups=('project_group', 'count'),
+    convs=('convs', 'sum'),
+    msgs=('msgs', 'sum'),
+).reset_index()
+summary['_o'] = summary['modo'].map(mode_order).fillna(9)
+summary = summary.sort_values('_o').drop(columns='_o')
+summary
+```
+
+## 3. Como evoluir essa marcação
+
+Antes de criar os Sankeys e a camada de macro-área, **a marcação acima precisa estar fechada** — sem `tbd`. O fluxo é:
+
+1. **Olhar a tabela acima** (linhas amarelas = `tbd`).
+2. **Pra cada `tbd`**, decidir um dos quatro destinos:
+   - `atômico` se o group é uma unidade coerente única
+   - `atômico+fases` se é coerente mas tem estrutura interna
+   - `balde` se os topics dentro são entidades independentes que só compartilham o saco
+   - **mover topics pra outro group** se o problema é vazamento de multi-membership (caso de Estapar / Eduzz NPS / DataLab GAS — onde a vírgula no nome do group original já indicava o vazamento)
+3. **Editar o dict `entity_mode`** com a decisão e renderizar de novo.
+4. Quando não houver mais `tbd`, passar pra próxima seção (macro-área e Sankeys).
+
+### Notas sobre os `tbd` atuais
+
+- **Estatistica e Teoria** (30 topics, 59 convs): tem cara de balde temático — Amostragem, Bayesian, Conjoint, etc são temas independentes que só compartilham "estatística" como guarda-chuva. Provavelmente `balde`. Mas pode ser que você queira tratar como uma área de estudo coesa.
+- **Work and Jobs** (4 topics): CV & LinkedIn, Job Search, SENAC Teaching, Meiuca. São coisas distintas (busca de emprego ≠ ensino) mas todas profissionais. `balde` ou `atômico+fases` — depende de como você quer ver depois.
+- **Estapar / Eduzz NPS / DataLab GAS**: o problema aqui é diferente — esses groups têm topics que **não pertencem a eles** (Eduzz NPS tem `Finances C6 GAS`, `Google Photos Organize`...). Isso é vazamento da explosão de multi-memberships da rodada 1. A solução talvez seja **realocar topics** antes de marcar o modo, não marcar o modo como está.
+- **Smiles** (2 convs, multi): pequeno demais — pode ser absorvido por outro group ou virar atômico.
+
+## 4.5 Overrides — merges e subs forçadas
+
+Algumas correções não são "ajustar o modo do group", são **operações sobre a derivação**:
+
+- **`entity_rename`**: renomeia a entidade final de um group. Útil pra **merge** — quando dois groups distintos representam o mesmo conceito, normalmente por sucessão temporal (TQSA → Observatorio).
+- **`forced_sub`**: força uma sub-entidade pra um group, mesmo que ele seja `atômico` puro. Útil pra preservar a identidade histórica do group quando ele foi mergeado em outra entidade.
+
+Combinados, permitem dizer: *"TQSA é a mesma coisa que Observatorio, mas continua aparecendo como uma fase distinta dentro da entidade unificada"*.
+
+```{python}
+#| label: overrides
+#| code-summary: "Overrides de derivação"
+
+# group → entidade final (merge/rename)
+entity_rename = {
+    "TQSA": "Observatorio",
+    "DeepVoC": "Observatorio",
+    "Onboarding Smiles": "More_Smiles",
+    "Onboarding Môre": "More_Smiles",
+    "Smiles": "More_Smiles",
+    # Meiuca — agência guarda-chuva pra projetos de cliente
+    "Unimed Meiuca": "Meiuca",
+    "Print Meiuca": "Meiuca",
+    "Caju": "Meiuca",
+    "Sicredi": "Meiuca",   # atômico+fases → 3 níveis (Meiuca → Sicredi → fase)
+    "Estapar": "Meiuca",   # atômico+fases → 3 níveis (Meiuca → Estapar → fase)
+    # Open Source Projects — guarda-chuva pros projetos de código aberto
+    "Qualia Core (+transcript)": "Open Source Projects",  # atômico+fases → 3 níveis
+    "Whatsapp Interaction": "Open Source Projects",       # atômico+fases → 3 níveis
+    "Obsidian Qualia Coding": "Open Source Projects",     # atômico+fases → 3 níveis
+    "Obsidian Mirror Plugin": "Open Source Projects",     # atômico+fases → 3 níveis
+    "AI Interaction Analysis": "Open Source Projects",    # atômico — só 2 níveis
+}
+
+# group → sub-entidade forçada (sobrepõe a derivação automática)
+forced_sub = {
+    "TQSA": "TQSA",
+    "Observatorio": "Observatorio",
+    "DeepVoC": "DeepVoC",
+    "Onboarding Smiles": "Onboarding Smiles",
+    "Onboarding Môre": "Onboarding Môre",
+    "Smiles": "Smiles",
+    "Unimed Meiuca": "Unimed Meiuca",
+    "Print Meiuca": "Print Meiuca",
+    "Caju": "Caju",
+    "AI Interaction Analysis": "AI Interaction Analysis",  # atômico promovido a sub
+    # Sicredi e Estapar não entram aqui — eles são atômico+fases e o
+    # rename pra Meiuca aciona a lógica de 3º nível (sub = Sicredi, sub_sub = fase)
+    # Mesma coisa pros 4 atômico+fases promovidos a Open Source Projects
+}
+
+# primary topic → (entity, sub_entity) — promove conversas com este primary topic
+# pra uma entidade específica, independente do group em que estão.
+# Útil quando um topic existe espalhado por vários groups e deveria ser uma sub
+# de uma entidade unificada.
+topic_promote = {
+    "Smiles Research": ("More_Smiles", "Smiles Research"),
+    "renderYAML": ("Notion Projects", "renderYAML"),
+    "Notion Projects": ("Notion Projects", "Notion Projects"),
+    "Obsidian Qualia Coding": ("Open Source Projects", "Obsidian Qualia Coding"),
+}
+
+# Promove um topic pra sub_sub (3º nível) — preserva tracking via cadeia completa.
+# Formato: primary_topic → (entity, sub, sub_sub_name)
+topic_promote_subsub = {
+    "Obsidian Mirror Plugin": ("Open Source Projects", "Obsidian Mirror Plugin", "Obsidian Mirror Plugin"),
+}
+
+# entidade já consolidada → (entidade_pai, nome_como_sub)
+# Pós-processamento: depois que as entidades foram derivadas, promove uma entidade
+# inteira a ser sub de outra. O que era sub_entity desce pra sub_sub_entity.
+# Útil pra quando uma entidade resultante de merge precisa, por sua vez, ser
+# sub de outra (ex: Observatorio é uma cadeia TQSA→Observatorio→DeepVoC, e essa
+# cadeia inteira é parte do guarda-chuva More_Smiles).
+entity_parent = {
+    "Observatorio": ("More_Smiles", "Observatorio"),
+    "Club Smiles": ("More_Smiles", "Club Smiles"),
+}
+```
+
+## 5. Derivação da entidade
+
+Aplicação da regra do modo, conversa por conversa:
+
+- Group em modo `atômico` ou `atômico+fases` → `entity = project_group`
+- Group em modo `balde` → `entity = topic primário da rodada 2`
+
+Conversas em multi-membership (que pertencem a vários groups) geram múltiplas linhas — uma por entidade — porque agora cada um desses groups é tratado como entidade legítima por si só.
+
+```{python}
+#| label: derive-entity
+#| code-summary: "Aplica a regra do modo e gera coluna entity"
+
+# Subset primary topics
+primary_topic = ct_primary.set_index('conversation_id')['topic'].to_dict()
+
+# Pra cada linha de ep_exp (já explodido), decidir entity
+def derive_entity(row):
+    # Override por primary topic (promoção cross-group)
+    t = primary_topic.get(row['conversation_id'])
+    if t in topic_promote_subsub:
+        return topic_promote_subsub[t][0]
+    if t in topic_promote:
+        return topic_promote[t][0]
+    mode = entity_mode.get(row['project_group'])
+    if mode in ('atômico', 'atômico+fases'):
+        # Aplica rename se houver (merge de entidades)
+        return entity_rename.get(row['project_group'], row['project_group'])
+    elif mode == 'balde':
+        return t  # pode ser None
+    return None
+
+ep_exp_h = ep_exp.merge(convs[['conversation_id', 'interaction_type']], on='conversation_id', how='left')
+ep_exp_h = ep_exp_h[ep_exp_h['interaction_type'] == 'human_ai'].copy()
+ep_exp_h['entity'] = ep_exp_h.apply(derive_entity, axis=1)
+
+total_rows = len(ep_exp_h)
+with_entity = ep_exp_h['entity'].notna().sum()
+without_entity = total_rows - with_entity
+unique_entities = ep_exp_h['entity'].dropna().nunique()
+unique_convs_covered = ep_exp_h[ep_exp_h['entity'].notna()]['conversation_id'].nunique()
+
+print(f"Linhas processadas (conv × group, human_ai):  {total_rows:,}")
+print(f"Linhas com entity definida:                   {with_entity:,}")
+print(f"Linhas sem entity (balde sem primary topic):  {without_entity:,}")
+print(f"Conversas únicas cobertas:                    {unique_convs_covered:,}")
+print(f"Entidades únicas geradas:                     {unique_entities}")
+```
+
+### 5.1 Top entidades por volume
+
+```{python}
+#| label: top-entities
+
+ent_agg = (ep_exp_h[ep_exp_h['entity'].notna()]
+    .merge(convs[['conversation_id', 'message_count']], on='conversation_id', how='left')
+    .groupby('entity')
+    .agg(
+        convs=('conversation_id', 'nunique'),
+        msgs=('message_count', 'sum'),
+    )
+    .reset_index()
+    .sort_values('convs', ascending=False)
+)
+
+# Marcar origem (de qual group/modo cada entity veio)
+def origin(ent):
+    rows = ep_exp_h[ep_exp_h['entity'] == ent]
+    groups = sorted(set(rows['project_group']))
+    modes = sorted(set(entity_mode.get(g, '?') for g in groups))
+    if len(groups) == 1 and groups[0] == ent:
+        return f"{modes[0]}"
+    elif 'balde' in modes:
+        from_baldes = sorted(set(g for g in groups if entity_mode.get(g) == 'balde'))
+        return f"balde ← {', '.join(from_baldes)}"
+    else:
+        return f"{modes[0]} ({', '.join(groups)})"
+
+ent_agg['origem'] = ent_agg['entity'].map(origin)
+ent_agg.head(40)
+```
+
+### 5.2 Distribuição por modo de origem
+
+```{python}
+#| label: by-origin-mode
+
+def mode_of_entity(ent):
+    rows = ep_exp_h[ep_exp_h['entity'] == ent]
+    modes = set(entity_mode.get(g, '?') for g in rows['project_group'])
+    if 'atômico+fases' in modes:
+        return 'atômico+fases'
+    if 'atômico' in modes:
+        return 'atômico'
+    if 'balde' in modes:
+        return 'balde'
+    return '?'
+
+ent_agg['origin_mode'] = ent_agg['entity'].map(mode_of_entity)
+mode_summary = ent_agg.groupby('origin_mode').agg(
+    entidades=('entity', 'count'),
+    convs=('convs', 'sum'),
+    msgs=('msgs', 'sum'),
+).reset_index()
+mode_summary
+```
+
+## 6. Sub-entidades — estrutura interna dos `atômico+fases`
+
+Pros groups marcados como `atômico+fases`, os topics primários da rodada 2 que apareciam dentro deles voltam como **sub-entidades**: estrutura interna acessível por drill-down, sem competir com a entidade principal no eixo de identidade.
+
+```{python}
+#| label: derive-sub-entity
+
+# Pra cada conversa, sub_entity:
+#  1. forced_sub override (vale pra qualquer modo)
+#  2. atômico+fases → primary topic (se ≠ group)
+#  3. nada
+def derive_sub(row):
+    # Override por primary topic (promoção cross-group)
+    t = primary_topic.get(row['conversation_id'])
+    if t in topic_promote_subsub:
+        return topic_promote_subsub[t][1]
+    if t in topic_promote:
+        return topic_promote[t][1]
+    if row['project_group'] in forced_sub:
+        return forced_sub[row['project_group']]
+    mode = entity_mode.get(row['project_group'])
+    # Caso 3-níveis: group atômico+fases foi renomeado → group vira sub
+    if mode == 'atômico+fases' and row['project_group'] in entity_rename:
+        return row['project_group']
+    if mode != 'atômico+fases':
+        return None
+    if t is None or t == row['project_group']:
+        return None
+    return t
+
+def derive_sub_sub(row):
+    """3º nível: existe em dois casos:
+    1. group atômico+fases renomeado (fase original desce)
+    2. topic_promote_subsub aplicado (preserva tracking)"""
+    t = primary_topic.get(row['conversation_id'])
+    if t in topic_promote_subsub:
+        return topic_promote_subsub[t][2]
+    mode = entity_mode.get(row['project_group'])
+    if mode != 'atômico+fases':
+        return None
+    if row['project_group'] not in entity_rename:
+        return None
+    if t is None or t == row['project_group']:
+        return None
+    return t
+
+ep_exp_h['sub_entity'] = ep_exp_h.apply(derive_sub, axis=1)
+ep_exp_h['sub_sub_entity'] = ep_exp_h.apply(derive_sub_sub, axis=1)
+
+# Pós-processamento: promove entidades listadas em entity_parent
+# (entidade vira sub, sub vira sub_sub)
+def promote_row(row):
+    if row['entity'] in entity_parent:
+        new_entity, new_sub = entity_parent[row['entity']]
+        new_sub_sub = row['sub_entity']  # o sub atual desce pra sub_sub
+        return pd.Series([new_entity, new_sub, new_sub_sub])
+    return pd.Series([row['entity'], row['sub_entity'], row['sub_sub_entity']])
+
+ep_exp_h[['entity', 'sub_entity', 'sub_sub_entity']] = ep_exp_h.apply(promote_row, axis=1)
+
+# Visão: pra cada entidade atômico+fases, quais sub-entidades existem e com que peso
+af_groups = [g for g, m in entity_mode.items() if m == 'atômico+fases']
+sub_view = (ep_exp_h[ep_exp_h['project_group'].isin(af_groups) & ep_exp_h['sub_entity'].notna()]
+    .groupby(['project_group', 'sub_entity'])
+    .agg(convs=('conversation_id', 'nunique'))
+    .reset_index()
+    .sort_values(['project_group', 'convs'], ascending=[True, False])
+)
+sub_view
+```
+
+## 7. Sankey 1 limpo — `project_group → entity`
+
+Aqui está a "segunda seta limpa" que motivou todo o notebook. Diferente do Sankey 1 do notebook 8 (que misturava primary + secondary e empilhava codes disfarçados de entidade no mesmo eixo), agora cada conversa contribui pra uma única linha, e cada entidade pertence a exatamente um modo de origem.
+
+Visualmente, o esperado é: **projetos atômicos viram fluxos diretos quase 1:1** (Sicredi → Sicredi, Eduzz NPS → Eduzz NPS), **baldes abrem em leque honesto** (Studies → Antropologia, Filosofia, Briefing, ...).
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-1-limpo
+#| fig-height: 22
+
+import plotly.graph_objects as go
+
+links = (ep_exp_h[ep_exp_h['entity'].notna()]
+    .groupby(['project_group', 'entity'])
+    .size()
+    .reset_index(name='value')
+)
+links = links[links['value'] >= 2].copy()
+
+pgs = sorted(links['project_group'].unique())
+ents = sorted(links['entity'].unique())
+
+pg_labels = [f"[PG] {g}" for g in pgs]
+nodes_lbl = pg_labels + ents
+idx_pg = {f"[PG] {g}": i for i, g in enumerate(pgs)}
+idx_ent = {e: len(pgs) + i for i, e in enumerate(ents)}
+
+# Cores: pg em azul, entity por modo de origem
+mode_color = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode = ent_agg.set_index('entity')['origin_mode'].to_dict()
+
+node_colors = (
+    ['rgba(120, 120, 120, 0.35)'] * len(pgs)
+    + [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents]
+)
+
+fig = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=8, thickness=14, line=dict(color='white', width=0.5),
+              label=nodes_lbl, color=node_colors),
+    link=dict(
+        source=[idx_pg[f"[PG] {r['project_group']}"] for _, r in links.iterrows()],
+        target=[idx_ent[r['entity']] for _, r in links.iterrows()],
+        value=[r['value'] for _, r in links.iterrows()],
+        color='rgba(200, 200, 200, 0.3)',
+    ),
+))
+fig.update_layout(
+    title_text='Project Groups → Entidades (modo: 🔵 atômico | 🟢 atômico+fases | 🌸 balde)',
+    font_size=10, height=2000, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig.show()
+```
+
+:::
+
+## 8. Sankey drill-down — `entity → sub-entity` (só atômico+fases)
+
+A estrutura interna dos projetos coerentes. Aqui você vê as fases do Sicredi, os sub-trabalhos do Dasa, o pré-GT vs GT ativo do Mixed Analysis, etc — sem que isso polua a visão geral.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-drilldown
+#| fig-height: 16
+
+links2 = (sub_view
+    .rename(columns={'project_group': 'entity', 'sub_entity': 'sub'})
+    .copy()
+)
+links2 = links2[links2['convs'] >= 2].copy()
+
+ents2 = sorted(links2['entity'].unique())
+subs = sorted(links2['sub'].unique())
+nodes2 = ents2 + subs
+idx_e = {e: i for i, e in enumerate(ents2)}
+idx_s = {s: len(ents2) + i for i, s in enumerate(subs)}
+
+node_colors2 = (
+    ['rgba(76, 175, 80, 0.6)'] * len(ents2)
+    + ['rgba(129, 199, 132, 0.4)'] * len(subs)
+)
+
+fig2 = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=8, thickness=14, line=dict(color='white', width=0.5),
+              label=nodes2, color=node_colors2),
+    link=dict(
+        source=[idx_e[r['entity']] for _, r in links2.iterrows()],
+        target=[idx_s[r['sub']] for _, r in links2.iterrows()],
+        value=[r['convs'] for _, r in links2.iterrows()],
+        color='rgba(200, 220, 200, 0.4)',
+    ),
+))
+fig2.update_layout(
+    title_text='Entidades atômico+fases → Sub-entidades (drill-down)',
+    font_size=10, height=1400, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig2.show()
+```
+
+:::
+
+## 9. Visão consolidada — `project_group → entity → sub-entity`
+
+As três colunas no mesmo diagrama. Pra `atômico` a linha termina na coluna do meio (não tem sub). Pra `atômico+fases` ela continua até a terceira coluna. Pra `balde` ela passa pelo topic-virou-entidade na coluna do meio e também termina ali.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-3col
+#| fig-height: 28
+
+import plotly.graph_objects as go
+
+# Coluna 1: project_group
+# Coluna 2: entity
+# Coluna 3: sub_entity (só onde existir)
+
+base = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+l_pg_ent = (base
+    .groupby(['project_group', 'entity'])
+    .size().reset_index(name='value'))
+l_pg_ent = l_pg_ent[l_pg_ent['value'] >= 2]
+
+l_ent_sub = (base[base['sub_entity'].notna()]
+    .groupby(['entity', 'sub_entity'])
+    .size().reset_index(name='value'))
+l_ent_sub = l_ent_sub[l_ent_sub['value'] >= 2]
+
+# Nodes únicos por coluna (prefixos garantem que entidades de mesmo nome em colunas diferentes não colidem)
+pgs3 = sorted(l_pg_ent['project_group'].unique())
+ents3 = sorted(set(l_pg_ent['entity']) | set(l_ent_sub['entity']))
+subs3 = sorted(l_ent_sub['sub_entity'].unique())
+
+pg_lab = [f"[PG] {g}" for g in pgs3]
+ent_lab = [f"◆ {e}" for e in ents3]
+sub_lab = [f"  ↳ {s}" for s in subs3]
+
+nodes3 = pg_lab + ent_lab + sub_lab
+idx_pg3 = {g: i for i, g in enumerate(pgs3)}
+idx_ent3 = {e: len(pgs3) + i for i, e in enumerate(ents3)}
+idx_sub3 = {s: len(pgs3) + len(ents3) + i for i, s in enumerate(subs3)}
+
+# Cores
+mode_color = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode = ent_agg.set_index('entity')['origin_mode'].to_dict()
+
+pg_mode_color = []
+for g in pgs3:
+    m = entity_mode.get(g, '?')
+    pg_mode_color.append(mode_color.get(m, 'rgba(150,150,150,0.4)'))
+
+ent_node_color = [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents3]
+sub_node_color = ['rgba(129, 199, 132, 0.45)'] * len(subs3)
+
+node_colors3 = pg_mode_color + ent_node_color + sub_node_color
+
+sources3 = (
+    [idx_pg3[r['project_group']] for _, r in l_pg_ent.iterrows()] +
+    [idx_ent3[r['entity']] for _, r in l_ent_sub.iterrows()]
+)
+targets3 = (
+    [idx_ent3[r['entity']] for _, r in l_pg_ent.iterrows()] +
+    [idx_sub3[r['sub_entity']] for _, r in l_ent_sub.iterrows()]
+)
+values3 = (
+    [r['value'] for _, r in l_pg_ent.iterrows()] +
+    [r['value'] for _, r in l_ent_sub.iterrows()]
+)
+
+# Cor dos links: cinza pros pg→entity, verde claro pros entity→sub
+link_colors3 = (
+    ['rgba(200, 200, 200, 0.3)'] * len(l_pg_ent) +
+    ['rgba(165, 214, 167, 0.45)'] * len(l_ent_sub)
+)
+
+fig3 = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes3, color=node_colors3),
+    link=dict(source=sources3, target=targets3, value=values3, color=link_colors3),
+))
+fig3.update_layout(
+    title_text='Visão consolidada: Project Group → Entidade → Sub-entidade',
+    font_size=9, height=2600, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig3.show()
+```
+
+:::
+
+## 10. Visão consolidada invertida — `project_group → sub-entity → entity`
+
+Mesma informação da seção 9, mas com a ordem das colunas trocada: a sub-entidade vai pro meio, e a entidade fica na ponta direita. Conversas sem sub-entidade (atômicos puros e baldes) atravessam direto da coluna 1 pra coluna 3, pulando o meio.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-3col-inv
+#| fig-height: 28
+
+import plotly.graph_objects as go
+
+base_inv = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+# Caso A: tem sub_entity → 2 hops (PG→sub, sub→entity)
+with_sub = base_inv[base_inv['sub_entity'].notna()]
+l_pg_sub = (with_sub.groupby(['project_group', 'sub_entity'])
+    .size().reset_index(name='value'))
+l_pg_sub = l_pg_sub[l_pg_sub['value'] >= 2]
+
+l_sub_ent = (with_sub.groupby(['sub_entity', 'entity'])
+    .size().reset_index(name='value'))
+l_sub_ent = l_sub_ent[l_sub_ent['value'] >= 2]
+
+# Caso B: sem sub_entity → 1 hop direto (PG→entity), pulando o meio
+no_sub = base_inv[base_inv['sub_entity'].isna()]
+l_pg_ent_direct = (no_sub.groupby(['project_group', 'entity'])
+    .size().reset_index(name='value'))
+l_pg_ent_direct = l_pg_ent_direct[l_pg_ent_direct['value'] >= 2]
+
+# Nodes únicos por coluna
+pgs_i = sorted(set(l_pg_sub['project_group']) | set(l_pg_ent_direct['project_group']))
+subs_i = sorted(set(l_pg_sub['sub_entity']) | set(l_sub_ent['sub_entity']))
+ents_i = sorted(set(l_sub_ent['entity']) | set(l_pg_ent_direct['entity']))
+
+pg_lab_i = [f"[PG] {g}" for g in pgs_i]
+sub_lab_i = [f"↳ {s}" for s in subs_i]
+ent_lab_i = [f"◆ {e}" for e in ents_i]
+
+nodes_i = pg_lab_i + sub_lab_i + ent_lab_i
+idx_pg_i = {g: i for i, g in enumerate(pgs_i)}
+idx_sub_i = {s: len(pgs_i) + i for i, s in enumerate(subs_i)}
+idx_ent_i = {e: len(pgs_i) + len(subs_i) + i for i, e in enumerate(ents_i)}
+
+# Cores
+mode_color = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode = ent_agg.set_index('entity')['origin_mode'].to_dict()
+
+pg_node_color_i = [mode_color.get(entity_mode.get(g, '?'), 'rgba(150,150,150,0.4)') for g in pgs_i]
+sub_node_color_i = ['rgba(129, 199, 132, 0.45)'] * len(subs_i)
+ent_node_color_i = [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents_i]
+
+node_colors_i = pg_node_color_i + sub_node_color_i + ent_node_color_i
+
+# Posições x explícitas pra forçar 3 colunas
+node_x = (
+    [0.001] * len(pgs_i) +
+    [0.5] * len(subs_i) +
+    [0.999] * len(ents_i)
+)
+
+sources_i = (
+    [idx_pg_i[r['project_group']] for _, r in l_pg_sub.iterrows()] +
+    [idx_sub_i[r['sub_entity']] for _, r in l_sub_ent.iterrows()] +
+    [idx_pg_i[r['project_group']] for _, r in l_pg_ent_direct.iterrows()]
+)
+targets_i = (
+    [idx_sub_i[r['sub_entity']] for _, r in l_pg_sub.iterrows()] +
+    [idx_ent_i[r['entity']] for _, r in l_sub_ent.iterrows()] +
+    [idx_ent_i[r['entity']] for _, r in l_pg_ent_direct.iterrows()]
+)
+values_i = (
+    [r['value'] for _, r in l_pg_sub.iterrows()] +
+    [r['value'] for _, r in l_sub_ent.iterrows()] +
+    [r['value'] for _, r in l_pg_ent_direct.iterrows()]
+)
+
+link_colors_i = (
+    ['rgba(165, 214, 167, 0.45)'] * len(l_pg_sub) +
+    ['rgba(165, 214, 167, 0.45)'] * len(l_sub_ent) +
+    ['rgba(200, 200, 200, 0.3)'] * len(l_pg_ent_direct)
+)
+
+fig_i = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes_i, color=node_colors_i, x=node_x),
+    link=dict(source=sources_i, target=targets_i, value=values_i, color=link_colors_i),
+))
+fig_i.update_layout(
+    title_text='Visão consolidada invertida: Project Group → Sub-entidade → Entidade',
+    font_size=9, height=2600, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_i.show()
+```
+
+:::
+
+## 11. Hierarquia de 4 níveis — `PG → entidade → sub → sub-sub`
+
+Quando uma entidade `atômico+fases` é mergeada em outra entidade (ex: Sicredi vira sub de Meiuca), a hierarquia ganha um quarto nível: o nome do group demovido vira o `sub_entity` e as fases originais (da rodada 2) descem pra `sub_sub_entity`.
+
+Pra conversas sem essa estrutura completa, as colunas terminais ficam vazias e as linhas terminam antes — o Sankey lida naturalmente com isso.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-4col
+#| fig-height: 30
+
+import plotly.graph_objects as go
+
+base4 = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+# Quatro tipos de linha:
+# A) com sub_sub: PG → entity, entity → sub, sub → sub_sub
+# B) com sub mas sem sub_sub: PG → entity, entity → sub
+# C) só entity: PG → entity
+with_subsub = base4[base4['sub_sub_entity'].notna()]
+with_sub_only = base4[base4['sub_entity'].notna() & base4['sub_sub_entity'].isna()]
+only_entity = base4[base4['sub_entity'].isna()]
+
+l_pg_ent4 = (base4.groupby(['project_group', 'entity'])
+    .size().reset_index(name='value'))
+l_pg_ent4 = l_pg_ent4[l_pg_ent4['value'] >= 2]
+
+l_ent_sub4 = (base4[base4['sub_entity'].notna()]
+    .groupby(['entity', 'sub_entity'])
+    .size().reset_index(name='value'))
+l_ent_sub4 = l_ent_sub4[l_ent_sub4['value'] >= 2]
+
+l_sub_subsub4 = (with_subsub.groupby(['sub_entity', 'sub_sub_entity'])
+    .size().reset_index(name='value'))
+l_sub_subsub4 = l_sub_subsub4[l_sub_subsub4['value'] >= 2]
+
+# Nodes únicos por coluna
+pgs4 = sorted(l_pg_ent4['project_group'].unique())
+ents4 = sorted(set(l_pg_ent4['entity']) | set(l_ent_sub4['entity']))
+subs4 = sorted(set(l_ent_sub4['sub_entity']) | set(l_sub_subsub4['sub_entity']))
+subsubs4 = sorted(l_sub_subsub4['sub_sub_entity'].unique())
+
+pg_lab4 = [f"[PG] {g}" for g in pgs4]
+ent_lab4 = [f"◆ {e}" for e in ents4]
+sub_lab4 = [f"↳ {s}" for s in subs4]
+subsub_lab4 = [f"  ↳↳ {s}" for s in subsubs4]
+
+nodes4 = pg_lab4 + ent_lab4 + sub_lab4 + subsub_lab4
+idx_pg4 = {g: i for i, g in enumerate(pgs4)}
+idx_ent4 = {e: len(pgs4) + i for i, e in enumerate(ents4)}
+idx_sub4 = {s: len(pgs4) + len(ents4) + i for i, s in enumerate(subs4)}
+idx_subsub4 = {s: len(pgs4) + len(ents4) + len(subs4) + i for i, s in enumerate(subsubs4)}
+
+# Cores
+mode_color = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode = ent_agg.set_index('entity')['origin_mode'].to_dict()
+
+pg_node_color4 = [mode_color.get(entity_mode.get(g, '?'), 'rgba(150,150,150,0.4)') for g in pgs4]
+ent_node_color4 = [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents4]
+sub_node_color4 = ['rgba(129, 199, 132, 0.5)'] * len(subs4)
+subsub_node_color4 = ['rgba(165, 214, 167, 0.4)'] * len(subsubs4)
+
+node_colors4 = pg_node_color4 + ent_node_color4 + sub_node_color4 + subsub_node_color4
+
+# Posições x explícitas
+node_x4 = (
+    [0.001] * len(pgs4) +
+    [0.34] * len(ents4) +
+    [0.67] * len(subs4) +
+    [0.999] * len(subsubs4)
+)
+
+sources4 = (
+    [idx_pg4[r['project_group']] for _, r in l_pg_ent4.iterrows()] +
+    [idx_ent4[r['entity']] for _, r in l_ent_sub4.iterrows()] +
+    [idx_sub4[r['sub_entity']] for _, r in l_sub_subsub4.iterrows()]
+)
+targets4 = (
+    [idx_ent4[r['entity']] for _, r in l_pg_ent4.iterrows()] +
+    [idx_sub4[r['sub_entity']] for _, r in l_ent_sub4.iterrows()] +
+    [idx_subsub4[r['sub_sub_entity']] for _, r in l_sub_subsub4.iterrows()]
+)
+values4 = (
+    [r['value'] for _, r in l_pg_ent4.iterrows()] +
+    [r['value'] for _, r in l_ent_sub4.iterrows()] +
+    [r['value'] for _, r in l_sub_subsub4.iterrows()]
+)
+
+link_colors4 = (
+    ['rgba(200, 200, 200, 0.3)'] * len(l_pg_ent4) +
+    ['rgba(165, 214, 167, 0.5)'] * len(l_ent_sub4) +
+    ['rgba(129, 199, 132, 0.45)'] * len(l_sub_subsub4)
+)
+
+fig4 = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes4, color=node_colors4, x=node_x4),
+    link=dict(source=sources4, target=targets4, value=values4, color=link_colors4),
+))
+fig4.update_layout(
+    title_text='Hierarquia 4 níveis: Project Group → Entidade → Sub → Sub-sub',
+    font_size=9, height=2800, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig4.show()
+```
+
+:::
+
+## 12. Hierarquia 4 níveis invertida — `PG → sub-sub → sub → entidade`
+
+Mesma informação da seção 11, mas com a ordem das colunas invertida: do mais granular (esquerda, perto do project_group) pro mais macro (entidade na ponta direita). Conversas sem sub-sub pulam a coluna 2; sem sub também pulam a 3; atômicos puros atravessam direto da 1 pra 4.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-4col-inv
+#| fig-height: 30
+
+import plotly.graph_objects as go
+
+base4i = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+# WORKAROUND PLOTLY (issue #3003): pra forçar a col 2 a existir mesmo quando
+# um fluxo não tem sub_sub natural, criamos um "phantom sub_sub" com nome
+# único interno (mas label visual que vai ser ocultado). Isso anchora a coluna.
+# Aplica pra B (sub sem sub_sub) e C (sem sub).
+PHANTOM_PREFIX = "__ph__"
+
+# B: sub sem sub_sub → cria phantom sub_sub com nome único
+b_mask = base4i['sub_entity'].notna() & base4i['sub_sub_entity'].isna()
+base4i.loc[b_mask, 'sub_sub_entity'] = base4i.loc[b_mask, 'sub_entity'].apply(lambda s: f"{PHANTOM_PREFIX}{s}")
+
+# C: sem sub e sem sub_sub → cria phantom sub E phantom sub_sub
+c_mask = base4i['sub_entity'].isna() & base4i['sub_sub_entity'].isna()
+base4i.loc[c_mask, 'sub_entity'] = base4i.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{e}")
+base4i.loc[c_mask, 'sub_sub_entity'] = base4i.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{PHANTOM_PREFIX}{e}")
+
+# Após os phantoms, todas as linhas têm 4 níveis. Só caso A existe.
+A = base4i[base4i['sub_sub_entity'].notna()]
+B = base4i.iloc[0:0]  # vazio
+C = base4i.iloc[0:0]  # vazio
+
+l_pg_subsub = (A.groupby(['project_group', 'sub_sub_entity'])
+    .size().reset_index(name='value'))
+
+l_subsub_sub = (A.groupby(['sub_sub_entity', 'sub_entity'])
+    .size().reset_index(name='value'))
+
+l_sub_ent_A = (A.groupby(['sub_entity', 'entity'])
+    .size().reset_index(name='value'))
+
+l_pg_sub_B = (B.groupby(['project_group', 'sub_entity'])
+    .size().reset_index(name='value'))
+
+l_sub_ent_B = (B.groupby(['sub_entity', 'entity'])
+    .size().reset_index(name='value'))
+
+l_pg_ent_C = (C.groupby(['project_group', 'entity'])
+    .size().reset_index(name='value'))
+
+# --- Walk hierárquico simples (sem média) ---
+# PGs (folhas) recebem y sequencial. sub_sub/sub/entity ganham y na ordem do walk.
+# Estado "menos pior" — ordem respeitada via input list, sem y forçado.
+
+base_walk = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+ent_volumes = base_walk.groupby('entity').size().to_dict()
+
+PINNED_TOP = [
+    "GT Mixed Analysis",
+    "obsidian-e2e-visual-test-kit",
+    "Youtube_Gemini Skill",
+    "Indrive Try",
+    "Dasa",
+    "Meiuca",
+    "More_Smiles",
+    "Eduzz NPS",
+    "DataLab GAS",
+]
+_pinned = [e for e in PINNED_TOP if e in ent_volumes]
+_rest = sorted([e for e in ent_volumes if e not in _pinned], key=lambda e: -ent_volumes[e])
+ent_order_x = _pinned + _rest
+
+global_pos = {'p': {}, 'ss': {}, 's': {}, 'e': {}}
+counter = [0]
+def _pos(kind, key):
+    if key not in global_pos[kind]:
+        global_pos[kind][key] = counter[0]
+        counter[0] += 1
+
+def _vol(df, col, val):
+    return df[df[col] == val].shape[0]
+
+for ent in ent_order_x:
+    _pos('e', ent)
+    sub_rows = base_walk[(base_walk['entity'] == ent) & base_walk['sub_entity'].notna()]
+    subs_of_ent = sorted(sub_rows['sub_entity'].unique(),
+        key=lambda s: -_vol(sub_rows, 'sub_entity', s))
+    for sub in subs_of_ent:
+        _pos('s', sub)
+        sub_block = base_walk[(base_walk['entity'] == ent) & (base_walk['sub_entity'] == sub)]
+        ss_rows = sub_block[sub_block['sub_sub_entity'].notna()]
+        ss_of_sub = sorted(ss_rows['sub_sub_entity'].unique(),
+            key=lambda x: -_vol(ss_rows, 'sub_sub_entity', x))
+        for ss in ss_of_sub:
+            _pos('ss', ss)
+            ss_block = sub_block[sub_block['sub_sub_entity'] == ss]
+            pgs_of_ss = sorted(ss_block['project_group'].unique(),
+                key=lambda p: -_vol(ss_block, 'project_group', p))
+            for pg in pgs_of_ss:
+                _pos('p', pg)
+        no_ss_pgs = sorted(sub_block[sub_block['sub_sub_entity'].isna()]['project_group'].unique(),
+            key=lambda p: -_vol(sub_block, 'project_group', p))
+        for pg in no_ss_pgs:
+            _pos('p', pg)
+    no_sub_block = base_walk[(base_walk['entity'] == ent) & base_walk['sub_entity'].isna()]
+    no_sub_pgs = sorted(no_sub_block['project_group'].unique(),
+        key=lambda p: -_vol(no_sub_block, 'project_group', p))
+    for pg in no_sub_pgs:
+        _pos('p', pg)
+
+total_walk = max(counter[0], 1)
+
+# Filtro de orphans: só inclui nó se ele aparece em algum link sobrevivente
+# (l_pg_subsub, l_subsub_sub, l_sub_ent_A já foram filtrados por MIN_LINK)
+pgs_in_links = set(l_pg_subsub['project_group'])
+subsubs_in_links = set(l_pg_subsub['sub_sub_entity']) | set(l_subsub_sub['sub_sub_entity'])
+subs_in_links = set(l_subsub_sub['sub_entity']) | set(l_sub_ent_A['sub_entity'])
+ents_in_links = set(l_sub_ent_A['entity'])
+
+pgs_x = sorted(pgs_in_links, key=lambda x: global_pos['p'].get(x, 9999))
+subsubs_x = sorted(subsubs_in_links, key=lambda x: global_pos['ss'].get(x, 9999))
+subs_x = sorted(subs_in_links, key=lambda x: global_pos['s'].get(x, 9999))
+ents_x = sorted(ents_in_links, key=lambda x: global_pos['e'].get(x, 9999))
+
+def _strip_phantom(s):
+    """Phantoms ficam com label vazio pra não poluir visualmente"""
+    if s.startswith(PHANTOM_PREFIX):
+        return " "  # invisível mas único
+    return s
+
+pg_lab_x = [f"[PG] {g}" for g in pgs_x]
+subsub_lab_x = ["" if s.startswith(PHANTOM_PREFIX) else f"↳↳ {s}" for s in subsubs_x]
+sub_lab_x = ["" if s.startswith(PHANTOM_PREFIX) else f"↳ {s}" for s in subs_x]
+ent_lab_x = [f"◆ {e}" for e in ents_x]
+
+nodes_x = pg_lab_x + subsub_lab_x + sub_lab_x + ent_lab_x
+idx_pg_x = {g: i for i, g in enumerate(pgs_x)}
+idx_subsub_x = {s: len(pgs_x) + i for i, s in enumerate(subsubs_x)}
+idx_sub_x = {s: len(pgs_x) + len(subsubs_x) + i for i, s in enumerate(subs_x)}
+idx_ent_x = {e: len(pgs_x) + len(subsubs_x) + len(subs_x) + i for i, e in enumerate(ents_x)}
+
+mode_color = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode = ent_agg.set_index('entity')['origin_mode'].to_dict()
+
+PHANTOM_COLOR = 'rgba(245, 245, 245, 1)'  # cinza claro pra blend com o fundo
+
+pg_node_color_x = [mode_color.get(entity_mode.get(g, '?'), 'rgba(150,150,150,0.4)') for g in pgs_x]
+subsub_node_color_x = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(165, 214, 167, 0.45)' for s in subsubs_x]
+sub_node_color_x = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(129, 199, 132, 0.55)' for s in subs_x]
+ent_node_color_x = [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents_x]
+
+node_colors_x = pg_node_color_x + subsub_node_color_x + sub_node_color_x + ent_node_color_x
+
+# Posições x explícitas (4 colunas)
+node_x_pos = (
+    [0.001] * len(pgs_x) +
+    [0.34] * len(subsubs_x) +
+    [0.67] * len(subs_x) +
+    [0.999] * len(ents_x)
+)
+
+# Posição y GLOBAL — cada nó usa sua posição do walk normalizada por total_walk.
+# Como o walk visita parent e children em sequência, eles ficam com y próximos
+# (alinhados horizontalmente).
+def _y(kind, key):
+    return (global_pos[kind].get(key, 0) + 0.5) / total_walk
+
+node_y_pos = (
+    [_y('p', g) for g in pgs_x] +
+    [_y('ss', s) for s in subsubs_x] +
+    [_y('s', s) for s in subs_x] +
+    [_y('e', e) for e in ents_x]
+)
+
+sources_x = (
+    [idx_pg_x[r['project_group']] for _, r in l_pg_subsub.iterrows()] +
+    [idx_subsub_x[r['sub_sub_entity']] for _, r in l_subsub_sub.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_sub_ent_A.iterrows()] +
+    [idx_pg_x[r['project_group']] for _, r in l_pg_sub_B.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_sub_ent_B.iterrows()] +
+    [idx_pg_x[r['project_group']] for _, r in l_pg_ent_C.iterrows()]
+)
+targets_x = (
+    [idx_subsub_x[r['sub_sub_entity']] for _, r in l_pg_subsub.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_subsub_sub.iterrows()] +
+    [idx_ent_x[r['entity']] for _, r in l_sub_ent_A.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_pg_sub_B.iterrows()] +
+    [idx_ent_x[r['entity']] for _, r in l_sub_ent_B.iterrows()] +
+    [idx_ent_x[r['entity']] for _, r in l_pg_ent_C.iterrows()]
+)
+values_x = (
+    [r['value'] for _, r in l_pg_subsub.iterrows()] +
+    [r['value'] for _, r in l_subsub_sub.iterrows()] +
+    [r['value'] for _, r in l_sub_ent_A.iterrows()] +
+    [r['value'] for _, r in l_pg_sub_B.iterrows()] +
+    [r['value'] for _, r in l_sub_ent_B.iterrows()] +
+    [r['value'] for _, r in l_pg_ent_C.iterrows()]
+)
+
+def _link_color(src, tgt, default):
+    """Links que envolvem phantom ficam transparentes"""
+    if PHANTOM_PREFIX in str(src) or PHANTOM_PREFIX in str(tgt):
+        return 'rgba(200, 200, 200, 0.15)'
+    return default
+
+link_colors_x = (
+    [_link_color(r['project_group'], r['sub_sub_entity'], 'rgba(165, 214, 167, 0.4)') for _, r in l_pg_subsub.iterrows()] +
+    [_link_color(r['sub_sub_entity'], r['sub_entity'], 'rgba(129, 199, 132, 0.5)') for _, r in l_subsub_sub.iterrows()] +
+    [_link_color(r['sub_entity'], r['entity'], 'rgba(165, 214, 167, 0.5)') for _, r in l_sub_ent_A.iterrows()] +
+    ['rgba(165, 214, 167, 0.4)'] * len(l_pg_sub_B) +
+    ['rgba(165, 214, 167, 0.5)'] * len(l_sub_ent_B) +
+    ['rgba(200, 200, 200, 0.3)'] * len(l_pg_ent_C)
+)
+
+# Sem y explícito — Plotly auto-distribui usando a ordem de input do walk como dica
+
+fig_x = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes_x, color=node_colors_x, x=node_x_pos),
+    link=dict(source=sources_x, target=targets_x, value=values_x, color=link_colors_x),
+))
+fig_x.update_layout(
+    title_text='Hierarquia 4 níveis invertida: Project Group → Sub-sub → Sub → Entidade',
+    font_size=9, height=2800, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_x.show()
+```
+
+:::
+
+## 14. Próximas seções (placeholders)
+
+Quando a marcação estiver fechada:
+
+- **Seção 5 — Derivação da entidade final.** Pra cada conversa, computa a coluna `entity` aplicando a regra do modo: `atômico*` → entity = project_group; `balde` → entity = primary topic. Salva como parquet curado.
+- **Seção 6 — Sub-entidades (estrutura interna).** Pros groups `atômico+fases`, lista os topics como sub-entidades acessíveis por drill-down.
+- **Seção 7 — Macro-área (navegação).** Mapeia cada entidade pra uma de ~8 áreas amplas (UX Research, Social Sciences, Tooling, Pessoal, ...). Não é classificação — é uma view de navegação.
+- **Seção 8 — Sankey 1 limpo.** `project_group → entity`. Pros atômicos, linha 1:1 grossa. Pros baldes, leque honesto.
+- **Seção 9 — Sankey drill-down.** `entity (atômico+fases) → sub-entidade`. Só pra projetos com estrutura interna.
+- **Seção 10 — Sankey de navegação macro.** `macro-área → entity`.
+
+```{python}
+#| label: cleanup
+db.close()
+```
