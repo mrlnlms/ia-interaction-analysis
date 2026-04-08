@@ -1,0 +1,1528 @@
+---
+title: "Categorização com órfãs — incluindo conversas sem PG"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+## A virada conceitual
+
+V3 (Area→Domain→Code) tentou dar a mesma forma a tudo. Esse notebook abandona essa simetria forçada e reconhece que **projetos e temas não têm a mesma forma**:
+
+- **Projeto** é uma unidade coerente. Sicredi tem cliente, período, entregáveis. As fases internas (descoberta, codificação, análise) só existem *dentro* do Sicredi. O projeto é o nível natural de identidade; as fases são estrutura interna, acessível por drill-down.
+- **Tema** é uma folha. Antropologia não tem fase, não tem cliente, não está dentro de nada. O nome "Studies" que tentou ser pai dela é artificial. O tema *é* o nível natural de identidade.
+
+Forçar os dois no mesmo eixo é o que vinha criando carga cognitiva. Cada `project_group` recebe agora um **modo**, não uma posição numa hierarquia única:
+
+| modo | significado | a entidade é... |
+|---|---|---|
+| `atômico` | o group é a entidade; sem estrutura interna relevante | o próprio project_group |
+| `atômico+fases` | o group é a entidade, mas tem estrutura interna (drill-down) | o próprio project_group; topics da rodada 2 viram sub-entidades |
+| `balde` | o group não é entidade — é um saco onde o pipeline jogou coisas que não tinham casa | os topics primários da rodada 2 |
+
+A rodada 2 não foi desperdiçada — ela só estava registrando duas coisas distintas como se fossem a mesma. Pros baldes, ela estava criando entidades. Pros projetos, ela estava revelando estrutura interna. Esse notebook reposiciona cada coisa no nível certo.
+
+## A leitura visual — granularidade crescente
+
+A hierarquia tem **4 níveis**, e a inversão visual (esquerda → direita) coincide com a granularidade conceitual:
+
+```
+PG → sub_sub → sub → entidade
+↑                            ↑
+fonte                    container
+mais granular         mais agregador
+```
+
+- **PG** (col 1): a origem bruta da conversa, como ela foi originalmente classificada na rodada 1
+- **sub_sub** (col 2): o nível mais fino — específico, próximo do conteúdo do chat (ex: "Sicredi - Análise Heurística", "Pre-GT Mixed Analysis")
+- **sub** (col 3): o cluster de chats agrupado (ex: "Sicredi", "Obsidian Qualia Coding")
+- **entidade** (col 4): o **container final** — o agregador máximo onde tudo converge (ex: "Meiuca", "Open Source Projects", "Research Methods & Tools")
+
+Essa direção é importante: do lado esquerdo você tem o "vai vendo de onde a conversa veio", do lado direito você tem "o cluster final que representa o que aquele conjunto significa". Os 4 níveis não são uma hierarquia rígida — são uma **visão de granularidade**, do mais perto do chat individual até o container conceitual.
+
+## 7 mecanismos de override
+
+A regra do modo (`atômico`/`atômico+fases`/`balde`) cobre o caso geral. Pra ajustes pontuais sem mexer nos dados originais, o notebook usa 7 mecanismos:
+
+| mecanismo | o que faz | exemplo |
+|---|---|---|
+| `entity_rename` | merge de entidades por sucessão/guarda-chuva | TQSA → Observatorio; Sicredi → Meiuca |
+| `forced_sub` | força um sub mesmo em group atômico | Onboarding Smiles → sub Onboarding Smiles |
+| `topic_promote` | promove topic cross-group pra (entity, sub) | Smiles Research → (More_Smiles, Smiles Research) |
+| `topic_promote_subsub` | promove pra (entity, sub, sub_sub), 3 níveis | Sicredi - Territórios → (Meiuca, Sicredi, Sicredi - Territórios) |
+| `entity_parent` | pós-processamento: promove entidade já consolidada a sub | Observatorio → vira sub de More_Smiles |
+| `forced_chain` | força cadeia hierárquica completa pra um PG inteiro | CLI Exploration PG → (Open Source Projects, AI Interaction Analysis, CLI Exploration) |
+| `conv_pg_override` | remapeia PG por conversation_id (correção rodada 1) | conv X de PG Studies → PG Sicredi |
+| `conv_topic_override` | sobrescreve primary topic por conversation_id | conv Y: topic "DataLab GAS" → "Finances C6 GAS" |
+
+Combinando isso com o modo dos PGs e a hierarquia de 4 níveis, cada conversa encontra seu lugar natural sem mexer nos parquets curados — todas as decisões viram código no notebook.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+ep = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+ct = pd.read_parquet(curated_dir / "conversation_topics.parquet")
+convs = db.query("""
+    SELECT conversation_id, source, message_count, interaction_type
+    FROM conversations
+""")
+
+# Explodir multi-memberships pra contagem por group
+ep_exp = ep.assign(project_group=ep['project_group'].str.split(', ')).explode('project_group')
+ep_exp['project_group'] = ep_exp['project_group'].str.strip()
+
+# Marcar groups que vieram de multi-membership
+_multi_orig = set()
+for name in ep[ep['project_group'].str.contains(',', na=False)]['project_group'].unique():
+    for p in name.split(', '):
+        _multi_orig.add(p.strip())
+
+# Topics primários por group
+ct_primary = ct[ct['role'] == 'primary']
+ct_ep = ct_primary.merge(ep_exp, on='conversation_id', how='inner')
+topics_per_group = ct_ep.groupby('project_group')['topic'].agg(lambda x: sorted(set(x))).to_dict()
+```
+
+## 1. Marcação de modo — proposta inicial
+
+A marcação abaixo é uma **proposta** baseada no formato dos topics da rodada 2: groups com 1 topic ou cujos topics são fases nomeadas do próprio projeto viraram `atômico` / `atômico+fases`; groups com muitos topics não relacionados viraram `balde`. Casos ambíguos receberam `tbd` pra discussão.
+
+```{python}
+#| label: entity-mode
+#| code-summary: "Dict entity_mode — modo de cada project_group"
+
+# ============================================================
+# MODO POR PROJECT_GROUP — preenchido pelo pesquisador
+# Valores: atômico | atômico+fases | balde | tbd
+# ============================================================
+entity_mode = {
+    # ----- ATÔMICOS (1 topic, group = entidade) -----
+    "TQSA": "atômico",  # nota: predecessor temporal de Observatorio (capturar como linhagem em outra camada)
+    "Indrive Try": "atômico",
+    "Club Smiles": "atômico",
+    "Onboarding Smiles": "atômico",
+    "Print Meiuca": "atômico",
+    "Unimed Meiuca": "atômico",
+    "Caju": "atômico",
+    "AI Interaction Analysis": "atômico",
+    "Heatmap": "atômico",
+    "Observatorio": "atômico",
+    "Academics": "atômico",
+    "DeepVoC": "atômico",
+    "Onboarding Môre": "atômico",
+    "Obsidian Vault Exploration": "atômico",
+    "Youtube_Gemini Skill": "atômico",
+    "obsidian-e2e-visual-test-kit": "atômico",
+
+    # ----- ATÔMICOS COM FASES (group = entidade, topics = sub) -----
+    "Sicredi": "atômico+fases",                # topics = Sicredi - {Análise, Desk, Plano, Portfolio, Territórios}
+    "Dasa": "atômico+fases",                   # topics = Dasa_{Engajamento, Hotjar, Labels, ...}
+    "GT Mixed Analysis": "atômico+fases",      # pré-GT, GT, MCA, Isomorphism
+    "Obsidian Qualia Coding": "atômico+fases", # inclui Notion Projects (proto?)
+    "Obsidian Mirror Plugin": "atômico+fases", # 3 topics relacionados
+    "Ernesto": "atômico+fases",                # 2 topics (Ernesto + Grunt Work)
+    "TCC Mercado Pet": "atômico+fases",        # 2 topics
+    "Whatsapp Interaction": "atômico+fases",   # 2 topics
+    "Smiles": "atômico+fases",                 # 2 topics — pequeno mas coeso
+    "Estapar": "atômico+fases",                # fases do projeto (vazamentos serão limpos depois)
+    "Eduzz NPS": "atômico+fases",              # idem
+    "DataLab GAS": "atômico+fases",            # idem
+    "CLI Exploration": "atômico",              # temática/atividade — entidade única, sem fases
+    "Qualia Core (+transcript)": "atômico+fases",  # framework Qualia Core + sub-projeto transcript-analyser
+
+    # ----- BALDES (group não é entidade; topics são) -----
+    "Studies": "balde",                        # 41 topics: Antropologia, Filosofia, ...
+    "Portfolio": "balde",                      # 20 topics diversos
+    "Personal": "balde",                       # 12 topics: Blog Ideas, Financeiro, ...
+    "Work and Jobs": "balde",                  # CV, Job Search, SENAC, Meiuca — agrupamento profissional
+    "Estatistica e Teoria": "balde",           # 30 temas estatísticos independentes (Amostragem, Bayesian, etc)
+    "Job-seeking projects": "balde",           # PG virtual: CV & LinkedIn, SENAC Teaching, Job Search
+    "Sem Projeto": "atômico",                  # PG virtual pras 1257 órfãs (sem PG e sem topic)
+    "Grunt Work": "balde",                     # PG virtual pra atividades pontuais (CLI, Google Sheets, etc)
+}
+```
+
+## 4.5 Overrides — merges e subs forçadas
+
+Algumas correções não são "ajustar o modo do group", são **operações sobre a derivação**:
+
+- **`entity_rename`**: renomeia a entidade final de um group. Útil pra **merge** — quando dois groups distintos representam o mesmo conceito, normalmente por sucessão temporal (TQSA → Observatorio).
+- **`forced_sub`**: força uma sub-entidade pra um group, mesmo que ele seja `atômico` puro. Útil pra preservar a identidade histórica do group quando ele foi mergeado em outra entidade.
+
+Combinados, permitem dizer: *"TQSA é a mesma coisa que Observatorio, mas continua aparecendo como uma fase distinta dentro da entidade unificada"*.
+
+```{python}
+#| label: overrides
+#| code-summary: "Overrides de derivação"
+
+# group → entidade final (merge/rename)
+entity_rename = {
+    "TQSA": "Observatorio",
+    "DeepVoC": "Observatorio",
+    "Onboarding Smiles": "More_Smiles",
+    "Onboarding Môre": "More_Smiles",
+    "Smiles": "More_Smiles",
+    # Meiuca — agência guarda-chuva pra projetos de cliente
+    "Unimed Meiuca": "Meiuca",
+    "Print Meiuca": "Meiuca",
+    "Caju": "Meiuca",
+    "Sicredi": "Meiuca",   # atômico+fases → 3 níveis (Meiuca → Sicredi → fase)
+    "Estapar": "Meiuca",   # atômico+fases → 3 níveis (Meiuca → Estapar → fase)
+    # Open Source Projects — guarda-chuva pros projetos de código aberto
+    "Qualia Core (+transcript)": "Open Source Projects",  # atômico+fases → 3 níveis
+    "Whatsapp Interaction": "Personal Projects",          # atômico+fases → 3 níveis (movido de OSP)
+    "Obsidian Qualia Coding": "Open Source Projects",     # atômico+fases → 3 níveis
+    "Obsidian Mirror Plugin": "Open Source Projects",     # atômico+fases → 3 níveis
+    "AI Interaction Analysis": "Personal Projects",       # atômico (movido de OSP)
+    "Academics": "Academic Studies",                      # merge: Academics vira sub de Academic Studies
+    # Freela — agrupa Indrive Try, Ernesto, Eduzz NPS
+    "Indrive Try": "Freela",
+    "Ernesto": "Freela",                                  # atômico+fases → 3 níveis
+    "Eduzz NPS": "Freela",                                # atômico+fases → 3 níveis
+    # DataLab GAS → Outros Projetos
+    "DataLab GAS": "Outros Projetos",                     # atômico+fases → 3 níveis
+    # Deep Dive — GT Mixed Analysis + Heatmap
+    "GT Mixed Analysis": "Deep Dive",                     # atômico+fases → 3 níveis
+    "Heatmap": "Deep Dive",                               # atômico
+    # Outros renames
+    "Youtube_Gemini Skill": "Outros Projetos",
+    "obsidian-e2e-visual-test-kit": "Open Source Projects",
+}
+
+# group → sub-entidade forçada (sobrepõe a derivação automática)
+forced_sub = {
+    "TQSA": "TQSA",
+    "Observatorio": "Observatorio",
+    "DeepVoC": "DeepVoC",
+    "Onboarding Smiles": "Onboarding Smiles",
+    "Onboarding Môre": "Onboarding Môre",
+    "Smiles": "Smiles",
+    "Unimed Meiuca": "Unimed Meiuca",
+    "Print Meiuca": "Print Meiuca",
+    "Caju": "Caju",
+    "AI Interaction Analysis": "AI Interaction Analysis",  # atômico promovido a sub
+    "Academics": "Academics",                              # vira sub de Academic Studies
+    "Indrive Try": "Indrive Try",                          # vira sub de Freela
+    "Heatmap": "Heatmap",                                  # vira sub de Deep Dive
+    "Youtube_Gemini Skill": "Youtube_Gemini Skill",        # vira sub de Outros Projetos
+    "obsidian-e2e-visual-test-kit": "obsidian-e2e-visual-test-kit",  # vira sub de OSP
+    # Sicredi e Estapar não entram aqui — eles são atômico+fases e o
+    # rename pra Meiuca aciona a lógica de 3º nível (sub = Sicredi, sub_sub = fase)
+    # Mesma coisa pros 4 atômico+fases promovidos a Open Source Projects
+}
+
+# primary topic → (entity, sub_entity) — promove conversas com este primary topic
+# pra uma entidade específica, independente do group em que estão.
+# Útil quando um topic existe espalhado por vários groups e deveria ser uma sub
+# de uma entidade unificada.
+topic_promote = {
+    "Smiles Research": ("More_Smiles", "Smiles Research"),
+    "renderYAML": ("Notion Projects", "renderYAML"),
+    "Notion Projects": ("Notion Projects", "Notion Projects"),
+    "Obsidian Qualia Coding": ("Open Source Projects", "Obsidian Qualia Coding"),
+    "Meiuca_PDI": ("Meiuca", "Meiuca_PDI"),
+    "Goomer - Pesquisa de Preços": ("Goomer", "Goomer - Pesquisa de Preços"),
+    "Goomer - Pesquisa de Lojas": ("Goomer", "Goomer - Pesquisa de Lojas"),
+    "Uplift": ("Goomer", "Uplift"),
+    "Briefing": ("Outros Projetos", "Briefing"),
+    "Notion Project Management": ("Notion Projects", "Notion Project Management"),
+    # Outros Projetos — guarda-chuva pra projetos avulsos
+    "Finances C6 GAS": ("Outros Projetos", "Finances C6 GAS"),
+    "Figma Plugin": ("Outros Projetos", "Figma Plugin"),
+    "Simulador de Mentes Sintéticas": ("Outros Projetos", "Simulador de Mentes Sintéticas"),
+    "Chrome Bookmarks Exporter": ("Outros Projetos", "Chrome Bookmarks Exporter"),
+    "Newsletter UX": ("Outros Projetos", "Newsletter UX"),
+    "Binary Managing": ("Outros Projetos", "Binary Managing"),
+    "GSheets Frequency Tables": ("Outros Projetos", "GSheets Frequency Tables"),
+    "Google Photos Organize": ("Outros Projetos", "Google Photos Organize"),
+    "Obsidian Calendar Integration": ("Outros Projetos", "Obsidian Calendar Integration"),
+    "PKM": ("Outros Projetos", "PKM"),
+    "Youtube Video": ("Outros Projetos", "Marlon of None Youtube"),
+    "Blog Ideas": ("Outros Projetos", "Blog Ideas"),
+    "DaVinci Resolve": ("Outros Projetos", "DaVinci Resolve"),
+    "Produção Musical": ("Outros Projetos", "Produção Musical"),
+    "Mestrado": ("Academic Studies", "Mestrado"),
+    # PG Grunt Work — atividades pontuais (CLI, Google Sheets, etc)
+    "Disk Cleanup": ("CLI", "Disk Cleanup"),
+    "Grunt Work": ("Markdown", "Markdown Tables Fix - Ernesto Estoque"),
+    # Job_Application — agrupa CV & LinkedIn, SENAC Teaching, Job Search
+    "CV & LinkedIn": ("Job_Application", "CV & LinkedIn"),
+    "SENAC Teaching": ("Job_Application", "SENAC Teaching"),
+    "Job Search": ("Job_Application", "Job Search"),
+    "Livros e Resumos": ("Outros Projetos", "Livros e Resumos"),
+    # Statistics and Theories — entidade nova pros topics estatísticos/metodológicos de Est e Teoria
+    "Amostragem": ("Statistics and Theories", "Amostragem"),
+    "Basic Statistics": ("Statistics and Theories", "Basic Statistics"),
+    "Bayesian Inference": ("Statistics and Theories", "Bayesian Inference"),
+    "Conjoint": ("Research Methods & Tools", "Conjoint"),
+    "EDA": ("Statistics and Theories", "EDA"),
+    "Hotjar": ("Research Methods & Tools", "Hotjar"),
+    "IRaMuTeQ": ("Research Methods & Tools", "IRaMuTeQ"),
+    "Kano Model": ("Research Methods & Tools", "Kano Model"),
+    "Lean Analytics": ("Research Methods & Tools", "Lean Analytics"),
+    "MCA": ("Statistics and Theories", "MCA"),
+    "Math for Statistics": ("Statistics and Theories", "Math for Statistics"),
+    "Multiple Response Analysis": ("Statistics and Theories", "Multiple Response Analysis"),
+    "Probability Distributions": ("Statistics and Theories", "Probability Distributions"),
+    "Regression and Factor Analysis": ("Statistics and Theories", "Regression and Factor Analysis"),
+    "Scientific Methodology": ("Statistics and Theories", "Scientific Methodology"),
+    "Small Sample UX": ("Statistics and Theories", "Small Sample UX"),
+    "UX Metrics": ("Research Methods & Tools", "UX Metrics"),
+    "Usability Testing": ("Research Methods & Tools", "Usability Testing"),
+    "Word Association Test": ("Research Methods & Tools", "Word Association Test"),
+    "Signal Detection Theory": ("Research Methods & Tools", "Signal Detection Theory"),
+    "Research Planning": ("Research Methods & Tools", "Research Planning"),
+    "Personas": ("Research Methods & Tools", "Personas"),
+    "Behavior Analytics": ("Research Methods & Tools", "Behavior Analytics"),
+    "KLM": ("Research Methods & Tools", "KLM"),
+    "CX": ("Research Methods & Tools", "CX"),
+    "Feedback Tools": ("Research Methods & Tools", "Feedback Tools"),
+    "Saturação": ("Research Methods & Tools", "Saturação"),
+    "Research Methods": ("Research Methods & Tools", "Research Methods"),
+    "Insights": ("Research Methods & Tools", "Insights"),
+    "Game Theory": ("Research Methods & Tools", "Game Theory"),
+    # Design — entidade nova
+    "Ontologia do Design": ("Design", "Ontologia do Design"),
+    "Design Research History": ("Design", "Design Research History"),
+    "Design Thinking Critique": ("Design", "Design Thinking Critique"),
+    "Affordances": ("Design", "Affordances"),
+    "Comédia e Design": ("Design", "Comédia e Design"),
+    "Business Design": ("Design", "Business Design"),
+    # Areas de Interesse — entidade nova
+    "Antropologia": ("Areas de Interesse", "Antropologia"),
+    "Psicologia": ("Areas de Interesse", "Psicologia"),
+    "Filosofia": ("Areas de Interesse", "Filosofia"),
+    "Geografia": ("Areas de Interesse", "Geografia"),
+    "Decolonização": ("Areas de Interesse", "Decolonização"),
+    "IA Ethics": ("Areas de Interesse", "IA Ethics"),
+    "Ética Aplicada": ("Areas de Interesse", "Ética Aplicada"),
+    "Cyberpunk": ("Areas de Interesse", "Cyberpunk"),
+    "Minimalismo": ("Areas de Interesse", "Minimalismo"),
+    "Pensamento Sistêmico": ("Areas de Interesse", "Pensamento Sistêmico"),
+    "Statistics": ("Statistics and Theories", "Statistics"),
+    "Data Cleaning": ("Statistics and Theories", "Data Cleaning"),
+    "Epistemologia da Ciência": ("Statistics and Theories", "Epistemologia da Ciência"),
+    "Inversores de Controle": ("Notion Projects", "Notion Projects"),
+    # Topics Dasa em PG errado (Estatistica e Teoria) — viram subs de Dasa entity
+    "Dasa - Classificação de Pesquisas": ("Dasa", "Dasa - Classificação de Pesquisas"),
+    "Dasa - Pesquisa de Alertas de Risco": ("Dasa", "Dasa - Pesquisa de Alertas de Risco"),
+}
+
+# Promove um topic pra sub_sub (3º nível) — preserva tracking via cadeia completa.
+# Formato: primary_topic → (entity, sub, sub_sub_name)
+topic_promote_subsub = {
+    "Obsidian Mirror Plugin": ("Open Source Projects", "Obsidian Mirror Plugin", "Obsidian Mirror Plugin"),
+    "Sicredi - Territórios de Experiência": ("Meiuca", "Sicredi", "Sicredi - Territórios de Experiência"),
+    "Psicologia Social": ("Areas de Interesse", "Psicologia", "Psicologia Social"),
+    "Sensemaking": ("Research Methods & Tools", "Insights", "Sensemaking"),
+    "Profile Backup": ("Personal Projects", "AI Interaction Analysis", "Profile Backup"),
+    "Financeiro": ("Grunt_Consulta", "Financeiro", "FGTS"),
+    # Tech-Dev decomposto em 8 categorias dentro de Grunt_Consulta
+    "Tech-Dev - Markdown": ("Grunt_Consulta", "Markdown", "Sintaxe e formatação"),
+    "Tech-Dev - R": ("Grunt_Consulta", "R / RMarkdown", "Aprendizado R + RMarkdown"),
+    "Tech-Dev - Dev Tools": ("Grunt_Consulta", "Dev Tools", "VSCode, Git, Terminal, DBeaver"),
+    "Tech-Dev - Web": ("Grunt_Consulta", "Web Concepts", "Webhooks, CAPTCHA, blob URLs"),
+    "Tech-Dev - JS/TS": ("Grunt_Consulta", "JS/TS", "Higher-order, Types TypeScript"),
+    "Tech-Dev - Node.js": ("Grunt_Consulta", "Node.js", "Pré-requisitos"),
+    "Tech-Dev - Google Sheets": ("Grunt_Consulta", "Google Sheets", "Formatação de datas"),
+    "Tech-Dev - Software Concepts": ("Grunt_Consulta", "Software Concepts", "XY Problem"),
+    # Academic Studies — ESPM e USP-DS viram subs, com seus topics como sub_sub
+    "TCC MBA": ("Academic Studies", "ESPM", "TCC MBA"),
+    "Estatistica_ESPM": ("Academic Studies", "ESPM", "Estatistica_ESPM"),
+    "Questionário Review - TCC Mercado Pet": ("Academic Studies", "ESPM", "TCC Mercado Pet"),
+    "Data Governance": ("Academic Studies", "USP-DS", "Data Governance"),
+}
+
+# Forca uma cadeia hierarquica completa pra um PG inteiro.
+# Formato: project_group → (entity, sub, sub_sub)
+# Util quando um PG atomico precisa ser absorvido como sub_sub de outra entidade,
+# preservando seu nome no nivel mais profundo.
+forced_chain = {
+    "CLI Exploration": ("Personal Projects", "AI Interaction Analysis", "CLI Exploration"),
+}
+
+# Sobrescreve o primary topic de uma conversa especifica.
+# Util quando o topic atribuido na rodada 2 nao reflete o conteudo real ou
+# quando queremos roteamento alternativo via topic_promote*.
+conv_topic_override = {
+    # "Resultados Territórios de Experiência" — escrita acadêmica do GT,
+    # usava Sicredi como substrato. Tira a relacao com Sicredi.
+    "683ae97c-c6e4-800c-9279-90658f54fbf4": "Pre-GT Mixed Analysis",
+    # "Exibindo conteúdo vazio ou digitado" — jul/2023, formulas Google Sheets
+    # bem antes do DataLab GAS. Reclassifica como Finances C6 GAS.
+    "48880d45-9ae8-4c56-9049-a792ff2a45b2": "Finances C6 GAS",
+    # "soft-zooming-book" — sessao Claude Code OQC dev (vscode crash recovery)
+    # taggeada errado como Notion Projects, deveria ser Obsidian Qualia Coding
+    "566f7b1f-267f-450e-9258-8091d15dcadf": "Obsidian Qualia Coding",
+    # Tech-Dev: 18 convs categorizadas em 8 grupos via topic_override
+    "c6a02329-6dd4-43e0-8cc6-0bc2e9e86792": "Tech-Dev - Web",          # Webhooks for Kids
+    "08a2a88a-6694-46e6-9769-dc8e7002d1c3": "Tech-Dev - Google Sheets", # Formatar datas Google Sheets
+    "08f8ad4a-6524-4c16-883c-0e9e08faea78": "Tech-Dev - Node.js",       # Prerequisitos Node.js
+    "cac9171b-c046-4bf4-8a6f-edc82569a0b4": "Tech-Dev - Dev Tools",     # DBeaver
+    "9b3236a1-57c3-4615-b920-7289af1b0aa2": "Tech-Dev - Web",           # Baixar vídeo blob URL
+    "754cd6a7-b37d-46eb-9092-479e0ea4eaa6": "Tech-Dev - Web",           # História CAPTCHA
+    "9290f1cb-6b42-43a5-b572-365882b20ff9": "Tech-Dev - Markdown",      # História do Markdown #1
+    "c9a27315-41ae-4a25-bb60-d02c46738676": "Tech-Dev - Markdown",      # História do Markdown #2
+    "944d6d09-cafa-49f3-b632-73fcc34710e5": "Tech-Dev - JS/TS",         # MAP função de ordem
+    "93b331be-e932-452e-af3a-812d6dfe3965": "Tech-Dev - R",             # Desvantagens VS Code x R
+    "f55faaa1-b74c-4a7d-9eac-f54ca75b169d": "Tech-Dev - JS/TS",         # Types TypeScript Plugins
+    "0f1c2a3c-6797-479f-a59b-ed13ea1262d7": "Tech-Dev - Dev Tools",     # GitHub Desktop VSCode
+    "ca45fad2-85c4-4a04-80e3-ea258e8152b3": "Tech-Dev - Dev Tools",     # Terminal e Git
+    "962e0302-734e-4d95-ab0e-7bca56170b2e": "Tech-Dev - Markdown",      # Casos uso Markdown
+    "67fda885-4c80-800c-958f-d71484aa1fc0": "Tech-Dev - R",             # Separar funções R
+    "68012111-0784-800c-a574-b4bbcc3af242": "Tech-Dev - R",             # Aprender RMarkdown
+    "6812dbf0-cae4-800c-b31d-43bfd7280157": "Tech-Dev - Software Concepts",  # XY Problem
+    "30379935-4a5f-44e2-b768-bd6b471821c8": "Tech-Dev - Markdown",      # Document Formatting Paragraph Tags
+    # "Convertendo CSV para JSON" (nov/2023, Portfolio) — Grunt Work tag mas
+    # data bate com Finances C6 GAS (parsing extrato bancário)
+    "3f927d19-ec27-4a8b-866a-ceb717a54d2b": "Finances C6 GAS",
+    # SDT → Signal Detection Theory (rename)
+    "0c5c0768-a996-4ca0-9552-0757dce77cad": "Signal Detection Theory",
+    # Learning → Pensamento Sistêmico (rename)
+    "5125d746-121e-42f0-8c35-26722a6b2609": "Pensamento Sistêmico",
+    # "IA Ethical Studies Path" — exploração conceitual ética IA, pra Studies
+    # 3 convs Work and Jobs com primary 'Meiuca' — trabalho na agência (PDI, alinhamentos)
+    "55c8ee3d-c408-4c62-bf6e-82a5097b8858": "Meiuca_PDI",
+    "666f2f1f-75df-4092-963b-b95c8dfb785d": "Meiuca_PDI",
+    "78f2667a-bcc2-420b-af54-f2a8d81f7858": "Meiuca_PDI",
+    # 13 convs Personal MOSx renderYAML 2023 — sistema DataviewJS+Templater+MetadataMenu
+    # antecedente direto do OMP. Topic muda pra renderYAML pra rotear via topic_promote.
+    "935e157c-c207-4341-8309-d5afff27b1cf": "renderYAML",
+    "0b6d5660-b2ea-4a2e-9415-ee7ffdcf574f": "renderYAML",
+    "698c5b8d-44f2-48cf-b70b-242f79fa68b8": "renderYAML",
+    "457d2544-f680-41f0-828f-2e6d2e114828": "renderYAML",
+    "a7b627b6-77a5-474e-af81-fda6be132ead": "renderYAML",
+    "5d2875aa-f6c9-420e-a35a-dcb944641e34": "renderYAML",
+    "7fede63e-f88c-4d19-a7f7-d173037104b7": "renderYAML",
+    "278fed45-fa6d-4d5d-97c3-4e7589665611": "renderYAML",
+    "79eb4749-7172-44ac-82b8-3e0ece4ded38": "renderYAML",
+    "938bebd6-d8e5-42c0-8fb4-bce0319c1ace": "renderYAML",
+    "95be99bc-0dd6-4feb-8be9-10d164a7f413": "renderYAML",
+    "2bc171c4-83f4-41f6-8d5f-8bad6fad57e4": "renderYAML",
+    "3ddb4c71-1c05-4d1f-ace8-c0518b521410": "renderYAML",
+}
+
+# Remapeia PG por conversation_id (correcao de categorizacao da rodada 1).
+# Quando uma conversa especifica caiu no PG errado, remapeia direto.
+conv_pg_override = {
+    # "Avaliação de pesquisa para apresentação" — caiu em Whatsapp Interaction
+    # mas é Smiles Research, deveria ser PG Smiles
+    "c290e00d-0399-4d7f-98ea-23019672614e": "Smiles",
+    # "Avaliação de projeto WhatsApp analytics" — caiu em Smiles
+    # mas é Whatsapp Interaction puro, vai pro PG correto
+    "060ed7b1-30d6-4a0d-a541-33f9f36809e8": "Whatsapp Interaction",
+    # 2 convs com primary topic 'Heatmap' que cairam em PG Studies (balde),
+    # puxando o entity Heatmap pra baixo. Remapeadas pra PG Heatmap.
+    "15568559-6cc7-4339-a474-4f4bd60d477e": "Heatmap",
+    "37c53f3a-d076-41c8-b56b-4e91e668ab9f": "Heatmap",
+    # 2 convs com primary topic 'Sicredi - Territórios de Experiência'
+    # que cairam em Estatistica e Teoria / Studies (baldes), remapeadas pra Sicredi
+    "67f59164-c28c-800c-87fa-accb8dd3859e": "Sicredi",
+    "6804feec-24c8-800c-b738-bddc9d68c9ba": "Sicredi",
+    # 2 convs Qualia Core que cairam em DataLab GAS/Estapar/Eduzz NPS multi-membership
+    "682cd32b-313c-800c-88fc-51871323fdc0": "Qualia Core (+transcript)",
+    "684921dd-08bc-800c-86ba-95ee3112324f": "Qualia Core (+transcript)",
+    # CodeMarker apresentado ao Prof. MM — taggeada em GT Mixed Analysis pelo
+    # contexto da apresentacao, mas e desenvolvimento do plugin OQC
+    "c5e3e730-c41b-4861-8eee-ff9514a32585": "Obsidian Qualia Coding",
+    # "kind-sniffing-popcorn" — sessao Claude Code criando transcript-analyser,
+    # caiu em PG Personal mas e sub-projeto do Qualia Core (+transcript)
+    "096f4512-5025-42fe-b255-54fd88849dca": "Qualia Core (+transcript)",
+    # "Análise de projeto NLP" — análise do repo transcript-analyser no GitHub,
+    # caiu em Studies pela palavra "análise" mas é Qualia Core (+transcript) dev
+    "6846162a-5f70-800c-a75a-bcf52c46a0ad": "Qualia Core (+transcript)",
+    # 3 convs Google Sheets/Excel em PG Portfolio (balde) — agrupadas em DataLab GAS
+    # pra decompor melhor depois.
+    "67f3e37f-6eb0-800c-b6e1-e3421f163f13": "DataLab GAS",  # Análise Comentários GAS
+    "48880d45-9ae8-4c56-9049-a792ff2a45b2": "Portfolio",  # Exibindo conteúdo vazio — topic Finances C6 GAS, vai pra Portfolio
+    "67157047-e8d0-800c-b3ec-ae12a4e27e40": "DataLab GAS",  # Soma condicional
+    # 2 convs do PG Obsidian Vault Exploration — exploração de vaults antigos,
+    # OQC-adjacente. Movidas pra PG Obsidian Qualia Coding.
+    "ae690100-daec-4c6f-8a7f-2f620da54632": "Obsidian Qualia Coding",  # atomic-hopping-fern
+    "4231abe0-7f98-497f-a05b-e1fc4b864796": "Obsidian Qualia Coding",  # playful-whistling-lemur
+    # 64 convs Personal MOSx 2024 — sementes pessoais dos plugins OSS,
+    # jun-ago/2024. Movidas pros PGs corretos pra fluir pelo flow normal de cada um.
+    # 38 OMP:
+    "058c6252-2087-4f1c-9212-594189077ccd": "Obsidian Mirror Plugin",
+    "09e7131a-ab4b-49e3-970c-e707d2f8729d": "Obsidian Mirror Plugin",
+    "146acb44-f18a-4deb-918e-ac54a71be9d1": "Obsidian Mirror Plugin",
+    "18e10c9b-1d67-4f74-9ad6-ec569329d058": "Obsidian Mirror Plugin",
+    "1b240c43-ce09-4f0c-a09a-43b4793e5684": "Obsidian Mirror Plugin",
+    "1d635807-fe5f-4606-9fd0-8614abbefe5b": "Obsidian Mirror Plugin",
+    "21953828-8d0e-421a-b31c-46edc6bf55be": "Obsidian Mirror Plugin",
+    "2af70a29-2bb5-463b-b758-7b92ef45c718": "Obsidian Mirror Plugin",
+    "2c57bc39-3ca4-4dc0-afd9-cdebcdb71212": "Obsidian Mirror Plugin",
+    "32ebea9d-7aaf-4c7b-9c9b-56ef623db237": "Obsidian Mirror Plugin",
+    "33032668-7bb3-45f1-84ae-76af288d8f35": "Obsidian Mirror Plugin",
+    "43799883-0565-4eb9-b6fc-317362c39768": "Obsidian Mirror Plugin",
+    "4822a360-1d6a-44ed-b7bd-901eae2933b8": "Obsidian Mirror Plugin",
+    "59bdfe7e-f83c-48b5-9624-34b1f6d52bf6": "Obsidian Mirror Plugin",
+    "5c12f128-ac6d-40f2-89a2-fcdc37d7d6ea": "Obsidian Mirror Plugin",
+    "5d035925-aecd-4162-ac68-714e94f9d5d6": "Obsidian Mirror Plugin",
+    "6c203a7b-80b5-4c9d-a315-46ddaeadf210": "Obsidian Mirror Plugin",
+    "70a412e9-508e-4de0-abc2-49c945f63310": "Obsidian Mirror Plugin",
+    "7839f9ee-9e70-4ff4-b81e-e801ac803d85": "Obsidian Mirror Plugin",
+    "9275a292-57b0-43c5-9446-cb7de68965c5": "Obsidian Mirror Plugin",
+    "92fa00c5-77b3-45ad-8c95-ba869319462e": "Obsidian Mirror Plugin",
+    "97cc7776-b1ee-4702-8c44-a2bf68e50f52": "Obsidian Mirror Plugin",
+    "a2924be3-9bfe-4d88-90ba-23928da12f2f": "Obsidian Mirror Plugin",
+    "a56770c8-17b0-4cec-8d06-ec4644c2262a": "Obsidian Mirror Plugin",
+    "ab85a4fc-ce7c-4e8b-b275-40e34094a4ac": "Obsidian Mirror Plugin",
+    "ac12a63f-3b8f-4866-880a-45dde9d819f9": "Obsidian Mirror Plugin",
+    "b3960c64-e1da-4269-831c-06d504d1fe08": "Obsidian Mirror Plugin",
+    "c088b300-7f96-46aa-acaf-b6246b848e4e": "Obsidian Mirror Plugin",
+    "c744d0c2-0e95-4513-8791-61bea0e5131c": "Obsidian Mirror Plugin",
+    "d5a6daa3-5fea-4f62-a336-7fa3d26da3bb": "Obsidian Mirror Plugin",
+    "e8eb6977-818b-4fb6-8878-58631473ece6": "Obsidian Mirror Plugin",
+    "ec31b728-3929-44f7-92fc-cc59e991fd0e": "Obsidian Mirror Plugin",
+    "f14a9624-2209-4337-a232-d860bda28746": "Obsidian Mirror Plugin",
+    "f3406696-3434-45ea-9164-74c1dfbfc0c1": "Obsidian Mirror Plugin",
+    "f55d1990-1e53-4cda-b2fb-40d7746829fa": "Obsidian Mirror Plugin",
+    "fac5a67c-87ee-4420-ad5a-3f7c0d31c26e": "Obsidian Mirror Plugin",
+    "faca7021-de8e-43a5-9c81-441a00ca65a9": "Obsidian Mirror Plugin",
+    "ffceb9be-1c46-4303-a0b9-6b9b0735e854": "Obsidian Mirror Plugin",
+    # 26 OQC:
+    "19a53441-a9e8-42fa-9255-18b1b1765ec6": "Obsidian Qualia Coding",
+    "24fe2aff-c49f-4dd4-a2c3-e3b39ca81c3e": "Obsidian Qualia Coding",
+    "2b9b1272-d054-4375-b58b-361d9242aad3": "Obsidian Qualia Coding",
+    "3abd723b-130b-4d5a-82a6-34153d770cf7": "Obsidian Qualia Coding",
+    "45f75461-76ed-463c-83ba-a06525796114": "Obsidian Qualia Coding",
+    "4fa8419c-84ba-4cd1-87aa-fe3774769407": "Obsidian Qualia Coding",
+    "56e738d1-01c4-437d-98f4-31e70a89f758": "Obsidian Qualia Coding",
+    "586aa62d-dbdd-4fd1-b39b-ecd8ea034651": "Obsidian Qualia Coding",
+    "6551898f-24f7-45c1-b487-9f99626ad8ff": "Obsidian Qualia Coding",
+    "7292245b-bac3-42cf-b9c9-3b1f26ef603f": "Obsidian Qualia Coding",
+    "72b90cec-adc0-45bb-9952-8f4976aa4a06": "Obsidian Qualia Coding",
+    "84fd368c-c775-4bcc-afbb-d61e1cc6c6ad": "Obsidian Qualia Coding",
+    "87bfc43d-0e42-4037-bfe5-480d61af54ad": "Obsidian Qualia Coding",
+    "971e6dd0-d76d-430a-a623-75237e2faf64": "Obsidian Qualia Coding",
+    "9e20ab76-bf9d-4cca-ad06-1588c9afd7b4": "Obsidian Qualia Coding",
+    "9f0e92b3-5c67-48d4-9dba-d7bca44bfb11": "Obsidian Qualia Coding",
+    "af809a1b-a5ef-4700-8859-4a905b9371f0": "Obsidian Qualia Coding",
+    "b6552b75-a3cb-4904-b9da-2cf39cd0e77e": "Obsidian Qualia Coding",
+    "bbb0669c-f297-46d2-a15b-97962becb577": "Obsidian Qualia Coding",
+    "bca853c6-1471-483c-a5bf-4f417a606b31": "Obsidian Qualia Coding",
+    "c7f0dab4-d1c2-4e4e-b1df-e7b679a64601": "Obsidian Qualia Coding",
+    "cff93f5c-90fa-401e-9139-2bed4b03a6e0": "Obsidian Qualia Coding",
+    "d086b39d-f2d3-4d1b-94db-13bb2783ebad": "Obsidian Qualia Coding",
+    "d1fcfcb2-7524-4be3-8cc0-ff62bf486ff6": "Obsidian Qualia Coding",
+    "d6784fa1-e788-4d0b-81c9-4beb72e47699": "Obsidian Qualia Coding",
+    "f58adb56-9afe-418f-b4d2-0ebbfd06cf15": "Obsidian Qualia Coding",
+    # 13 convs Portfolio com primary topic OMP — sistema MOSx renderYAML 2023.
+    # PG mudado pra renderYAML pra criar um agrupamento próprio (PG virtual).
+    "935e157c-c207-4341-8309-d5afff27b1cf": "renderYAML",
+    "0b6d5660-b2ea-4a2e-9415-ee7ffdcf574f": "renderYAML",
+    "698c5b8d-44f2-48cf-b70b-242f79fa68b8": "renderYAML",
+    "457d2544-f680-41f0-828f-2e6d2e114828": "renderYAML",
+    "a7b627b6-77a5-474e-af81-fda6be132ead": "renderYAML",
+    "5d2875aa-f6c9-420e-a35a-dcb944641e34": "renderYAML",
+    "7fede63e-f88c-4d19-a7f7-d173037104b7": "renderYAML",
+    "278fed45-fa6d-4d5d-97c3-4e7589665611": "renderYAML",
+    "79eb4749-7172-44ac-82b8-3e0ece4ded38": "renderYAML",
+    "938bebd6-d8e5-42c0-8fb4-bce0319c1ace": "renderYAML",
+    "95be99bc-0dd6-4feb-8be9-10d164a7f413": "renderYAML",
+    "2bc171c4-83f4-41f6-8d5f-8bad6fad57e4": "renderYAML",
+    "3ddb4c71-1c05-4d1f-ace8-c0518b521410": "renderYAML",
+    # 59 convs Personal MOSx renderYAML 2023-2024 (DataviewJS+Templater+MetadataMenu)
+    "0143c213-def9-4859-a234-c7f189c5152c": "renderYAML",
+    "05a08330-4df7-42aa-bc35-db7b753fd0e0": "renderYAML",
+    "070672e0-a984-4fb9-bc2a-02536ee4fa15": "renderYAML",
+    "09f75da4-c6f3-45f7-b615-5b419872d300": "renderYAML",
+    "0eda6d9a-a48b-40b8-ac37-525996d9f8c9": "renderYAML",
+    "0f1819c4-5ca0-42c0-80f3-6deefc1fc0cc": "renderYAML",
+    "17d31448-228f-4593-891b-ccf04f90ea50": "renderYAML",
+    "21302fd6-690a-49e4-a880-79fd5a84404f": "renderYAML",
+    "247efd94-e6a5-4e45-8c11-f62e2a535b3b": "renderYAML",
+    "25c4745f-3841-4ef4-8dde-d63af7e843fe": "renderYAML",
+    "2c03644b-92bd-40d6-aaaf-e1b259810a31": "renderYAML",
+    "2f27b543-fb36-4ff4-b3e6-53a18a959864": "renderYAML",
+    "34a4d53b-7f0c-425b-86a4-8a6f2563ffeb": "renderYAML",
+    "3cbeaff9-7baf-4947-b930-70cca4baa386": "renderYAML",
+    "4071b419-87d4-44d8-8cab-461ba2bfdd10": "renderYAML",
+    "4d8d9559-d774-45c7-8e2a-1095ef09544d": "renderYAML",
+    "4fb42bf7-7f88-44c1-bea7-3e3f681d3e2d": "renderYAML",
+    "4ffcad94-10ee-4247-ae9b-da55da5f1bd1": "renderYAML",
+    "503afc3f-03fc-4e29-8967-ef39b2e34326": "renderYAML",
+    "50c7aac1-e114-4606-b8ea-21850da328d5": "renderYAML",
+    "531c5a44-185a-47b0-a6e4-2257fe6a8ee4": "renderYAML",
+    "5f364ffd-e408-496d-83bd-319adf6b11a8": "renderYAML",
+    "62061e81-072c-40b6-8753-5d6bf9b43bb5": "renderYAML",
+    "66eda2e5-24c4-800c-9365-038a7994d985": "renderYAML",
+    "686152fd-b55c-4863-a488-7b990d0f00fc": "renderYAML",
+    "7348ac1f-6587-42d6-91c5-37dc24841af6": "renderYAML",
+    "799ccbbe-f00a-4e45-aac0-67cac8378359": "renderYAML",
+    "7daadddb-74cb-40bc-ac41-e4a4f987911d": "renderYAML",
+    "7fdabe97-2274-4636-9765-e33fdc1ff7af": "renderYAML",
+    "812dc080-3caa-44cd-b9b7-8fbe9bf81f22": "renderYAML",
+    "81d04e39-488e-43c0-9502-6114d85e418d": "renderYAML",
+    "89c7282c-6ef8-4540-833c-c2f4aec4e671": "renderYAML",
+    "8de61fde-557e-4eb6-852b-e942b93a3a8d": "renderYAML",
+    "90b3d5b8-aa50-4220-8819-4586d8b5d4d9": "renderYAML",
+    "92fb740d-374c-4675-a9a8-e3ff3f703f2d": "renderYAML",
+    "96b007eb-adba-4f50-8ab7-ca46fe77c253": "renderYAML",
+    "9bb48678-4883-42e8-a525-0b584639f0c7": "renderYAML",
+    "9c2cb314-a917-4312-a47b-ebedf67857bd": "renderYAML",
+    "9e1ca824-3f52-4dc0-a5ee-00470b6fc909": "renderYAML",
+    "a256e1de-57bb-42c2-87d9-62d0dfa7305b": "renderYAML",
+    "a49bbee1-1b01-4696-a68b-8126643ecbe3": "renderYAML",
+    "a6b08806-1e9d-42a7-ba9c-69cfca14bae7": "renderYAML",
+    "ab72d2a7-d97c-4a5e-a691-4121d448e8c2": "renderYAML",
+    "bb84320b-8b07-440d-8f98-1a6e87f96bcb": "renderYAML",
+    "bd446d18-ad55-4371-b342-a97da883a864": "renderYAML",
+    "be9d6cf1-58f3-4421-8fc2-9847de78b61a": "renderYAML",
+    "bf8337e4-9ebb-4ec1-8407-d4a5fad5612d": "renderYAML",
+    "bf970cbf-e914-4cc6-9bd8-6040d39d4baf": "renderYAML",
+    "c2e0226f-ab05-4d21-bf0e-2a851d7aaa21": "renderYAML",
+    "c4ca3da3-7e8f-462f-96c1-951aa02f4445": "renderYAML",
+    "c95b479f-bad4-49ca-ad49-d134bfd3cc23": "renderYAML",
+    "d2ee0568-4da8-468f-89e2-7945643e6d40": "renderYAML",
+    "de17bada-feab-4c73-a380-0a8cc1651af0": "renderYAML",
+    "e00a73bb-05c5-41a9-86a3-4d321fe6b91c": "renderYAML",
+    "e27b199c-29c1-4f30-9662-68bbb2c67000": "renderYAML",
+    "e5bb33b3-3ec7-4aba-b5c9-ee42f76fa400": "renderYAML",
+    "ec1e2baa-c60e-4635-8d82-a6f0e67734e8": "renderYAML",
+    "ee54a7cd-d95d-4da4-95af-ff699fdfa233": "renderYAML",
+    "f91c3fd3-3101-4fbe-b655-49ddb7b6712f": "renderYAML",
+    # 3 convs Meiuca_PDI — agência Meiuca (carreira, PDI, alinhamentos)
+    "55c8ee3d-c408-4c62-bf6e-82a5097b8858": "Meiuca",
+    "666f2f1f-75df-4092-963b-b95c8dfb785d": "Meiuca",
+    "78f2667a-bcc2-420b-af54-f2a8d81f7858": "Meiuca",
+    # 11 convs Goomer (10 Pesquisa de Preços + 1 Pesquisa de Lojas)
+    # criando PG virtual Goomer
+    "1d7bdf20-d6c8-4e89-b8ef-b3c77422924b": "Goomer",
+    "83fecdef-9a97-49f7-b87b-d1e4127e3440": "Goomer",
+    "f78bf6ac-8204-4e75-bece-43414db608ed": "Goomer",
+    "2a45637f-0492-43bb-bee3-84241afb213a": "Goomer",
+    "a9fe7247-95a8-4976-a4bd-821db5fdab34": "Goomer",
+    "9f512870-4430-42c9-aeed-204e90c9cc87": "Goomer",
+    "28faf2f2-ab6b-4499-997e-1df2ea01f080": "Goomer",
+    "a5d5e3e7-0022-48c3-b346-94c7411896ca": "Goomer",
+    "ba9c0364-e4a1-484e-b783-ef047c1a6658": "Goomer",
+    "d05d0b1a-db4c-4a45-9442-43f77e4a8e45": "Goomer",
+    "92510451-03fd-4e38-9953-7ac4d232d2b0": "Goomer",
+    "c7a0db05-0d07-42bc-99c6-0696f08a4dc8": "Goomer",  # Uplift em Negócios Digitais
+    "3df10761-c4dc-4a34-a205-65e17b275778": "Studies",  # IA Ethical Studies Path
+    # 3 convs Basic Statistics — agregar tudo em PG Studies
+    "449975d7-23fc-428f-a3f0-bcffe07803e5": "Studies",
+    "b8dcead9-0320-46bb-9ebe-833de6ea666d": "Studies",
+    "c15eb571-7f2b-445a-8acb-feee05995a71": "Studies",
+    # GSheets Frequency Tables → PG DataLab GAS
+    "3f9e8b5c-10fc-417f-b956-789fcde87e29": "DataLab GAS",
+    # 9 convs Blog Ideas (Personal) → Portfolio
+    "67f1c4ae-4fe4-800c-9c9f-f3157e751fcf": "Portfolio",
+    "6823c5e4-7bc0-800c-9cc0-4ca75b82068b": "Portfolio",
+    "68322573-5380-800c-8abe-bb72c9f654a4": "Portfolio",
+    "683382af-6060-800c-8dee-43271288b5a9": "Portfolio",
+    "68349b59-20f4-800c-bc5e-bda987cbea8a": "Portfolio",
+    "683ebc55-7434-800c-ae36-db1dbce0aa4b": "Portfolio",
+    "684c84c7-e154-800c-ab93-65c4e0f7e25b": "Portfolio",
+    "684ca48f-9c48-800c-acca-c1eecf383eab": "Portfolio",
+    "684d2c89-bbf0-800c-afa5-66ec88e354a2": "Portfolio",
+    # 2 convs DaVinci Resolve em Studies → Portfolio
+    "7575d29d-b566-43af-818d-ad5ecf4dbeb2": "Portfolio",
+    "c37b5dd2-6b95-43b1-b12a-9151de5c02c2": "Portfolio",
+    # 2 convs Isomorphism em Estatistica e Teoria → GT Mixed Analysis
+    "e6277982-18ea-4b1c-a2c1-ba40591361c7": "GT Mixed Analysis",
+    "f529ef97-8fa6-4e9f-b02b-44a80443fda6": "GT Mixed Analysis",
+    # 3 convs AI Exploration (Personal, fev-abr/2025) — exploração pré-GT
+    "67be9dbe-0a7c-800c-8509-197838eb6074": "GT Mixed Analysis",
+    "67e99945-620c-800c-aa79-a373a24f7c04": "GT Mixed Analysis",
+    "67f2e4dc-2744-800c-a549-67903361ef03": "GT Mixed Analysis",
+    # MCA "Coocorrência vs ACM" multi-membership → Studies (consolidado)
+    "680bad40-631c-800c-908d-f8124bf2f680": "Studies",
+    # 683ae97c "Resultados Territórios de Experiência" — multi-membership Sicredi+GT,
+    # topic override pra Pre-GT, consolidar em GT Mixed Analysis pra remover row de Sicredi
+    "683ae97c-c6e4-800c-9279-90658f54fbf4": "GT Mixed Analysis",
+    # Pensamento Sistêmico (Learning rename) — Personal → Studies
+    "5125d746-121e-42f0-8c35-26722a6b2609": "Studies",
+    # Disk Cleanup → PG Grunt Work
+    "659dbb33-b3d0-4aa9-a06f-bdf9e45e463b": "Grunt Work",
+    # 2 convs Ernesto Grunt Work → PG Grunt Work
+    "16167039-8431-44e6-a0f2-96b5dcaee511": "Grunt Work",
+    "a4c24f88-25e2-4900-9109-55fabf84beaa": "Grunt Work",
+    # 5 convs Financeiro/FGTS → PG Grunt Work
+    "68227479-3bc8-800c-8b5c-c29030195b18": "Grunt Work",
+    "6822880b-da4c-800c-b83a-25e5b302964c": "Grunt Work",
+    "6822895a-97e0-800c-9229-f5971675252f": "Grunt Work",
+    "68229097-56c0-800c-ad7a-93d0fcc21338": "Grunt Work",
+    "6822b3a7-648c-800c-92f1-efd61f9b2bdd": "Grunt Work",
+    # 18 convs Tech-Dev → PG Grunt Work
+    "c6a02329-6dd4-43e0-8cc6-0bc2e9e86792": "Grunt Work",
+    "08a2a88a-6694-46e6-9769-dc8e7002d1c3": "Grunt Work",
+    "08f8ad4a-6524-4c16-883c-0e9e08faea78": "Grunt Work",
+    "cac9171b-c046-4bf4-8a6f-edc82569a0b4": "Grunt Work",
+    "9b3236a1-57c3-4615-b920-7289af1b0aa2": "Grunt Work",
+    "754cd6a7-b37d-46eb-9092-479e0ea4eaa6": "Grunt Work",
+    "9290f1cb-6b42-43a5-b572-365882b20ff9": "Grunt Work",
+    "c9a27315-41ae-4a25-bb60-d02c46738676": "Grunt Work",
+    "944d6d09-cafa-49f3-b632-73fcc34710e5": "Grunt Work",
+    "93b331be-e932-452e-af3a-812d6dfe3965": "Grunt Work",
+    "f55faaa1-b74c-4a7d-9eac-f54ca75b169d": "Grunt Work",
+    "0f1c2a3c-6797-479f-a59b-ed13ea1262d7": "Grunt Work",
+    "ca45fad2-85c4-4a04-80e3-ea258e8152b3": "Grunt Work",
+    "962e0302-734e-4d95-ab0e-7bca56170b2e": "Grunt Work",
+    "67fda885-4c80-800c-958f-d71484aa1fc0": "Grunt Work",
+    "68012111-0784-800c-a574-b4bbcc3af242": "Grunt Work",
+    "6812dbf0-cae4-800c-b31d-43bfd7280157": "Grunt Work",
+    "30379935-4a5f-44e2-b768-bd6b471821c8": "Grunt Work",
+    # 3 convs Profile Backup → PG AI Interaction Analysis
+    "019ccfaa-3334-7bf3-9685-a7f5f863bdd5": "AI Interaction Analysis",
+    "1b9d509f-73ce-4eac-b34a-86d74f2b6c83": "AI Interaction Analysis",
+    "3460817a-b425-4a88-b926-54a89c368fd2": "AI Interaction Analysis",
+    # 6 convs Mestrado → PG virtual Mestrado (5 de Academics + 1 de Personal)
+    "54afd7c4-e8f8-47b2-bf09-807b9a68b294": "Mestrado",
+    "56d254cc-22aa-4564-b456-50956053cf52": "Mestrado",
+    "67f32f19-d818-800c-b4c9-3dbd61c58a8f": "Mestrado",
+    "931eb59c-1122-4177-9b16-bf6e5ada8864": "Mestrado",
+    "99c09725-f350-46c2-a5ce-c5a7a8eaa8e5": "Mestrado",
+    "e04a1be5-df8e-4458-b401-6bda21f06a09": "Mestrado",
+    # 3 convs Produção Musical (Studies) → Portfolio
+    "16aa48f2-50e4-470b-bb87-e404a416dd0b": "Portfolio",
+    "59a02351-e7d4-45bf-824d-49396504c29e": "Portfolio",
+    "8a8a4e9d-75a7-4531-b960-643c485c2a5a": "Portfolio",
+    # 8 convs Livros e Resumos (Studies) → Portfolio
+    "142e5045-8bff-4d81-816f-f28cc96daa73": "Portfolio",
+    "28975908-dd90-4d07-85b8-f67e8ac10779": "Portfolio",
+    "46aaebe4-eadd-4486-94c3-4dea13b1d62b": "Portfolio",
+    "49ecab1e-d2ec-479a-a2a9-4f82421ec7d3": "Portfolio",
+    "67cb363e-e9b4-800c-a50a-df6aeff0da52": "Portfolio",
+    "67cf8ca9-8730-800c-9283-e079309c4354": "Portfolio",
+    "813c96da-774c-4771-9847-054d2f77d599": "Portfolio",
+    "d88a8a4c-2b86-4cae-b7b4-02005fb2afe1": "Portfolio",
+    # 38 convs Estatistica e Teoria SEM override → Studies (vão pra entity Statistics and Theories via topic_promote)
+    "03504566-0c2f-4a22-b595-8df8b5c0ad07": "Studies",
+    "03d4c5a9-01c1-4243-876f-4661356bb2a2": "Studies",
+    "151bff84-1ba4-4611-9ec1-5fd6c25764bd": "Studies",
+    "1856b846-8818-489e-a1b2-4f5b4189ee31": "Studies",
+    "18618021-6468-4df5-a0e1-51d6d31b0b5b": "Studies",
+    "189b0c91-c326-421f-ab4e-f45e0bebe796": "Studies",
+    "25e45075-4850-4a37-880e-bc6b4f5466a2": "Studies",
+    "27914568-21f1-446a-a39a-dca94ad5f5f8": "Studies",
+    "2c360e73-1503-4597-bc53-ee191c8ec39c": "Studies",
+    "3553976c-7f28-43d9-9294-25057e608ee8": "Studies",
+    "3657348a-d47b-4fe8-a0f1-7c1bd7f1c37c": "Studies",
+    "3f16781c-990d-4ae1-b1b8-6bb01ac396db": "Studies",
+    "3f26ef4e-d19d-4f49-8310-235b0790e007": "Studies",
+    "4080070a-9cec-434e-a764-e68c21cfc738": "Studies",
+    "48621657-dbea-4819-8713-e1dd621c6635": "Studies",
+    "578ba3da-e5a6-435e-b6ef-b24534ce9cfd": "Studies",
+    "5c9d1434-8bb7-4bd3-8b1a-6728de3e64fb": "Studies",
+    "5e12bbb0-f8a2-4834-92ed-710e0a191f9f": "Studies",
+    "65566a9e-440b-465f-8abb-ef12bd131866": "Studies",
+    "67253d3b-d524-800c-8eea-5bc4b25a3696": "Studies",
+    "6813800f-8569-4402-9356-7b12e2e5ba60": "Studies",
+    "6a9ab089-011b-4b00-927e-3f915c3e85bd": "Studies",
+    "6d464f08-5198-47e9-8447-34cef9c7068b": "Studies",
+    "70329d53-ed4c-4212-a33c-5e95f9878ac2": "Studies",
+    "723082e3-88bc-4682-a044-462093f445c7": "Studies",
+    "7a047875-8258-4a9c-9ecd-8e5b93a3e867": "Studies",
+    "7e98285d-2954-4502-9e3d-12395846b938": "Studies",
+    "91563983-d067-4290-b717-990e1e69cf28": "Studies",
+    "9ee9724e-1c66-405a-ba8f-e846654aa9d5": "Studies",
+    "aa33e9aa-8515-4e83-8c94-bee2d4f473c3": "Studies",
+    "b3c1c1fa-0169-473f-a337-fac39a243680": "Studies",
+    "b3c9e595-b9b4-4259-a2f3-4de2dfba4f2e": "Studies",
+    "ca605b02-f5ed-46e3-b3ec-b6c397563447": "Studies",
+    "cc2da8ac-1fb5-4df9-bdfe-28385124b5d5": "Studies",
+    "ce40c91c-b700-4277-bc00-3f528b492b59": "Studies",
+    "cfe8434f-0e27-4096-bfa3-83ead0c8791d": "Studies",
+    "dbde39df-40b7-48ba-b2a3-9c9ec682a4ad": "Studies",
+    "e3050f37-eb02-4243-a06d-f723893243e9": "Studies",
+    # 16 convs Data Governance → PG virtual USP-DS
+    "04a4d861-0c82-417c-91d0-dbb48a53eebd": "USP-DS",
+    "04bb6cdd-c93b-4e04-96d0-ff439fd9216a": "USP-DS",
+    "064f8e4a-d3aa-43bc-81e6-ed45344eb1da": "USP-DS",
+    "07f4f77b-31fc-41d3-af55-f7a5e26c9700": "USP-DS",
+    "10f038d8-dad8-42f1-8fc9-0a06aae77609": "USP-DS",
+    "31d0e2fb-b232-4843-a3eb-2d6675ee2b4b": "USP-DS",
+    "481f8888-bd88-4fd0-acfd-386f0b9ca8e3": "USP-DS",
+    "572a681f-b9e8-4264-8350-71687279ec04": "USP-DS",
+    "57906670-e348-4846-9f79-3c8fe3651835": "USP-DS",
+    "61575067-f888-47ef-a5fa-78262c88b0b4": "USP-DS",
+    "8d060d26-b4ad-483c-8d71-e0b8d3906253": "USP-DS",
+    "a5883eb1-29e3-4407-8020-bc2645c1b614": "USP-DS",
+    "aa591ba5-1f1e-4df9-b723-285b2d6298a4": "USP-DS",
+    "ac640a34-44e7-40eb-9ebf-f7c3adba1078": "USP-DS",
+    "b4d81dea-71dc-4304-8710-3d873a0a7c66": "USP-DS",
+    "c705e23d-842c-48ed-92d2-383f55108754": "USP-DS",
+    # 3 convs Dasa-* em PG Estatistica e Teoria — movidas pra PG Dasa
+    "644aeb59-3188-45fd-8242-38f46dedd93e": "Dasa",
+    "75b18ae0-ce28-4ac4-a98f-011a3bb8529e": "Dasa",
+    "adf293f3-b8d4-4fff-9770-fbacfe3d3b17": "Dasa",
+    # 16 convs Briefing (Studies + Portfolio) — PG virtual Briefing
+    "02869511-4963-416d-982c-d947b8b92d22": "Briefing",
+    "088df50b-dcd0-411b-9933-2237d4a04e2f": "Briefing",
+    "1cd55d11-3d20-42ee-8ead-e6ac3b652ac7": "Briefing",
+    "21722cb7-823f-4510-9721-3e0783b24018": "Briefing",
+    "2c1ffc41-933a-4d23-b56d-9857bd5adede": "Briefing",
+    "396a1eca-b1ed-4cc7-9d01-879bfa38a5b2": "Briefing",
+    "544bdf22-5729-4d40-a42c-f656012f0836": "Briefing",
+    "5c132ab9-cc4e-46e6-bb49-f0b57a3e61cd": "Briefing",
+    "6764ae53-4717-4212-b16d-8d236c8174fd": "Briefing",
+    "790897cc-3c07-4698-9537-e9d64e1a1dda": "Briefing",
+    "a226efbe-3927-4279-96a4-bc6572f3ecbd": "Briefing",
+    "a7e27857-f369-4430-8004-ca7d4b963df8": "Briefing",
+    "d39d7239-684e-4fc7-9275-3a702a3ebafa": "Briefing",
+    "d887a5e6-58a3-49fb-9b74-ef6e4a48ded1": "Briefing",
+    "df1f4953-a373-4f2d-a0dd-8d1c595da239": "Briefing",
+    "ea0acbf9-617e-47d9-8616-b60a22345731": "Briefing",
+    # 1 conv Dasa_Nav Pro leak em Portfolio → Dasa
+    "2c91b3c7-dd58-433b-8d65-136eab06c2ab": "Dasa",
+    # 14 convs Notion Project Management em Portfolio → PG virtual
+    "0cf013ad-43c6-4939-9cd0-04cc19c55bd6": "Notion Project Management",
+    "13c342fa-1d58-4798-8122-db7346be8b96": "Notion Project Management",
+    "278f2c02-585b-475c-8011-df0f7a250f47": "Notion Project Management",
+    "298dc57f-fb36-4518-abd1-9a48100f6a1a": "Notion Project Management",
+    "2d6f1608-d746-4e1c-bddd-d71c388670ad": "Notion Project Management",
+    "32198c67-0a9a-4e90-bef8-2f7edaa70090": "Notion Project Management",
+    "5bb55404-4033-45ea-b682-fb68b8e26dd4": "Notion Project Management",
+    "6d04ced8-581b-48eb-bada-7f014a2b7b30": "Notion Project Management",
+    "7251f2f4-6429-4daa-b619-dd84e5152840": "Notion Project Management",
+    "7cc98a63-4fe9-4e9f-94e6-988b9ac61dd4": "Notion Project Management",
+    "830b2f63-7629-450d-8f67-3ae5b850dcc6": "Notion Project Management",
+    "ab1c739a-6938-44ec-8e50-f7129d5e5e0e": "Notion Project Management",
+    "aee8e9bf-6239-4d55-b60c-c4e226e8ae06": "Notion Project Management",
+    "bebc9da5-a084-4bdf-bdf1-9c158aaa501f": "Notion Project Management",
+    # 71 convs Portfolio com primary topic 'Notion Projects' → PG virtual Notion Projects
+    "019cfc31-8ef9-7940-837d-28770464d904": "Notion Projects",
+    "019cfc9f-a942-75e1-8273-8dbff7ee83c0": "Notion Projects",
+    "0297ac44-8e1e-485f-b75d-d8e2cf931b9d": "Notion Projects",
+    "02a6cfaa-a5e7-4f99-936b-3751bdeac1c5": "Notion Projects",
+    "04fcd825-7de1-414b-a84a-3c8c5c49f608": "Notion Projects",
+    "05e21234-1e48-4c96-9760-8770eb6eba14": "Notion Projects",
+    "095e6994-e5ea-4204-b481-08f4a5ed82e0": "Notion Projects",
+    "0cc03359-004b-41a1-9f7d-f18ff6e21935": "Notion Projects",
+    "11db5955-a987-4073-8f83-80120f157ae9": "Notion Projects",
+    "232c2135-5afc-474d-b209-5875f001354b": "Notion Projects",
+    "24c2a485-ae73-4585-8f10-d25b8ff7ddd9": "Notion Projects",
+    "32f1c45e-a829-44ca-95b1-b4a43d4ae291": "Notion Projects",
+    "361a2a6d-c149-4042-9a4d-d76bb408f263": "Notion Projects",
+    "373676d5-1f72-43b6-b4db-b18bfc3b1004": "Notion Projects",
+    "3caeb9bb-4114-43e0-b9da-547e53323bc2": "Notion Projects",
+    "44ceddc6-b1d1-4cc8-8c21-4253362ead9a": "Notion Projects",
+    "4ae42411-b25f-440b-a8a7-7624458eff39": "Notion Projects",
+    "5eef1203-dbbf-43c9-b2d9-1c5ea4438561": "Notion Projects",
+    "664585a4-5ab3-42b4-8e16-58e342e24d34": "Notion Projects",
+    "684e22af-62a0-800c-bd2f-be1a251e7838": "Notion Projects",
+    "699fb13f-a182-4162-9045-5c8ae7f74b50": "Notion Projects",
+    "6d7ddf66-0b03-4928-8f7a-7c7e4ce49724": "Notion Projects",
+    "6de9c307-7619-49ab-8d0d-f4063b0f77c5": "Notion Projects",
+    "71ed36ce-73eb-49a2-9ac1-fb4d1589eb0f": "Notion Projects",
+    "76649644-b142-4b67-9079-57b305bb45e3": "Notion Projects",
+    "7daea576-da26-40ad-a685-dd04d3a5f241": "Notion Projects",
+    "7e72a97f-72e5-423a-ab2d-d48dbbbefb30": "Notion Projects",
+    "7f1758d1-4f3c-48b7-bba0-55afea5bb1b6": "Notion Projects",
+    "81c4139f-880d-48c9-8e54-e4ffc6572cab": "Notion Projects",
+    "849a2730-4130-4ffb-84d2-e5d058cf22e5": "Notion Projects",
+    "858a9bdd-b16e-4038-9406-bafcec34e9e6": "Notion Projects",
+    "88baaa26-663d-44b4-85a1-5715061eaf87": "Notion Projects",
+    "91db6471-6236-4106-9a84-933e9062b042": "Notion Projects",
+    "91e53ada-57aa-427a-8f59-e0ac67b84fc1": "Notion Projects",
+    "98fd8014-9c24-493c-acee-ffaffdf97148": "Notion Projects",
+    "9d58c3ac-92d7-4e78-adaf-111d21c1e071": "Notion Projects",
+    "9ddfed4f-c8e2-43c3-9be4-1e6e795a1d1b": "Notion Projects",
+    "a0b268a5-5ed2-4f49-98d6-e3629f2b97a7": "Notion Projects",
+    "a0d7745c-d8d7-472b-87fd-974d9ad9f328": "Notion Projects",
+    "a1ba2ce6-4466-4e7d-bd96-a9971bbe8177": "Notion Projects",
+    "a1dde210-87f9-4971-9a93-6dbe777cf9c7": "Notion Projects",
+    "a25a3ad1-bd04-46a1-90e2-4b2dccfd3851": "Notion Projects",
+    "a44cfe5c-ee82-462c-a556-82d6d72165b4": "Notion Projects",
+    "a62491c5-6cc6-435b-9df6-2e4bc7049c1b": "Notion Projects",
+    "a732caf6-5dab-4477-b92f-4c5e95cf2612": "Notion Projects",
+    "a823bfa7-469e-4e1d-ae9c-10b9493aedba": "Notion Projects",
+    "af54660f-110d-448b-a8cd-bc470ea8bcec": "Notion Projects",
+    "b0a91467-6c17-4e19-a8c4-d41c4dc444a8": "Notion Projects",
+    "b3309323-ddb8-4d6d-bb21-3041c5057500": "Notion Projects",
+    "b40eff9b-f38a-4f84-819b-f54b3bff2a30": "Notion Projects",
+    "b5ec8463-9caa-47f5-9633-ee9e9ccacaec": "Notion Projects",
+    "b87c06dc-d3f0-46e2-a9ac-6f424aa7c781": "Notion Projects",
+    "bcc49d2a-d6f3-4bb9-a13a-8e5861fd2b89": "Notion Projects",
+    "c1dad5d6-77af-430d-8070-6fe691169730": "Notion Projects",
+    "c256339e-b38a-4ac5-9cac-8f066592766c": "Notion Projects",
+    "c2b446f3-7eb8-41ef-bf4e-6738f12a3b5e": "Notion Projects",
+    "c6bb1e35-42a4-4613-b92a-b4232225116e": "Notion Projects",
+    "c6e72bf3-889d-4408-a60f-cc29b40cc23f": "Notion Projects",
+    "c7274f86-3de2-4ea1-bccd-42c1d12aa3d7": "Notion Projects",
+    "cbe53c61-4a89-438a-9027-4b2bff905c91": "Notion Projects",
+    "cd939946-116f-41e3-9302-e158453918ce": "Notion Projects",
+    "d36638cf-6cd3-49eb-8772-ee0f17257710": "Notion Projects",
+    "d5d8005a-09fe-454b-8c7f-49b81671c427": "Notion Projects",
+    "de1b83cc-b215-4af6-bbef-87ea19ef16dd": "Notion Projects",
+    "e507869f-92ce-4c85-b616-8ae5c8ba3e97": "Notion Projects",
+    "e52702f8-e03d-4c08-8437-e5b3aa4b874b": "Notion Projects",
+    "e9157a3c-db84-45d5-a676-18edc2a932b8": "Notion Projects",
+    "f4229baa-c8eb-47ce-92cb-277327a1bdf9": "Notion Projects",
+    "f4916ac3-942c-4e06-84e1-9961115fb165": "Notion Projects",
+    "f81863d7-46b9-4f68-99d8-3bfda2a27534": "Notion Projects",
+    "fc5b849d-6bd4-4e9f-afb9-480ff34c0268": "Notion Projects",
+    # Inversores de Controle (1 conv) → PG Notion Projects, sub Notion Projects
+    "96a694ba-c12d-4c64-9703-4290a14d9039": "Notion Projects",
+    # Binary Managing — move de Personal pra Portfolio
+    "67322c5f-ede8-800c-bc3a-ea2158852c5e": "Portfolio",
+    # Google Photos Organize + Obsidian Calendar Integration — leaks de multi-membership → Portfolio
+    "681bc92e-5940-800c-917b-c0b323b2a8b9": "Portfolio",
+    "ac3e8f9c-5c9e-4cb3-8bb4-5df99778d971": "Portfolio",
+    # 23 convs Finances C6 GAS — leaks de multi-membership → Portfolio
+    "15775794-feab-4800-9025-3a58cc68a001": "Portfolio",
+    "17758ebf-3460-4034-a1f3-3b94be382d0f": "Portfolio",
+    "1b2b3e02-6bd3-47ab-91db-762ef6a975d1": "Portfolio",
+    "1da5b3cf-4980-4660-b8e6-17c77b950c59": "Portfolio",
+    "5d27f6e9-753d-43e8-b4ad-379184accada": "Portfolio",
+    "5edf175f-e859-4e5b-8e6c-537d2b20ec17": "Portfolio",
+    "723da15f-a725-4ccd-b888-ca5d89ed04db": "Portfolio",
+    "765073b5-e1f3-4ea1-a776-fc6cf8dc599f": "Portfolio",
+    "7d7c1f8a-4971-4490-9b74-3785bd06265a": "Portfolio",
+    "82a0346f-44ce-4d7f-9979-582b4bc9f9d4": "Portfolio",
+    "86fe7041-f286-4dba-97d5-b9a6cbd4b369": "Portfolio",
+    "9592d181-2bbe-4e52-b4cc-edce1c643b45": "Portfolio",
+    "9b6146cb-f556-4d68-b14d-db29fc518f3d": "Portfolio",
+    "a3554907-36fa-44f8-a793-c55f115f0fe2": "Portfolio",
+    "a6c78cec-7510-421c-bce5-df4e19081d4c": "Portfolio",
+    "abd42d51-1367-4e21-87e9-0b807dcadddf": "Portfolio",
+    "b7f8e532-255a-43a3-91c4-1c13adf00da1": "Portfolio",
+    "b994db61-3be2-4bd5-b965-6b6666fe705b": "Portfolio",
+    "d06da1c4-0309-4026-bca2-3fd9b177efc4": "Portfolio",
+    "d14e7e5a-d9f0-463b-af2f-c49d7bc0665d": "Portfolio",
+    "d317e8ec-55e7-4343-8b4b-e05efcceb08a": "Portfolio",
+    "d4b5d9bc-55c0-4a5e-a638-b8d96f2d97ee": "Portfolio",
+    "e8af25d9-c61b-477f-97ea-18b521356468": "Portfolio",
+    # 15 convs DataLab GAS topic em Eduzz NPS — jun-out/2024 GAS work, leak multi-membership
+    "a8e5c636-ad92-4df2-8d87-be7eae46487b": "DataLab GAS",
+    "b68880cc-c46e-4eb5-aad7-ad8a1c7d183b": "DataLab GAS",
+    "aadaec4b-d9fa-4748-af16-3a13628e53c3": "DataLab GAS",
+    "045a7275-28a2-4331-a3cd-e74f5834c753": "DataLab GAS",
+    "4af954df-3e50-41b5-9d64-73912e95ecf2": "DataLab GAS",
+    "c04679b5-8bdd-450f-b3d5-290d802f6eb2": "DataLab GAS",
+    "71732a6b-a8f5-4e46-a80e-826da757b7a6": "DataLab GAS",
+    "e960fa5d-79b1-4444-8f93-ad80d2a2b9a1": "DataLab GAS",
+    "f688d099-dce7-4c8d-b890-337cc66315e0": "DataLab GAS",
+    "f4ccdfb4-92c4-4a48-a41e-c9fc76f24f69": "DataLab GAS",
+    "d732dcd9-e635-443d-acf0-f1d129471e92": "DataLab GAS",
+    "49d225ef-c841-4b47-9bcd-d1a9d0f153d0": "DataLab GAS",
+    "68bbbad3-b4f9-49e0-9cfb-719f68d715c7": "DataLab GAS",
+    "48b7c026-fd3b-4d20-bd38-3a3df1048ac1": "DataLab GAS",
+    "6716d867-91e0-800c-adae-f36aa8305cd1": "DataLab GAS",
+    # 5 convs Simulador de Mentes Sintéticas — de Studies → Portfolio
+    "4b59678b-1743-497c-ae49-e242f971bf68": "Portfolio",
+    "686e0cb6-0240-800c-b8d8-1bf753703223": "Portfolio",
+    "7b1d4738-ceb7-482a-b009-250fe4330e49": "Portfolio",
+    "95269a76-fcae-401d-b8cc-d608ce412a50": "Portfolio",
+    "9fce4e13-3efc-4969-b61c-f1c4aad228c8": "Portfolio",
+    # 72 convs Job-seeking (CV & LinkedIn, SENAC Teaching, Job Search) → PG virtual
+    "01845d58-c767-4cf8-9bf2-4110281eb803": "Job-seeking projects",
+    "03b78768-6751-4193-afa2-782637d713a0": "Job-seeking projects",
+    "0446186f-f04a-4206-8c82-5445e04a56ad": "Job-seeking projects",
+    "07fca2eb-ad5c-467d-8f24-35350b8654de": "Job-seeking projects",
+    "0cc2174c-25f2-41c6-9fe5-213c1ccde471": "Job-seeking projects",
+    "1082fa06-6a27-47d4-a5f4-8e2252429af5": "Job-seeking projects",
+    "10b44836-4826-446a-99fe-407ffaac8dfc": "Job-seeking projects",
+    "12be9925-ef4e-4c48-9ebc-78033163815f": "Job-seeking projects",
+    "12fb8f1e-26a2-4c75-9f29-3a31ec512900": "Job-seeking projects",
+    "142e5ace-765c-42ce-959e-205bf677bc4a": "Job-seeking projects",
+    "1904b1c3-a80a-4e04-b0ae-101c5bb09af9": "Job-seeking projects",
+    "1a489f21-a24f-4354-9ed3-b61f9b3605f0": "Job-seeking projects",
+    "1c249d0c-edb8-406c-b242-1c35dc816fd6": "Job-seeking projects",
+    "20f55e85-9f71-4a34-bdbb-487890cb0cb4": "Job-seeking projects",
+    "26af1799-6821-4601-a2c2-a26dc1875f51": "Job-seeking projects",
+    "2b9033b5-5510-4ac6-9e7c-b463cfd556a6": "Job-seeking projects",
+    "2ff94413-2a26-402b-a49a-0e07c433b375": "Job-seeking projects",
+    "3514908b-242f-421f-b031-abf6a67e2947": "Job-seeking projects",
+    "359de24c-7766-432d-957b-4063cdfc54aa": "Job-seeking projects",
+    "371d4a1d-115c-458a-adb1-fd0425a600e2": "Job-seeking projects",
+    "38f9c04d-868b-46dc-b83f-e19ce6559e9d": "Job-seeking projects",
+    "3dc45f2b-792e-441d-a49a-ca29b127ad2d": "Job-seeking projects",
+    "4955047b-a54e-44c2-892b-b12cbfce3836": "Job-seeking projects",
+    "49aaeb30-95a7-480e-af3a-266a6b7991b3": "Job-seeking projects",
+    "4f41a2cc-869d-419f-a5bc-bf76a6a7cdee": "Job-seeking projects",
+    "529ed67e-f53e-4c30-bba8-3b89d25773e8": "Job-seeking projects",
+    "53c3d049-29ef-4192-9262-540dc1a35cc3": "Job-seeking projects",
+    "54fc7276-b095-4616-8e28-917f1c11fd0e": "Job-seeking projects",
+    "6436c87d-1c14-4406-a7f8-a381a04cfa56": "Job-seeking projects",
+    "67fd2a84-c898-800c-b78c-1e0686c914b6": "Job-seeking projects",
+    "694818fc-3404-4b23-abf2-51e87958a3ae": "Job-seeking projects",
+    "6d16bb5e-018d-4e77-850f-0b1b81ac234a": "Job-seeking projects",
+    "74e62c8c-f93a-431f-bc3f-d23a38ad6325": "Job-seeking projects",
+    "773734eb-0dfe-4835-9066-72ac8b7680c3": "Job-seeking projects",
+    "7f2aa449-ec09-4c00-a214-4b80f8e50d71": "Job-seeking projects",
+    "8615d2db-b996-494b-a52a-5979f422b99b": "Job-seeking projects",
+    "88c05f81-9b51-4117-8ce3-6d8085d83673": "Job-seeking projects",
+    "89116386-6577-4b04-b551-831ee9d82ab4": "Job-seeking projects",
+    "8f8bda22-d129-49ee-9299-19b272984658": "Job-seeking projects",
+    "8fa3e17c-ee96-41ed-9433-a16de77bb7a6": "Job-seeking projects",
+    "902592a0-040e-4521-a4b9-3dd2edf99f73": "Job-seeking projects",
+    "93abb84b-f661-447d-a09d-4848b9781a27": "Job-seeking projects",
+    "95f45a90-119d-47ff-9893-2d34d7c6c6a9": "Job-seeking projects",
+    "97663cda-e99d-4546-bd6f-10823ce0d924": "Job-seeking projects",
+    "9949664e-330b-48ff-96ea-9a952b79ce9d": "Job-seeking projects",
+    "9a4f083f-3b74-45d1-a6c2-6c60324e3a70": "Job-seeking projects",
+    "9c2bcae4-d073-45b2-b56f-3e5e59a21567": "Job-seeking projects",
+    "a1ac3af8-b8a3-443c-b3fc-63f7096c678c": "Job-seeking projects",
+    "a206cb82-233d-43d0-a61b-9e90375a6f25": "Job-seeking projects",
+    "a3577acf-eee9-4a5e-9345-909b6d7695bc": "Job-seeking projects",
+    "a38b6e72-879b-4e57-bc99-06bceb67448a": "Job-seeking projects",
+    "a42dd920-0f94-43bb-b5c2-ff7c6b5287cb": "Job-seeking projects",
+    "a4aeda11-34c7-42a8-8461-92fac4e2a8ae": "Job-seeking projects",
+    "aa86a582-05d4-490a-a6a1-26ac7f42476c": "Job-seeking projects",
+    "af72dcb3-86cf-4786-b94b-109875e777d0": "Job-seeking projects",
+    "b678c367-c813-45ab-bf5d-ebbcdeef9a4d": "Job-seeking projects",
+    "b6e0e9f7-b1f9-4eac-8d90-3cc23292a2a8": "Job-seeking projects",
+    "c25b70f6-320b-4464-a396-32236dc785c7": "Job-seeking projects",
+    "c2882a65-e0a3-4016-857b-55a427d8adc7": "Job-seeking projects",
+    "d008d129-eee7-450c-918a-e414c4e96680": "Job-seeking projects",
+    "df5ef6cc-6660-4c1e-9a85-bae460b8b493": "Job-seeking projects",
+    "e11d2182-cab1-45e7-baa9-50aeed4c8b4b": "Job-seeking projects",
+    "e2329759-e50d-4164-83fe-9609bcff62aa": "Job-seeking projects",
+    "e2ff02c7-5fb0-4be5-b21b-c9dda40ee519": "Job-seeking projects",
+    "e31d12aa-33cc-4a7c-9ba8-0753ad2d2be6": "Job-seeking projects",
+    "e6f6970b-e538-4475-ac90-565663cd7553": "Job-seeking projects",
+    "ee8692f9-b9a9-4e2b-9b5d-1a995be8e8f3": "Job-seeking projects",
+    "f198e852-6459-4e14-b976-c16050e5b181": "Job-seeking projects",
+    "f5b211ee-25b5-4975-bdca-475422b544af": "Job-seeking projects",
+    "f5d09043-bff0-41ce-a5e7-7e2224dd9820": "Job-seeking projects",
+    "f9bd9af6-29cc-42ff-8f60-34da88cf48d8": "Job-seeking projects",
+    "fcf77bbd-beb5-4036-99c3-633b02edd80e": "Job-seeking projects",
+    # 16 PG TCC Mercado Pet + 4 TCC MBA → PG virtual ESPM CI (todos vão pra Outros Projetos)
+    "062886de-a2fc-4231-9cc6-e33608a4dc39": "ESPM CI",
+    "06388574-af76-4c2c-99fd-0372f3765ee5": "ESPM CI",
+    "18078c06-3183-49f4-b926-228b440b3a86": "ESPM CI",
+    "45666ecc-83b8-4fd4-ae82-90dbed8a6137": "ESPM CI",
+    "45edbd8b-b2a3-4207-9728-2dccc5940252": "ESPM CI",
+    "65be30f8-d9da-475e-9a2a-92f52ef691d7": "ESPM CI",
+    "67ef1d1d-24a0-800c-be3e-9f4e80529ee2": "ESPM CI",
+    "6f2b85ac-9c52-4d62-8ad9-e640739f8a06": "ESPM CI",
+    "70914106-34d4-47c2-9175-d8c2002459e3": "ESPM CI",
+    "7a79f79b-1ff3-4a10-8c1e-449da8d482de": "ESPM CI",
+    "818ddd16-e560-4bde-83cd-6db73cda9736": "ESPM CI",
+    "8c51a844-7de8-4bd3-8305-271bad892500": "ESPM CI",
+    "927b4c8c-0138-4593-ae1c-23136f3ee1fd": "ESPM CI",
+    "98a2ef2e-770d-4b64-b340-c48fe06120c2": "ESPM CI",
+    "9a642cf8-5934-486e-a7c5-56a001283275": "ESPM CI",
+    "c023e9f2-8148-442b-b124-74088295bdcd": "ESPM CI",
+    "052b4b33-c7f6-4dd7-a895-32d659a8d6a7": "ESPM CI",
+    "32cc6555-f93d-4c96-a6f0-c77ba7579e13": "ESPM CI",
+    "8c5ba200-5e6d-4b2a-934a-548ff3c571cb": "ESPM CI",
+    "b1c965d0-fa32-45ef-9bb0-de6c51a3b01a": "ESPM CI",
+    "1e4a6a0c-5ba7-41c2-96c1-a346eb75e530": "ESPM CI",  # Estatistica_ESPM em Estatistica e Teoria
+    # 10 convs Pre-GT Mixed Analysis (mai-jun/2025) que cairam em
+    # DataLab GAS / Eduzz NPS / Estapar via multi-membership rodada 1.
+    # Conteudo metodologico puro Pre-GT, devem ir pra GT Mixed Analysis.
+    "6824c45e-45d0-800c-b5e0-3387f9d573a5": "GT Mixed Analysis",
+    "68251859-eae0-800c-a52b-5f64eac0c663": "GT Mixed Analysis",
+    "6825811d-22a0-800c-ab26-dd7f44c309fb": "GT Mixed Analysis",
+    "68258145-4d40-800c-9bae-fba7377d8ac4": "GT Mixed Analysis",
+    "682fbd93-3364-800c-b952-d934770987d1": "GT Mixed Analysis",
+    "68314274-1378-800c-afd6-b83f8db5efe0": "GT Mixed Analysis",
+    "6833eadd-028c-800c-b5f8-bf24d78ad09e": "GT Mixed Analysis",
+    "68379f46-bae8-800c-a7e2-19dc1f1ed538": "GT Mixed Analysis",
+    "683a154d-a9e0-800c-82ed-706f00f1b4ff": "GT Mixed Analysis",
+    "6840c825-390c-800c-85a0-cd10dfe37d64": "GT Mixed Analysis",
+}
+
+# entidade já consolidada → (entidade_pai, nome_como_sub)
+# Pós-processamento: depois que as entidades foram derivadas, promove uma entidade
+# inteira a ser sub de outra. O que era sub_entity desce pra sub_sub_entity.
+# Útil pra quando uma entidade resultante de merge precisa, por sua vez, ser
+# sub de outra (ex: Observatorio é uma cadeia TQSA→Observatorio→DeepVoC, e essa
+# cadeia inteira é parte do guarda-chuva More_Smiles).
+entity_parent = {
+    "Observatorio": ("More_Smiles", "Observatorio"),
+    "Club Smiles": ("More_Smiles", "Club Smiles"),
+    # Grunt_Consulta — CLI e Markdown viram subs (Disk Cleanup e Markdown Tables Fix descem pra sub_sub)
+    "CLI": ("Grunt_Consulta", "CLI"),
+    "Markdown": ("Grunt_Consulta", "Markdown"),
+    # Notion Projects vira sub de Personal Projects
+    "Notion Projects": ("Personal Projects", "Notion Projects"),
+    "Outros Projetos": ("Personal Projects", "Outros Projetos"),
+}
+```
+
+## 5. Derivação da entidade
+
+Aplicação da regra do modo, conversa por conversa:
+
+- Group em modo `atômico` ou `atômico+fases` → `entity = project_group`
+- Group em modo `balde` → `entity = topic primário da rodada 2`
+
+Conversas em multi-membership (que pertencem a vários groups) geram múltiplas linhas — uma por entidade — porque agora cada um desses groups é tratado como entidade legítima por si só.
+
+```{python}
+#| label: derive-entity
+#| code-summary: "Aplica a regra do modo e gera coluna entity"
+
+# Subset primary topics
+primary_topic = ct_primary.set_index('conversation_id')['topic'].to_dict()
+# Aplica conv_topic_override (sobrescreve primary topic por conv_id)
+for cid, new_topic in conv_topic_override.items():
+    primary_topic[cid] = new_topic
+
+# Pra cada linha de ep_exp (já explodido), decidir entity
+def derive_entity(row):
+    # Forced chain (PG inteiro com 3 niveis fixos)
+    if row['project_group'] in forced_chain:
+        return forced_chain[row['project_group']][0]
+    # Override por primary topic (promoção cross-group)
+    t = primary_topic.get(row['conversation_id'])
+    if t in topic_promote_subsub:
+        return topic_promote_subsub[t][0]
+    if t in topic_promote:
+        return topic_promote[t][0]
+    mode = entity_mode.get(row['project_group'])
+    if mode in ('atômico', 'atômico+fases'):
+        # Aplica rename se houver (merge de entidades)
+        return entity_rename.get(row['project_group'], row['project_group'])
+    elif mode == 'balde':
+        return t  # pode ser None
+    return None
+
+ep_exp_h = ep_exp.merge(convs[['conversation_id', 'interaction_type']], on='conversation_id', how='left')
+ep_exp_h = ep_exp_h[ep_exp_h['interaction_type'] == 'human_ai'].copy()
+
+# --- INJETAR ORFAS ---
+# Convs human_ai que NAO estao em enriched_projects (sem PG na rodada 1)
+# viram PG "Sem Projeto" pra entrar no modelo e poder ser dissecadas depois.
+all_human_ai = convs[convs['interaction_type'] == 'human_ai']['conversation_id']
+orphan_ids = set(all_human_ai) - set(ep_exp_h['conversation_id'])
+orphan_rows = pd.DataFrame({
+    'conversation_id': list(orphan_ids),
+    'project_group': 'Sem Projeto',
+    'method': 'sem_pg',
+    'interaction_type': 'human_ai',
+})
+ep_exp_h = pd.concat([ep_exp_h, orphan_rows], ignore_index=True)
+
+# Aplica conv_pg_override (remapeia PG por conversation_id)
+ep_exp_h['project_group'] = ep_exp_h.apply(
+    lambda r: conv_pg_override.get(r['conversation_id'], r['project_group']),
+    axis=1
+)
+# Dedup: convs com override podiam ter multiplas linhas (multi-membership) que
+# agora apontam pro mesmo PG. Mantemos uma so pra evitar tripla contagem.
+ep_exp_h = ep_exp_h.drop_duplicates(subset=['conversation_id', 'project_group']).copy()
+
+ep_exp_h['entity'] = ep_exp_h.apply(derive_entity, axis=1)
+
+# ent_agg precisa existir pro Sankey saber a cor de cada entidade por modo de origem
+def _mode_of(ent):
+    rows = ep_exp_h[ep_exp_h['entity'] == ent]
+    modes = set(entity_mode.get(g, '?') for g in rows['project_group'])
+    if 'atômico+fases' in modes: return 'atômico+fases'
+    if 'atômico' in modes: return 'atômico'
+    if 'balde' in modes: return 'balde'
+    return '?'
+ent_agg = pd.DataFrame({'entity': ep_exp_h['entity'].dropna().unique()})
+ent_agg['origin_mode'] = ent_agg['entity'].map(_mode_of)
+```
+
+## 6. Sub-entidades — estrutura interna dos `atômico+fases`
+
+Pros groups marcados como `atômico+fases`, os topics primários da rodada 2 que apareciam dentro deles voltam como **sub-entidades**: estrutura interna acessível por drill-down, sem competir com a entidade principal no eixo de identidade.
+
+```{python}
+#| label: derive-sub-entity
+
+# Pra cada conversa, sub_entity:
+#  1. forced_sub override (vale pra qualquer modo)
+#  2. atômico+fases → primary topic (se ≠ group)
+#  3. nada
+def derive_sub(row):
+    # Forced chain
+    if row['project_group'] in forced_chain:
+        return forced_chain[row['project_group']][1]
+    # Override por primary topic (promoção cross-group)
+    t = primary_topic.get(row['conversation_id'])
+    if t in topic_promote_subsub:
+        return topic_promote_subsub[t][1]
+    if t in topic_promote:
+        return topic_promote[t][1]
+    if row['project_group'] in forced_sub:
+        return forced_sub[row['project_group']]
+    mode = entity_mode.get(row['project_group'])
+    # Caso 3-níveis: group atômico+fases foi renomeado → group vira sub
+    if mode == 'atômico+fases' and row['project_group'] in entity_rename:
+        return row['project_group']
+    if mode != 'atômico+fases':
+        return None
+    if t is None or t == row['project_group']:
+        return None
+    return t
+
+def derive_sub_sub(row):
+    """3º nível: existe em três casos:
+    1. forced_chain (PG inteiro com cadeia fixa)
+    2. group atômico+fases renomeado (fase original desce)
+    3. topic_promote_subsub aplicado (preserva tracking)
+    Se topic_promote (sem subsub) foi aplicado, NAO gera sub_sub."""
+    if row['project_group'] in forced_chain:
+        return forced_chain[row['project_group']][2]
+    t = primary_topic.get(row['conversation_id'])
+    if t in topic_promote_subsub:
+        return topic_promote_subsub[t][2]
+    if t in topic_promote:
+        return None  # topic_promote so define entity+sub, sem sub_sub
+    mode = entity_mode.get(row['project_group'])
+    if mode != 'atômico+fases':
+        return None
+    if row['project_group'] not in entity_rename:
+        return None
+    if t is None or t == row['project_group']:
+        return None
+    return t
+
+ep_exp_h['sub_entity'] = ep_exp_h.apply(derive_sub, axis=1)
+ep_exp_h['sub_sub_entity'] = ep_exp_h.apply(derive_sub_sub, axis=1)
+
+# Pós-processamento: promove entidades listadas em entity_parent
+# (entidade vira sub, sub vira sub_sub)
+def promote_row(row):
+    if row['entity'] in entity_parent:
+        new_entity, new_sub = entity_parent[row['entity']]
+        new_sub_sub = row['sub_entity']  # o sub atual desce pra sub_sub
+        return pd.Series([new_entity, new_sub, new_sub_sub])
+    return pd.Series([row['entity'], row['sub_entity'], row['sub_sub_entity']])
+
+ep_exp_h[['entity', 'sub_entity', 'sub_sub_entity']] = ep_exp_h.apply(promote_row, axis=1)
+
+# Visão: pra cada entidade atômico+fases, quais sub-entidades existem e com que peso
+af_groups = [g for g, m in entity_mode.items() if m == 'atômico+fases']
+```
+
+## 12. Hierarquia 4 níveis invertida — `PG → sub-sub → sub → entidade`
+
+Mesma informação da seção 11, mas com a ordem das colunas invertida: do mais granular (esquerda, perto do project_group) pro mais macro (entidade na ponta direita). Conversas sem sub-sub pulam a coluna 2; sem sub também pulam a 3; atômicos puros atravessam direto da 1 pra 4.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-4col-inv
+#| fig-height: 30
+
+import plotly.graph_objects as go
+
+base4i = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+# WORKAROUND PLOTLY (issue #3003): pra forçar a col 2 a existir mesmo quando
+# um fluxo não tem sub_sub natural, criamos um "phantom sub_sub" com nome
+# único interno (mas label visual que vai ser ocultado). Isso anchora a coluna.
+# Aplica pra B (sub sem sub_sub) e C (sem sub).
+PHANTOM_PREFIX = "__ph__"
+
+# B: sub sem sub_sub → cria phantom sub_sub com nome único
+b_mask = base4i['sub_entity'].notna() & base4i['sub_sub_entity'].isna()
+base4i.loc[b_mask, 'sub_sub_entity'] = base4i.loc[b_mask, 'sub_entity'].apply(lambda s: f"{PHANTOM_PREFIX}{s}")
+
+# C: sem sub e sem sub_sub → cria phantom sub E phantom sub_sub
+c_mask = base4i['sub_entity'].isna() & base4i['sub_sub_entity'].isna()
+base4i.loc[c_mask, 'sub_entity'] = base4i.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{e}")
+base4i.loc[c_mask, 'sub_sub_entity'] = base4i.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{PHANTOM_PREFIX}{e}")
+
+# Após os phantoms, todas as linhas têm 4 níveis. Só caso A existe.
+A = base4i[base4i['sub_sub_entity'].notna()]
+B = base4i.iloc[0:0]  # vazio
+C = base4i.iloc[0:0]  # vazio
+
+l_pg_subsub = (A.groupby(['project_group', 'sub_sub_entity'])
+    .size().reset_index(name='value'))
+
+l_subsub_sub = (A.groupby(['sub_sub_entity', 'sub_entity'])
+    .size().reset_index(name='value'))
+
+l_sub_ent_A = (A.groupby(['sub_entity', 'entity'])
+    .size().reset_index(name='value'))
+
+l_pg_sub_B = (B.groupby(['project_group', 'sub_entity'])
+    .size().reset_index(name='value'))
+
+l_sub_ent_B = (B.groupby(['sub_entity', 'entity'])
+    .size().reset_index(name='value'))
+
+l_pg_ent_C = (C.groupby(['project_group', 'entity'])
+    .size().reset_index(name='value'))
+
+# --- Walk hierárquico simples (sem média) ---
+# PGs (folhas) recebem y sequencial. sub_sub/sub/entity ganham y na ordem do walk.
+# Estado "menos pior" — ordem respeitada via input list, sem y forçado.
+
+base_walk = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+ent_volumes = base_walk.groupby('entity').size().to_dict()
+
+PINNED_TOP = [
+    "Sem Projeto",
+    "Academic Studies",
+    "Grunt_Consulta",
+    "Freela",
+    "Deep Dive",
+    "Job_Application",
+    "Personal Projects",
+    "Goomer",
+    "Dasa",
+    "Meiuca",
+    "More_Smiles",
+]
+_pinned = [e for e in PINNED_TOP if e in ent_volumes]
+_rest = sorted([e for e in ent_volumes if e not in _pinned], key=lambda e: -ent_volumes[e])
+ent_order_x = _pinned + _rest
+
+global_pos = {'p': {}, 'ss': {}, 's': {}, 'e': {}}
+counter = [0]
+def _pos(kind, key):
+    if key not in global_pos[kind]:
+        global_pos[kind][key] = counter[0]
+        counter[0] += 1
+
+def _vol(df, col, val):
+    return df[df[col] == val].shape[0]
+
+for ent in ent_order_x:
+    _pos('e', ent)
+    sub_rows = base_walk[(base_walk['entity'] == ent) & base_walk['sub_entity'].notna()]
+    subs_of_ent = sorted(sub_rows['sub_entity'].unique(),
+        key=lambda s: -_vol(sub_rows, 'sub_entity', s))
+    for sub in subs_of_ent:
+        _pos('s', sub)
+        sub_block = base_walk[(base_walk['entity'] == ent) & (base_walk['sub_entity'] == sub)]
+        ss_rows = sub_block[sub_block['sub_sub_entity'].notna()]
+        ss_of_sub = sorted(ss_rows['sub_sub_entity'].unique(),
+            key=lambda x: -_vol(ss_rows, 'sub_sub_entity', x))
+        for ss in ss_of_sub:
+            _pos('ss', ss)
+            ss_block = sub_block[sub_block['sub_sub_entity'] == ss]
+            pgs_of_ss = sorted(ss_block['project_group'].unique(),
+                key=lambda p: -_vol(ss_block, 'project_group', p))
+            for pg in pgs_of_ss:
+                _pos('p', pg)
+        no_ss_pgs = sorted(sub_block[sub_block['sub_sub_entity'].isna()]['project_group'].unique(),
+            key=lambda p: -_vol(sub_block, 'project_group', p))
+        for pg in no_ss_pgs:
+            _pos('p', pg)
+    no_sub_block = base_walk[(base_walk['entity'] == ent) & base_walk['sub_entity'].isna()]
+    no_sub_pgs = sorted(no_sub_block['project_group'].unique(),
+        key=lambda p: -_vol(no_sub_block, 'project_group', p))
+    for pg in no_sub_pgs:
+        _pos('p', pg)
+
+total_walk = max(counter[0], 1)
+
+# Filtro de orphans: só inclui nó se ele aparece em algum link sobrevivente
+# (l_pg_subsub, l_subsub_sub, l_sub_ent_A já foram filtrados por MIN_LINK)
+pgs_in_links = set(l_pg_subsub['project_group'])
+subsubs_in_links = set(l_pg_subsub['sub_sub_entity']) | set(l_subsub_sub['sub_sub_entity'])
+subs_in_links = set(l_subsub_sub['sub_entity']) | set(l_sub_ent_A['sub_entity'])
+ents_in_links = set(l_sub_ent_A['entity'])
+
+pgs_x = sorted(pgs_in_links, key=lambda x: global_pos['p'].get(x, 9999))
+subsubs_x = sorted(subsubs_in_links, key=lambda x: global_pos['ss'].get(x, 9999))
+subs_x = sorted(subs_in_links, key=lambda x: global_pos['s'].get(x, 9999))
+ents_x = sorted(ents_in_links, key=lambda x: global_pos['e'].get(x, 9999))
+
+def _strip_phantom(s):
+    """Phantoms ficam com label vazio pra não poluir visualmente"""
+    if s.startswith(PHANTOM_PREFIX):
+        return " "  # invisível mas único
+    return s
+
+pg_lab_x = [f"[PG] {g}" for g in pgs_x]
+subsub_lab_x = ["" if s.startswith(PHANTOM_PREFIX) else f"↳↳ {s}" for s in subsubs_x]
+sub_lab_x = ["" if s.startswith(PHANTOM_PREFIX) else f"↳ {s}" for s in subs_x]
+ent_lab_x = [f"◆ {e}" for e in ents_x]
+
+nodes_x = pg_lab_x + subsub_lab_x + sub_lab_x + ent_lab_x
+idx_pg_x = {g: i for i, g in enumerate(pgs_x)}
+idx_subsub_x = {s: len(pgs_x) + i for i, s in enumerate(subsubs_x)}
+idx_sub_x = {s: len(pgs_x) + len(subsubs_x) + i for i, s in enumerate(subs_x)}
+idx_ent_x = {e: len(pgs_x) + len(subsubs_x) + len(subs_x) + i for i, e in enumerate(ents_x)}
+
+mode_color = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode = ent_agg.set_index('entity')['origin_mode'].to_dict()
+
+PHANTOM_COLOR = 'rgba(245, 245, 245, 1)'  # cinza claro pra blend com o fundo
+
+pg_node_color_x = [mode_color.get(entity_mode.get(g, '?'), 'rgba(150,150,150,0.4)') for g in pgs_x]
+subsub_node_color_x = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(165, 214, 167, 0.45)' for s in subsubs_x]
+sub_node_color_x = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(129, 199, 132, 0.55)' for s in subs_x]
+ent_node_color_x = [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents_x]
+
+node_colors_x = pg_node_color_x + subsub_node_color_x + sub_node_color_x + ent_node_color_x
+
+# Posições x explícitas (4 colunas)
+node_x_pos = (
+    [0.001] * len(pgs_x) +
+    [0.34] * len(subsubs_x) +
+    [0.67] * len(subs_x) +
+    [0.999] * len(ents_x)
+)
+
+# Posição y GLOBAL — cada nó usa sua posição do walk normalizada por total_walk.
+# Como o walk visita parent e children em sequência, eles ficam com y próximos
+# (alinhados horizontalmente).
+def _y(kind, key):
+    return (global_pos[kind].get(key, 0) + 0.5) / total_walk
+
+node_y_pos = (
+    [_y('p', g) for g in pgs_x] +
+    [_y('ss', s) for s in subsubs_x] +
+    [_y('s', s) for s in subs_x] +
+    [_y('e', e) for e in ents_x]
+)
+
+sources_x = (
+    [idx_pg_x[r['project_group']] for _, r in l_pg_subsub.iterrows()] +
+    [idx_subsub_x[r['sub_sub_entity']] for _, r in l_subsub_sub.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_sub_ent_A.iterrows()] +
+    [idx_pg_x[r['project_group']] for _, r in l_pg_sub_B.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_sub_ent_B.iterrows()] +
+    [idx_pg_x[r['project_group']] for _, r in l_pg_ent_C.iterrows()]
+)
+targets_x = (
+    [idx_subsub_x[r['sub_sub_entity']] for _, r in l_pg_subsub.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_subsub_sub.iterrows()] +
+    [idx_ent_x[r['entity']] for _, r in l_sub_ent_A.iterrows()] +
+    [idx_sub_x[r['sub_entity']] for _, r in l_pg_sub_B.iterrows()] +
+    [idx_ent_x[r['entity']] for _, r in l_sub_ent_B.iterrows()] +
+    [idx_ent_x[r['entity']] for _, r in l_pg_ent_C.iterrows()]
+)
+values_x = (
+    [r['value'] for _, r in l_pg_subsub.iterrows()] +
+    [r['value'] for _, r in l_subsub_sub.iterrows()] +
+    [r['value'] for _, r in l_sub_ent_A.iterrows()] +
+    [r['value'] for _, r in l_pg_sub_B.iterrows()] +
+    [r['value'] for _, r in l_sub_ent_B.iterrows()] +
+    [r['value'] for _, r in l_pg_ent_C.iterrows()]
+)
+
+def _link_color(src, tgt, default):
+    """Links que envolvem phantom ficam transparentes"""
+    if PHANTOM_PREFIX in str(src) or PHANTOM_PREFIX in str(tgt):
+        return 'rgba(200, 200, 200, 0.15)'
+    return default
+
+link_colors_x = (
+    [_link_color(r['project_group'], r['sub_sub_entity'], 'rgba(165, 214, 167, 0.4)') for _, r in l_pg_subsub.iterrows()] +
+    [_link_color(r['sub_sub_entity'], r['sub_entity'], 'rgba(129, 199, 132, 0.5)') for _, r in l_subsub_sub.iterrows()] +
+    [_link_color(r['sub_entity'], r['entity'], 'rgba(165, 214, 167, 0.5)') for _, r in l_sub_ent_A.iterrows()] +
+    ['rgba(165, 214, 167, 0.4)'] * len(l_pg_sub_B) +
+    ['rgba(165, 214, 167, 0.5)'] * len(l_sub_ent_B) +
+    ['rgba(200, 200, 200, 0.3)'] * len(l_pg_ent_C)
+)
+
+# Sem y explícito — Plotly auto-distribui usando a ordem de input do walk como dica
+
+fig_x = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes_x, color=node_colors_x, x=node_x_pos),
+    link=dict(source=sources_x, target=targets_x, value=values_x, color=link_colors_x),
+))
+fig_x.update_layout(
+    title_text='Hierarquia 4 níveis invertida: Project Group → Sub-sub → Sub → Entidade',
+    font_size=9, height=2800, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_x.show()
+```
+
+:::
+
+## 13. Operacionalização das órfãs
+
+Lote de 10 conversas órfãs por vez pra ir analisando e alocando. Ajuste `OFFSET` pra avançar pelos lotes (0, 10, 20, ...). A tabela mostra título, source, data, contagem de msgs e o início da primeira mensagem do user.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: orphan-batch
+#| echo: true
+
+from IPython.display import HTML
+
+OFFSET = 0   # mude pra 15, 30, 45... pra ver os próximos lotes
+BATCH = 15
+SNIPPET_LEN = 600
+
+orphan_in_model = sorted(ep_exp_h[ep_exp_h['project_group'] == 'Sem Projeto']['conversation_id'].unique())
+total_orphans = len(orphan_in_model)
+batch_ids = orphan_in_model[OFFSET:OFFSET + BATCH]
+
+print(f"Total órfãs: {total_orphans} | Mostrando lote {OFFSET}–{OFFSET + len(batch_ids)}")
+
+info = db.query(f"""
+    SELECT conversation_id, source, title, message_count, created_at, url
+    FROM conversations
+    WHERE conversation_id IN ({','.join([f"'{c}'" for c in batch_ids])})
+    ORDER BY created_at
+""")
+# Hiperlink no conversation_id quando houver url
+def _id_link(row):
+    cid_short = row['conversation_id'][:8]
+    if row['url']:
+        return f'<a href="{row["url"]}" target="_blank" title="{row["conversation_id"]}">{cid_short}</a>'
+    return f'<span title="{row["conversation_id"]}">{cid_short}</span>'
+info['id'] = info.apply(_id_link, axis=1)
+snippets = []
+for cid in info['conversation_id']:
+    msg = db.query(f"""
+        SELECT content FROM messages
+        WHERE conversation_id = '{cid}' AND role = 'user'
+        ORDER BY sequence LIMIT 1
+    """)
+    if len(msg) > 0 and msg.iloc[0]['content']:
+        snippets.append(msg.iloc[0]['content'].replace('\n', ' ').strip()[:SNIPPET_LEN])
+    else:
+        snippets.append('')
+info['snippet'] = snippets
+info['title'] = info['title'].fillna('(sem título)')
+info['date'] = info['created_at'].dt.strftime('%Y-%m-%d')
+info['msgs'] = info['message_count']
+
+styled = (info[['id', 'source', 'date', 'title', 'msgs', 'snippet']]
+    .style
+    .set_properties(**{
+        'text-align': 'left',
+        'vertical-align': 'top',
+        'font-size': '12px',
+        'padding': '6px 10px',
+        'white-space': 'normal',
+    })
+    .set_properties(subset=['id'], **{'font-family': 'monospace', 'font-size': '10px'})
+    .set_properties(subset=['title'], **{'max-width': '300px', 'font-weight': 'bold'})
+    .set_properties(subset=['snippet'], **{'max-width': '700px', 'color': '#444'})
+    .set_properties(subset=['source', 'date'], **{'white-space': 'nowrap', 'color': '#666'})
+    .set_properties(subset=['msgs'], **{'text-align': 'right', 'color': '#666'})
+    .hide(axis='index')
+)
+HTML(styled.to_html(escape=False))
+```
+
+:::
+
+```{python}
+#| label: cleanup
+db.close()
+```
