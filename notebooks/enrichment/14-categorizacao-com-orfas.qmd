@@ -1450,6 +1450,229 @@ fig_x.show()
 
 :::
 
+## 12.A — Hierarquia 5 níveis: `Project → PG → Sub-sub → Sub → Entidade`
+
+Mesma visão do Sankey 12, mas adiciona uma coluna ANTES do PG mostrando o **projeto nativo da plataforma** (Claude.ai, ChatGPT, etc). Isso revela como cada conv foi originalmente classificada antes do mapeamento manual pra PG.
+
+```{python}
+#| label: project-mapping
+#| echo: false
+
+# Mapping conversation_id → projeto nativo da plataforma
+# Prioriza conversation_projects (Claude.ai) e fallback pra conversations.project
+cp = db.query("SELECT conversation_id, project_tag FROM conversation_projects")
+cp_map = cp.drop_duplicates('conversation_id').set_index('conversation_id')['project_tag'].to_dict()
+proj_native = db.query("SELECT conversation_id, project FROM conversations WHERE project IS NOT NULL AND project != ''")
+proj_map = proj_native.set_index('conversation_id')['project'].to_dict()
+
+def _real_project(cid):
+    if cid in cp_map:
+        return cp_map[cid]
+    if cid in proj_map:
+        return proj_map[cid]
+    return "(sem projeto)"
+
+ep_exp_h['real_project'] = ep_exp_h['conversation_id'].apply(_real_project)
+```
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-5col-with-project
+#| fig-height: 32
+
+import plotly.graph_objects as go
+
+base5 = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+# Phantoms (mesma lógica do nb 12)
+b_mask5 = base5['sub_entity'].notna() & base5['sub_sub_entity'].isna()
+base5.loc[b_mask5, 'sub_sub_entity'] = base5.loc[b_mask5, 'sub_entity'].apply(lambda s: f"{PHANTOM_PREFIX}{s}")
+c_mask5 = base5['sub_entity'].isna() & base5['sub_sub_entity'].isna()
+base5.loc[c_mask5, 'sub_entity'] = base5.loc[c_mask5, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{e}")
+base5.loc[c_mask5, 'sub_sub_entity'] = base5.loc[c_mask5, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{PHANTOM_PREFIX}{e}")
+
+# Links: 4 hops (project→pg, pg→ss, ss→s, s→e)
+l_proj_pg = base5.groupby(['real_project', 'project_group']).size().reset_index(name='value')
+l_pg_ss5 = base5.groupby(['project_group', 'sub_sub_entity']).size().reset_index(name='value')
+l_ss_s5 = base5.groupby(['sub_sub_entity', 'sub_entity']).size().reset_index(name='value')
+l_s_e5 = base5.groupby(['sub_entity', 'entity']).size().reset_index(name='value')
+
+# Nodes únicos por coluna
+projs5 = sorted(set(l_proj_pg['real_project']))
+pgs5 = sorted(set(l_proj_pg['project_group']) | set(l_pg_ss5['project_group']),
+    key=lambda x: global_pos['p'].get(x, 9999))
+subsubs5 = sorted(set(l_pg_ss5['sub_sub_entity']) | set(l_ss_s5['sub_sub_entity']),
+    key=lambda x: global_pos['ss'].get(x, 9999))
+subs5 = sorted(set(l_ss_s5['sub_entity']) | set(l_s_e5['sub_entity']),
+    key=lambda x: global_pos['s'].get(x, 9999))
+ents5 = sorted(set(l_s_e5['entity']),
+    key=lambda x: global_pos['e'].get(x, 9999))
+
+proj_lab5 = [f"📁 {p}" for p in projs5]
+pg_lab5 = [f"[PG] {g}" for g in pgs5]
+subsub_lab5 = ["" if s.startswith(PHANTOM_PREFIX) else f"↳↳ {s}" for s in subsubs5]
+sub_lab5 = ["" if s.startswith(PHANTOM_PREFIX) else f"↳ {s}" for s in subs5]
+ent_lab5 = [f"◆ {e}" for e in ents5]
+
+nodes5 = proj_lab5 + pg_lab5 + subsub_lab5 + sub_lab5 + ent_lab5
+idx_proj5 = {p: i for i, p in enumerate(projs5)}
+idx_pg5 = {g: len(projs5) + i for i, g in enumerate(pgs5)}
+idx_ss5 = {s: len(projs5) + len(pgs5) + i for i, s in enumerate(subsubs5)}
+idx_s5 = {s: len(projs5) + len(pgs5) + len(subsubs5) + i for i, s in enumerate(subs5)}
+idx_e5 = {e: len(projs5) + len(pgs5) + len(subsubs5) + len(subs5) + i for i, e in enumerate(ents5)}
+
+# Cores
+proj_color = ['rgba(255, 152, 0, 0.4)'] * len(projs5)  # laranja pros projects
+pg_color5 = [mode_color.get(entity_mode.get(g, '?'), 'rgba(150,150,150,0.4)') for g in pgs5]
+ss_color5 = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(165, 214, 167, 0.45)' for s in subsubs5]
+s_color5 = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(129, 199, 132, 0.55)' for s in subs5]
+e_color5 = [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents5]
+node_colors5 = proj_color + pg_color5 + ss_color5 + s_color5 + e_color5
+
+# Posições x — 5 colunas
+node_x5 = (
+    [0.001] * len(projs5) +
+    [0.25] * len(pgs5) +
+    [0.50] * len(subsubs5) +
+    [0.75] * len(subs5) +
+    [0.999] * len(ents5)
+)
+
+sources5 = (
+    [idx_proj5[r['real_project']] for _, r in l_proj_pg.iterrows()] +
+    [idx_pg5[r['project_group']] for _, r in l_pg_ss5.iterrows()] +
+    [idx_ss5[r['sub_sub_entity']] for _, r in l_ss_s5.iterrows()] +
+    [idx_s5[r['sub_entity']] for _, r in l_s_e5.iterrows()]
+)
+targets5 = (
+    [idx_pg5[r['project_group']] for _, r in l_proj_pg.iterrows()] +
+    [idx_ss5[r['sub_sub_entity']] for _, r in l_pg_ss5.iterrows()] +
+    [idx_s5[r['sub_entity']] for _, r in l_ss_s5.iterrows()] +
+    [idx_e5[r['entity']] for _, r in l_s_e5.iterrows()]
+)
+values5 = (
+    [r['value'] for _, r in l_proj_pg.iterrows()] +
+    [r['value'] for _, r in l_pg_ss5.iterrows()] +
+    [r['value'] for _, r in l_ss_s5.iterrows()] +
+    [r['value'] for _, r in l_s_e5.iterrows()]
+)
+
+link_colors5 = (
+    ['rgba(255, 200, 100, 0.3)'] * len(l_proj_pg) +
+    [_link_color(r['project_group'], r['sub_sub_entity'], 'rgba(165, 214, 167, 0.4)') for _, r in l_pg_ss5.iterrows()] +
+    [_link_color(r['sub_sub_entity'], r['sub_entity'], 'rgba(129, 199, 132, 0.5)') for _, r in l_ss_s5.iterrows()] +
+    [_link_color(r['sub_entity'], r['entity'], 'rgba(165, 214, 167, 0.5)') for _, r in l_s_e5.iterrows()]
+)
+
+fig5 = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes5, color=node_colors5, x=node_x5),
+    link=dict(source=sources5, target=targets5, value=values5, color=link_colors5),
+))
+fig5.update_layout(
+    title_text='Hierarquia 5 níveis: Project → PG → Sub-sub → Sub → Entidade',
+    font_size=9, height=3000, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig5.show()
+```
+
+:::
+
+## 12.B — Project substitui PG (4 níveis)
+
+Mesma visão de 4 níveis, mas substituindo a coluna `PG` pelo **project nativo** da plataforma. Útil pra ver como os projetos originais (não os PGs curados) se conectam à entidade final.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-4col-project
+#| fig-height: 30
+
+import plotly.graph_objects as go
+
+base4p = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+b_mask4p = base4p['sub_entity'].notna() & base4p['sub_sub_entity'].isna()
+base4p.loc[b_mask4p, 'sub_sub_entity'] = base4p.loc[b_mask4p, 'sub_entity'].apply(lambda s: f"{PHANTOM_PREFIX}{s}")
+c_mask4p = base4p['sub_entity'].isna() & base4p['sub_sub_entity'].isna()
+base4p.loc[c_mask4p, 'sub_entity'] = base4p.loc[c_mask4p, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{e}")
+base4p.loc[c_mask4p, 'sub_sub_entity'] = base4p.loc[c_mask4p, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{PHANTOM_PREFIX}{e}")
+
+l_proj_ss = base4p.groupby(['real_project', 'sub_sub_entity']).size().reset_index(name='value')
+l_ss_s4p = base4p.groupby(['sub_sub_entity', 'sub_entity']).size().reset_index(name='value')
+l_s_e4p = base4p.groupby(['sub_entity', 'entity']).size().reset_index(name='value')
+
+projs4p = sorted(set(l_proj_ss['real_project']))
+subsubs4p = sorted(set(l_proj_ss['sub_sub_entity']) | set(l_ss_s4p['sub_sub_entity']),
+    key=lambda x: global_pos['ss'].get(x, 9999))
+subs4p = sorted(set(l_ss_s4p['sub_entity']) | set(l_s_e4p['sub_entity']),
+    key=lambda x: global_pos['s'].get(x, 9999))
+ents4p = sorted(set(l_s_e4p['entity']),
+    key=lambda x: global_pos['e'].get(x, 9999))
+
+proj_lab4p = [f"📁 {p}" for p in projs4p]
+subsub_lab4p = ["" if s.startswith(PHANTOM_PREFIX) else f"↳↳ {s}" for s in subsubs4p]
+sub_lab4p = ["" if s.startswith(PHANTOM_PREFIX) else f"↳ {s}" for s in subs4p]
+ent_lab4p = [f"◆ {e}" for e in ents4p]
+
+nodes4p = proj_lab4p + subsub_lab4p + sub_lab4p + ent_lab4p
+idx_proj4p = {p: i for i, p in enumerate(projs4p)}
+idx_ss4p = {s: len(projs4p) + i for i, s in enumerate(subsubs4p)}
+idx_s4p = {s: len(projs4p) + len(subsubs4p) + i for i, s in enumerate(subs4p)}
+idx_e4p = {e: len(projs4p) + len(subsubs4p) + len(subs4p) + i for i, e in enumerate(ents4p)}
+
+proj_color4p = ['rgba(255, 152, 0, 0.4)'] * len(projs4p)
+ss_color4p = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(165, 214, 167, 0.45)' for s in subsubs4p]
+s_color4p = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(129, 199, 132, 0.55)' for s in subs4p]
+e_color4p = [mode_color.get(ent_mode.get(e), 'rgba(180,180,180,0.4)') for e in ents4p]
+node_colors4p = proj_color4p + ss_color4p + s_color4p + e_color4p
+
+node_x4p = (
+    [0.001] * len(projs4p) +
+    [0.34] * len(subsubs4p) +
+    [0.67] * len(subs4p) +
+    [0.999] * len(ents4p)
+)
+
+sources4p = (
+    [idx_proj4p[r['real_project']] for _, r in l_proj_ss.iterrows()] +
+    [idx_ss4p[r['sub_sub_entity']] for _, r in l_ss_s4p.iterrows()] +
+    [idx_s4p[r['sub_entity']] for _, r in l_s_e4p.iterrows()]
+)
+targets4p = (
+    [idx_ss4p[r['sub_sub_entity']] for _, r in l_proj_ss.iterrows()] +
+    [idx_s4p[r['sub_entity']] for _, r in l_ss_s4p.iterrows()] +
+    [idx_e4p[r['entity']] for _, r in l_s_e4p.iterrows()]
+)
+values4p = (
+    [r['value'] for _, r in l_proj_ss.iterrows()] +
+    [r['value'] for _, r in l_ss_s4p.iterrows()] +
+    [r['value'] for _, r in l_s_e4p.iterrows()]
+)
+
+link_colors4p = (
+    ['rgba(255, 200, 100, 0.3)'] * len(l_proj_ss) +
+    [_link_color(r['sub_sub_entity'], r['sub_entity'], 'rgba(129, 199, 132, 0.5)') for _, r in l_ss_s4p.iterrows()] +
+    [_link_color(r['sub_entity'], r['entity'], 'rgba(165, 214, 167, 0.5)') for _, r in l_s_e4p.iterrows()]
+)
+
+fig4p = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes4p, color=node_colors4p, x=node_x4p),
+    link=dict(source=sources4p, target=targets4p, value=values4p, color=link_colors4p),
+))
+fig4p.update_layout(
+    title_text='4 níveis com Project: Project → Sub-sub → Sub → Entidade',
+    font_size=9, height=2800, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig4p.show()
+```
+
+:::
+
 ## 13. Operacionalização das órfãs
 
 Lote de 10 conversas órfãs por vez pra ir analisando e alocando. Ajuste `OFFSET` pra avançar pelos lotes (0, 10, 20, ...). A tabela mostra título, source, data, contagem de msgs e o início da primeira mensagem do user.
