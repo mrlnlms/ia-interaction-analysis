@@ -174,41 +174,20 @@ Ao concluir qualquer tarefa, atualizar os docs afetados **no mesmo commit ou log
 - MEMORY nao repete o backlog. Se e tarefa, vai no `docs/backlog.md`.
 - MEMORY guarda *contexto* (decisoes, razoes, perfil), nao *estado* (o que falta fazer).
 
-## [TEMPORARIO] Dissecacao de project_groups — checklist de atualizacao
+## [ATIVO] Dissecação das órfãs — nb 15 (92% fechado)
 
-Enquanto a etapa de dissecacao estiver em andamento, ao registrar um novo group dissecado no notebook `05-project-enrichment-v2.qmd`, SEMPRE atualizar TODOS os artefatos abaixo no mesmo momento:
+Notebook ativo: `notebooks/enrichment/15-estrategia-orfas.qmd`. Estado: **864/938 classificadas (92%)**, 74 restantes (todas claude_ai). Doc do método: `docs/research/metodologia-categorizacao-granularidade-assimetrica.md`. Estado vivo em memory: `project_nb15_state.md`.
 
-1. **`topic_assignments`** — adicionar TODAS as conversas do group dissecado (conversation_id → topic). Mesmo que topic = project_group, a conversa entra. O dict popula a tabela de Registro — se nao esta no dict, nao aparece na tabela. **Adicionar no FINAL do dict** (as tabelas usam `reversed()` — ultimo no dict = primeiro na tabela).
-2. **`topic_type_map`** — adicionar topic → topic_type pra cada topic novo
-3. **`topic_secondary`** — adicionar conversation_id → secondary pra conversas com segunda dimensao. **NUNCA adicionar em topic_secondary sem adicionar em topic_assignments** — entrada so no secondary e INVISIVEL na tabela.
-4. **`groups_dissecados`** — adicionar o group no FINAL da lista (mesma logica de reversed pra Decomposicao)
-5. **Verificar tabelas resultantes** — renderizar e confirmar que as 4 tabelas refletem as mudancas:
-   - Mapa de tipos > Por tipo (agregado) — coluna "dissecados" atualizada
-   - Mapa de tipos > Checklist — group marcado como "dissecado"
-   - Resultados > Decomposicao — novo group no topo (mais recente primeiro)
-   - Resultados > Registro — TODAS as conversas do group no topo
-
-**Fluxo de trabalho por sessao:**
-
-1. **Renderizar e abrir** o notebook `05-project-enrichment-v2.qmd` — NAO ler o notebook, NAO montar checklist manualmente, NAO "ver o estado atual". O notebook renderizado JA tem tudo.
-2. **Usuario escolhe** o group na checklist renderizada
-3. **Buscar conversas** do group escolhido no DuckDB (conversation_id, source, title, project, created_at, message_count). Mostrar pro usuario.
-4. **Usuario examina e decide** topics e topic_types — a AI mostra conteudo das conversas quando pedido
-5. **Registrar** no notebook seguindo os 5 passos acima (topic_assignments, topic_type_map, topic_secondary, groups_dissecados, renderizar+verificar). **Tratar como pacote atomico:** NUNCA adicionar parcialmente — todos os dicts relevantes de uma vez, depois render+open.
-
-**Regras criticas (erros recorrentes):**
-- **NUNCA** adicionar no meio dos dicts — SEMPRE no FINAL (reversed() nas tabelas)
-- **NUNCA** adicionar em topic_secondary sem topic_assignments — conversa fica invisivel
-- **SEMPRE** render+open apos QUALQUER edicao no .qmd — sem perguntar, sem acumular
-- **Registrar incrementalmente** — cada decisao do usuario vira edit+render imediato, nao esperar o group inteiro
-- **NUNCA** inferir remocao ou descarte de conversas sem investigar o conteudo primeiro. Toda conversa pode ter valor real. Sessoes "ghost" tinham 10.7k msgs reais. Sessoes de 174 msgs eram projetos completos.
-- **NUNCA** propor "vou remover" sem ter mostrado o conteudo ao usuario. Investigar SEMPRE antes de qualquer decisao.
-- **Groups CLI com centenas de sessoes**: usar bloco Python programatico pra popular topic_assignments em bulk. Tabela de Registro agrega automaticamente quando >10 conversas do mesmo topic+group.
-- **Titulos nan**: o Registro usa fallback (primeira user msg truncada ou conversation_id) pra sessoes sem titulo.
-- **Multi-memberships**: verificar conteudo real antes de confiar no mapeamento da rodada 1. Paths genericos (/Users/mosx) podem ter mapeamento incorreto.
-- **Ao finalizar sessao**: atualizar docs (processo-dissecacao-topics.md, backlog.md, CLAUDE.md numeros), memory (project_next_step_projects.md), e committar.
-
-NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .qmd pra "entender o estado". NAO recriar tabelas fora do notebook.
+**Regras críticas (erros recorrentes documentados em feedback memories):**
+- **SEMPRE** render+open após QUALQUER edição no .qmd — sem perguntar, sem acumular
+- **NUNCA** aplicar cluster sem ler conteúdo real (títulos mentem)
+- **NUNCA** chutar conversation_ids truncados — sempre re-querar do DB (bug recorrente)
+- **NUNCA** adicionar em `conv_topic_override` sem adicionar em `conv_pg_override` — conversa fica invisível
+- **NUNCA** adicionar no meio dos dicts — sempre no FINAL
+- **Mostrar dados antes de decidir** — o ritmo "investigar → mostrar → decidir → aplicar → renderizar" é inegociável
+- **topic_promote** = 2-tuple (entity, sub) / **topic_promote_subsub** = 3-tuple (entity, sub, sub_sub) — NÃO confundir
+- **Voice mode chatgpt** não é capturado pelo parser — colar conteúdo no arquivo manual `data/curated/chatgpt_voice_manual_content.md`
+- **Ao finalizar sessão**: atualizar docs (metodologia-categorizacao-granularidade-assimetrica.md, backlog.md), memory (project_nb15_state.md), e committar.
 
 **Como consultar dados:**
 - SEMPRE usar `from src.db import DuckDBManager` + `db = DuckDBManager('data/unified')` — ele registra todos os parquets como views automaticamente
@@ -241,4 +220,4 @@ NAO fazer nada alem de renderizar antes do usuario escolher o group. NAO ler o .
 - Strings: aspas simples `'texto'`, nao aspas duplas
 - Schema completo das tabelas: ver `docs/pipeline-overview.md` (diagrama ER com todas as colunas)
 
-**Remover esta secao quando a dissecacao estiver concluida.**
+**Remover esta seção quando nb 15 estiver 100% concluído.**

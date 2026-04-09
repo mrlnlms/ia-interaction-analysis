@@ -109,10 +109,80 @@ Isso muda algumas coisas:
 
 A categorização produz, como subproduto, um mapa narrativo da trajetória profissional. Não é só inventário: é interpretação de uma vida de trabalho mediada por AI. O modelo de granularidade assimétrica é tecnicamente justificável, mas a ordem das entidades top-level (`PINNED_TOP`) é puramente narrativa — reflete uma decisão sobre o que merece estar visualmente em cima.
 
+## A dissecação das órfãs — estratégia da menor plataforma primeiro
+
+Depois da categorização inicial (nb 14) restavam 938 conversas órfãs reais (após filtrar 319 lixo estrutural: 179 Claude.ai vazias, 132 NotebookLM sem chat, 8 ChatGPT DALL-E placeholders). A abordagem óbvia — atacar em ordem cronológica ou por volume — se provou ineficiente. A alternativa que emergiu foi **começar pela plataforma com menos órfãs**, por dois motivos:
+
+1. **Plataformas menores são alta densidade de comparative prompting.** DeepSeek (16), Perplexity (21), Gemini (31), Qwen (31) eram majoritariamente "vou testar essa AI também" sobre algo que já estava no ChatGPT ou Claude.ai. Fuzzy cross-platform (título + primeira user msg, threshold ≥75-80) revelou episódios inteiros onde a seed minor se ligava a 2-3 convs maiores ao mesmo tempo, matando múltiplas órfãs por decisão.
+
+2. **Fechar plataformas gera momentum.** Ver "DeepSeek 100% fechado" → "Perplexity 100% fechado" produz uma percepção de progresso discreto que não aparece quando se diz "4% → 5% classificado". Momentum é importante porque a dissecação é longa e repetitiva — o pesquisador precisa sentir que está chegando em algum lugar.
+
+A ordem real seguida foi `deepseek → perplexity → gemini → qwen → chatgpt → claude_ai`. A cada plataforma fechada, as restantes ficavam mais fáceis (menos ruído pra fuzzy matches).
+
+Para o claude_ai, que tinha 200+ órfãs e nenhum par cross-platform restante, a estratégia mudou pra **recortes temporais por trimestre** (2024, 2025 Q1, Q2, Q3, Q4, 2026). Isso funciona porque conversas do mesmo trimestre tendem a pertencer ao mesmo episódio/projeto — a continuidade temporal é um proxy forte pra agrupamento.
+
+## Descobertas não previstas durante a dissecação
+
+A investigação individual revelou coisas que o título das conversas escondia completamente. Alguns casos ilustrativos:
+
+- **O parser do ChatGPT não captura voice mode.** Conversas de voz aparecem no parquet como sequência de `[🖼 image]` placeholders sem texto útil — invisíveis pro fuzzy, falsamente "vazias". Só ao abrir o link original no ChatGPT apareciam transcrições de áudio com conteúdo denso. Foi criado um arquivo manual (`data/curated/chatgpt_voice_manual_content.md`) pra preservar o texto colado pelo pesquisador até que o parser seja corrigido.
+
+- **Marlon of None blog/projeto nasceu numa voice mode session** (`698c9bf7`, fev/2026) — a conv de concepção do nome + escopo temático (markdown languages timeline, programação literária, Quarto, carreiras em T/Pi/Y), anterior às sessões de logo design do Gemini que já estavam classificadas. Só apareceu depois de 3 níveis de investigação cruzada.
+
+- **Sub_subs novos emergiram de convs individuais**, não de planejamento a priori. Exemplos: `Anthropic Qualitative minus Qualia` (meta-comentário sobre estudo qualitativo da Anthropic), `Auto-baixo Contexto` (draft LinkedIn sobre Culture Map aplicado a LLMs), `Simulador de Mentes Sintéticas` (projeto autoral que estava disfarçado como "ética no design" em 5 convs espalhadas), `SAQP/TSQA` (framework de qualidade de survey criado pelo Marlon), `Fragment-Based CA / R-Q Analysis` (método que o pesquisador desenvolveu e depois descobriu que já tinha nome na literatura), `Designerly Way of Knowing` (série de blog posts sobre epistemologia do design com Donald Schön).
+
+- **Títulos mentem sistematicamente.** `694e6d37` "Publicação de conteúdo UX" era na verdade planejamento de blog post sobre "Refinaria de Dados Qualitativos" conectando governança USP com ResearchOps. `69024e8e` "Lista de colunas Excel" tinha no meio o vocabulário `Clube_Plano`, `vl_acrl`, `Q10_-_Sentiment` — era preparação de planilha do Sentiment-Club (Smiles). `691fd50e` "Exibir gráfico no QMD" era pipeline de Data Wrangling pra WhatsApp Interaction (dados pessoais Marlon+namorada), não TQSA.
+
+- **Falsos positivos do fuzzy são abundantes.** Clusters cross-platform gerados por similaridade ≥75 precisavam ser verificados *conv por conv* — entre 7 matches sugeridos, tipicamente 5 eram o episódio real e 2 eram coincidências de palavras. A regra virou **nunca aplicar cluster sem ler o conteúdo**.
+
+## A propriedade epistemológica da investigação individual
+
+Cada órfã que não cabia em nenhum cluster automático demandava leitura manual: título, primeira user msg, snippet de assistant, tamanho em msgs, timestamp. Com isso, o pesquisador entrou em contato com **o próprio arquivo de conversas passadas de uma forma que nenhuma visualização agregada permitiria**.
+
+O efeito mais claro é o de *recall*: ler a primeira msg de uma conv de 2025-05 frequentemente trazia a lembrança do contexto real ("ah, isso era o fim do desk research da Sicredi, eu estava escrevendo o plano"). Esse recall tem dimensão metodológica: ele recupera contexto que o pipeline automático perdeu e permite classificações precisas que nenhuma similaridade estatística capturaria.
+
+O efeito mais sutil é a *descoberta retrospectiva de padrões*. Algumas entidades top-level (ex: "Marlon of None", "Mentes Sintéticas", "Auto-análises") só emergiram porque a dissecação tornou visível um cluster temático que o pesquisador não tinha conscientemente organizado na época. A categorização se tornou, em parte, uma forma de **descobrir agrupamentos retroativamente** — não só classificar, mas ver padrões que só existem quando se olha o conjunto.
+
+## O ritmo de fechamento — 90% mais rápido que os 10% finais
+
+O progresso da dissecação não foi linear. As primeiras 600 órfãs foram relativamente fáceis (clusters cross-platform, heurísticas de título, episódios óbvios). As últimas ~150 foram mais difíceis — convs isoladas, sem par cross-platform, com títulos ambíguos. O custo cognitivo por decisão aumentou, e o tempo por conv também.
+
+Isso é um padrão conhecido em qualquer processo de classificação manual, mas vale registrar: **os últimos 10% tomaram proporcionalmente mais tempo que os primeiros 80%**. A causa não é aumento de complexidade intrínseca dos casos, mas sim a combinação de (a) fadiga, (b) ausência das heurísticas baratas (cluster matching) e (c) maior proporção de convs que exigem criar sub_subs novos em vez de reutilizar existentes.
+
+A estratégia pra mitigar isso foi *aceitar sub_subs mais genéricos no final* — ao invés de criar um sub_sub específico pra cada curiosidade isolada, agrupar várias sob `Curiosidades Gerais` com sub_subs concisos (`Tax Refund`, `Roma Antiga`, `Compound Interest`, `Baratas Casa`, `Comida Viagem`, etc). Não é a solução mais fiel, mas é operacionalmente viável e mantém o progresso.
+
+## Estado atual
+
+Ao final desta sessão longa de dissecação, o estado é:
+
+- **864 das 938 órfãs reais classificadas (92%)**
+- **74 restantes**, todas no claude_ai (plataforma com mais convs órfãs e sem pares cross-platform)
+- **6 plataformas 100% fechadas**: DeepSeek, Perplexity, Gemini, Qwen, ChatGPT (incluindo voice mode manual), NotebookLM
+- **Mais de 80 sub_subs novos criados** durante a dissecação, a maioria emergindo de conteúdo investigado individualmente, não de planejamento prévio
+- **1 gap de parser identificado** (ChatGPT voice mode) com workaround manual em `data/curated/chatgpt_voice_manual_content.md`
+
 ## O que sobra, o que vem depois
 
-O trabalho não está concluído. Restam ~600+ conversas órfãs por dissecar, leaks residuais de multi-membership a corrigir, e decisões sobre alguns clusters intermediários ainda em aberto. O método está estabilizado, mas o corpus continua sendo trabalhado.
+Os 74 claude_ai restantes são o trabalho próximo, sem mais paralelismo cross-platform — exigem leitura individual ou agrupamento temporal.
 
-O próximo passo natural é a **codificação qualitativa propriamente dita** — atribuir códigos analíticos (estilo QDA) sobre as entidades estabilizadas. Isso é uma camada nova, separada da categorização, que vai usar o vocabulário de entidades como base e aplicar códigos transversais como "amostragem", "data-analysis", "framework-design", "troubleshooting-tooling", "escrita-acadêmica", etc. Essa camada foi conscientemente adiada — codificar antes de ter as entidades estáveis seria misturar inventário com análise.
+O próximo passo natural depois de fechar as órfãs é a **codificação qualitativa propriamente dita** — atribuir códigos analíticos (estilo QDA) sobre as entidades estabilizadas. Isso é uma camada nova, separada da categorização, que vai usar o vocabulário de entidades como base e aplicar códigos transversais como "amostragem", "data-analysis", "framework-design", "troubleshooting-tooling", "escrita-acadêmica", etc. Essa camada foi conscientemente adiada — codificar antes de ter as entidades estáveis seria misturar inventário com análise.
 
 A separação inventário/análise é talvez a lição metodológica mais durável desse processo. O que foi feito até aqui é inventário: organizar o corpus de forma que cada conversa tenha um lugar e cada lugar revele algo sobre a estrutura do trabalho. A análise vem depois.
+
+## Lições do processo — olhar de cima
+
+Sintetizando o que o processo todo ensinou:
+
+1. **Simetria estrutural é inimiga de corpora heterogêneos.** Projetos e temas não compartilham forma — tentar forçá-los no mesmo eixo produz carga cognitiva exponencial. Granularidade assimétrica (modos diferentes por objeto) dissolve o impasse.
+
+2. **Mecanismos surgem da necessidade, não do planejamento.** Os 8 overrides foram criados quando casos concretos exigiram, não antecipadamente. Tentar modelar tudo a priori prolongou o travamento do V3; aceitar o ritmo iterativo de "criar um mecanismo quando um caso exige" liberou o progresso.
+
+3. **Visualização é instrumento, não ornamento.** O Sankey não só comunica resultados — ele *gera* investigação. Linhas cruzadas apontam pra miscategorizações que listas não mostram. A escolha do visual principal deve ser instrumental à descoberta, não apenas à apresentação.
+
+4. **Dissecação individual revela o que agregados escondem.** Clustering automático cobre facilmente 60-70% do trabalho; os últimos 30-40% exigem leitura conv por conv, e essa leitura produz subprodutos valiosos (memória contextual, descoberta de padrões retroativos, identificação de gaps no parser).
+
+5. **Mostrar dados antes de decidir é inegociável.** Tentativas de propor classificação só pelo título falharam repetidamente. O ritmo `investigar → mostrar → decidir → aplicar → renderizar` é lento mas é o único que produz resultados consistentes.
+
+6. **Autoetnografia muda a natureza do inventário.** Categorizar o próprio arquivo não é neutro — é uma forma de releitura da trajetória profissional. As decisões de agrupamento refletem como o pesquisador *vê hoje* seu próprio trabalho, e isso é parte legítima do método (não ruído a ser eliminado).
+
+7. **Momentum vale mais que pureza.** Fechar uma plataforma 100% antes de atacar a próxima gerou mais progresso real do que tentar aplicar o método "perfeito" em paralelo nas seis fontes. Metodologia robusta aceita trade-offs operacionais.
