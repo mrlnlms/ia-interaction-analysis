@@ -350,6 +350,8 @@ topic_promote = {
     "Dasa - Pesquisa de Alertas de Risco": ("Dasa", "Dasa - Pesquisa de Alertas de Risco"),
     # nb 15: Scientific Methodology — sub de Statistics and Theories (psicobiologia Altay)
     "Scientific Methodology": ("Statistics and Theories", "Scientific Methodology"),
+    # nb 15: Pre-GT Mixed Analysis — sub de Deep Dive
+    "Pre-GT Mixed Analysis": ("Deep Dive", "Pre-GT Mixed Analysis"),
 }
 
 # Promove um topic pra sub_sub (3º nível) — preserva tracking via cadeia completa.
@@ -1559,6 +1561,24 @@ conv_topic_override = {
     "9b84a16e-044f-4c1b-b0e7-02e922b07895": "Auto-análises",
     "dalle-standalone-generation-0mY24uFvAYI4tQE7s6wsEp1w": "Cyberpunk",
     "dalle-standalone-generation-4g21ZPlpo2BYIJjfTdhDwnFT": "Geografia",
+    # nb 15: 17 chats NotebookLM (trace temporal+conteúdo)
+    "37fecb48-16a9-488b-8335-c7b8f0220d3d": "Power Analysis Discution",
+    "c2a9639d-5800-42c0-85b4-a2b70dae451c": "Positron/R/Python",
+    "71d75656-5e55-4d8d-9150-c35681600989": "cluster-analysis",
+    "7fe875b9-a671-4ade-bae6-b60436ecebbf": "TQSA",
+    "e6541de8-827c-4436-988b-2261de59776c": "Satisficing",
+    "d6fc6f77-451c-41f9-8448-826019d0a8d2": "SAQP/TSQA",
+    "c2242e93-f546-454d-a216-716248dc9317": "TQSA",
+    "f3503513-b85b-40d5-8279-1bbd4ea96ead": "Sentiment-Club",
+    "47812363-08e1-4cc3-ba29-d343e38e9699": "Sentiment-Club",
+    "998d5ac1-8531-41be-b186-1815122b86f8": "Sentiment-Club",
+    "507ff46d-b5ca-4225-b1c2-fac4bbfb1688": "Sentiment-Club",
+    "da4fc288-590b-4bc1-bf7d-ec0c776a3267": "Ecosystem Reflection",
+    "22f62a93-fcb7-4f28-87e4-bda975c9a932": "market-research",
+    "45f358b6-5e31-465d-ac8a-2578fb102c67": "Launch Discussion",
+    "f1bc5e97-b621-4f03-8f97-694ff21ef5c1": "Launch Discussion",
+    "0929c785-56e5-4506-a499-9545c18f33af": "Isomorphism and Mixed Methods",
+    "0b8010a4-654b-4176-adb1-c9c2828be649": "market-research",
 }
 
 # Remapeia PG por conversation_id (correcao de categorizacao da rodada 1).
@@ -3553,6 +3573,24 @@ conv_pg_override = {
     "9b84a16e-044f-4c1b-b0e7-02e922b07895": "Job-seeking projects",
     "dalle-standalone-generation-0mY24uFvAYI4tQE7s6wsEp1w": "Studies",
     "dalle-standalone-generation-4g21ZPlpo2BYIJjfTdhDwnFT": "Studies",
+    # nb 15: 17 chats NotebookLM (trace temporal+conteúdo)
+    "37fecb48-16a9-488b-8335-c7b8f0220d3d": "Observatorio VOC",
+    "c2a9639d-5800-42c0-85b4-a2b70dae451c": "Studies",
+    "71d75656-5e55-4d8d-9150-c35681600989": "Whatsapp Interaction",
+    "7fe875b9-a671-4ade-bae6-b60436ecebbf": "Observatorio VOC",
+    "e6541de8-827c-4436-988b-2261de59776c": "Observatorio VOC",
+    "d6fc6f77-451c-41f9-8448-826019d0a8d2": "Observatorio VOC",
+    "c2242e93-f546-454d-a216-716248dc9317": "Observatorio VOC",
+    "f3503513-b85b-40d5-8279-1bbd4ea96ead": "Club Smiles",
+    "47812363-08e1-4cc3-ba29-d343e38e9699": "Club Smiles",
+    "998d5ac1-8531-41be-b186-1815122b86f8": "Club Smiles",
+    "507ff46d-b5ca-4225-b1c2-fac4bbfb1688": "Club Smiles",
+    "da4fc288-590b-4bc1-bf7d-ec0c776a3267": "Qualia Core (+transcript)",
+    "22f62a93-fcb7-4f28-87e4-bda975c9a932": "Obsidian Qualia Coding",
+    "45f358b6-5e31-465d-ac8a-2578fb102c67": "Obsidian Qualia Coding",
+    "f1bc5e97-b621-4f03-8f97-694ff21ef5c1": "Obsidian Qualia Coding",
+    "0929c785-56e5-4506-a499-9545c18f33af": "GT Mixed Analysis",
+    "0b8010a4-654b-4176-adb1-c9c2828be649": "Obsidian Qualia Coding",
 }
 
 # entidade já consolidada → (entidade_pai, nome_como_sub)
