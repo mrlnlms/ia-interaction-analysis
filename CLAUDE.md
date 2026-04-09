@@ -174,20 +174,22 @@ Ao concluir qualquer tarefa, atualizar os docs afetados **no mesmo commit ou log
 - MEMORY nao repete o backlog. Se e tarefa, vai no `docs/backlog.md`.
 - MEMORY guarda *contexto* (decisoes, razoes, perfil), nao *estado* (o que falta fazer).
 
-## [ATIVO] Dissecação das órfãs — nb 15 (92% fechado)
+## Dissecação das órfãs — nb 15 (100% fechado, checklist preservado)
 
-Notebook ativo: `notebooks/enrichment/15-estrategia-orfas.qmd`. Estado: **864/938 classificadas (92%)**, 74 restantes (todas claude_ai). Doc do método: `docs/research/metodologia-categorizacao-granularidade-assimetrica.md`. Estado vivo em memory: `project_nb15_state.md`.
+Notebook: `notebooks/enrichment/15-estrategia-orfas.qmd`. Estado: **938/938 classificadas (100%)** + **GT Lixo** com 182 convs inaproveitáveis + 5 recuperadas do lixo. Fechado em 2026-04-09. Doc do método: `docs/research/metodologia-categorizacao-granularidade-assimetrica.md`. Histórico + aprendizados em memory: `project_nb15_state.md`.
 
-**Regras críticas (erros recorrentes documentados em feedback memories):**
+**Regras críticas (aprendidas ao longo do nb 15, aplicáveis a trabalhos futuros de categorização):**
 - **SEMPRE** render+open após QUALQUER edição no .qmd — sem perguntar, sem acumular
-- **NUNCA** aplicar cluster sem ler conteúdo real (títulos mentem)
+- **NUNCA** aplicar cluster sem ler conteúdo real (títulos mentem — vários casos "Plotly Positron" era TQSA, "Obsidian plugin" era DataLab, etc.)
 - **NUNCA** chutar conversation_ids truncados — sempre re-querar do DB (bug recorrente)
 - **NUNCA** adicionar em `conv_topic_override` sem adicionar em `conv_pg_override` — conversa fica invisível
 - **NUNCA** adicionar no meio dos dicts — sempre no FINAL
 - **Mostrar dados antes de decidir** — o ritmo "investigar → mostrar → decidir → aplicar → renderizar" é inegociável
 - **topic_promote** = 2-tuple (entity, sub) / **topic_promote_subsub** = 3-tuple (entity, sub, sub_sub) — NÃO confundir
 - **Voice mode chatgpt** não é capturado pelo parser — colar conteúdo no arquivo manual `data/curated/chatgpt_voice_manual_content.md`
-- **Ao finalizar sessão**: atualizar docs (metodologia-categorizacao-granularidade-assimetrica.md, backlog.md), memory (project_nb15_state.md), e committar.
+- **Sub_sub = episódio/artefato temático do projeto**, não conceito metodológico. Se é metodologia aplicável a vários projetos, sobe pra sub ou vira nota no doc de metodologia.
+- **Empty-title ≠ lixo automático** — 1.7% das "empty-title claude_ai" tinham conteúdo real (ex: berço do Qualia). Sempre contar user msgs com LENGTH > 30 antes de descartar.
+- **Ao finalizar sessão**: atualizar docs (metodologia, backlog), memory, e committar.
 
 **Como consultar dados:**
 - SEMPRE usar `from src.db import DuckDBManager` + `db = DuckDBManager('data/unified')` — ele registra todos os parquets como views automaticamente
@@ -219,5 +221,3 @@ Notebook ativo: `notebooks/enrichment/15-estrategia-orfas.qmd`. Estado: **864/93
 - Truncar texto: usar `content[:300]` (slice Python-style) ou `LEFT(COALESCE(content, ''), 300)`
 - Strings: aspas simples `'texto'`, nao aspas duplas
 - Schema completo das tabelas: ver `docs/pipeline-overview.md` (diagrama ER com todas as colunas)
-
-**Remover esta seção quando nb 15 estiver 100% concluído.**

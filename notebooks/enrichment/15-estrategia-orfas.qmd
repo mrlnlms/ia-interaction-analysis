@@ -348,6 +348,8 @@ topic_promote = {
     # Topics Dasa em PG errado (Estatistica e Teoria) — viram subs de Dasa entity
     "Dasa - Classificação de Pesquisas": ("Dasa", "Dasa - Classificação de Pesquisas"),
     "Dasa - Pesquisa de Alertas de Risco": ("Dasa", "Dasa - Pesquisa de Alertas de Risco"),
+    # nb 15: Scientific Methodology — sub de Statistics and Theories (psicobiologia Altay)
+    "Scientific Methodology": ("Statistics and Theories", "Scientific Methodology"),
 }
 
 # Promove um topic pra sub_sub (3º nível) — preserva tracking via cadeia completa.
@@ -445,6 +447,10 @@ topic_promote_subsub = {
     "Synthetic Users Critique": ("Open Source Projects", "Obsidian Qualia Coding", "Synthetic Users Critique"),
     # nb 15: CM6 DOM — sub_sub de Obsidian Mirror Plugin
     "CM6 DOM": ("Open Source Projects", "Obsidian Mirror Plugin", "CM6 DOM"),
+    # nb 15: form-based briefings — sub_sub de Obsidian Mirror Plugin
+    "form-based briefings": ("Open Source Projects", "Obsidian Mirror Plugin", "form-based briefings"),
+    # nb 15: Uber expansion — sub_sub de Curiosidades Gerais
+    "Uber expansion": ("Areas de Interesse", "Curiosidades Gerais", "Uber expansion"),
     # nb 15: Git workflow — sub_sub Git em Dev Tools
     "Tech-Dev - Git": ("Grunt_Consulta", "Dev Tools", "Git"),
     # nb 15: Provas USP — sub_sub USP-DS
@@ -1456,6 +1462,103 @@ conv_topic_override = {
     "690ca6a1-a6f4-8331-9a69-356613e3231e": "Cobranded Cartão Gol Smiles",
     "690dd426-5e6c-8330-89f1-412092452d4f": "Cobranded Cartão Gol Smiles",
     "692855dd-e638-8333-a96d-908524a95525": "Sentiment-Club",
+    # nb 15 rodada automática — 23 claude_ai órfãs classificadas via subagents (2025-04-09)
+    "051c2d24-8111-4489-8a37-2f0b9ae14b57": "Reflexão UXR+DS",
+    "2c8b8fee-cda8-452d-a9c5-5024302d1939": "Provas USP",
+    "bbbdb87c-1894-4a68-a9d1-26ae9fef834c": "SAQP/TSQA",
+    "703752e4-d1bd-4041-9141-e9844bffd566": "TQSA",
+    "85a376a0-42e2-4940-a879-ecfa5c6661bb": "Positron/R/Python",
+    "87eebbe0-7b76-4e08-8953-945be52fac7b": "Cobranded Cartão Gol Smiles",
+    "2352975b-9bec-430a-b939-b00a987ad251": "Positron/R/Python",
+    "202d85d5-a4f4-4c88-a7cd-9533689f7387": "Quarto Colunas",
+    "9ad3c22e-6b44-458c-bd21-f3ccd04c1b83": "NPSxCSAT",
+    "6870ad82-942d-4fa0-8d39-bc99f6e25743": "BairesDev UX Research Test",
+    "08448b60-3bad-4689-929e-6ebc6033947e": "BairesDev Career",
+    "effd0b5d-2e84-409b-94fd-94c6f3b76809": "Auto-análises",
+    "b4f8ece0-cad3-47fa-8958-ff6c4195d2a5": "Auto-análises",
+    "b188cad0-4bdc-423b-84b7-091fccb31b1c": "Insights Reports",
+    "6f66ffe9-7694-4f8c-a841-48d953976751": "Insights Reports",
+    "e533879e-f43a-406b-93d2-b4d8673b2731": "AI Exploration",
+    "c0873bc1-4c87-4256-a00e-78b0db8993ba": "AI Exploration",
+    "68ddb90d-53a6-4503-b974-08cb0aec41a7": "AI Exploration",
+    "623ccf75-3c91-4941-bca4-f4cce049b531": "Notion Housekeeping",
+    "a137be8e-687b-4e8a-84e5-c109ab17db1b": "Qualia Core",
+    "b353bacf-2eca-4aed-b31c-0652f05c04d0": "Transcript Analyser",
+    "d6c62ec2-4530-4c96-ac65-44aa9501fd84": "Formas de Escrita",
+    "5ef16298-49cc-4771-988a-c5c295706dac": "Empatia x Alteridade",
+    # nb 15: cluster 22/out — DataLab GAS (scripts GAS + tabelas freq) + USP-DS
+    "b3dc125e-9f4e-4216-a146-1e891da319e0": "DataLab GAS",
+    "e2e1b54e-248d-42c9-ae49-fc5d65be053e": "DataLab GAS",
+    "56e75ef9-d827-4d04-927e-cd8c47f7553e": "DataLab GAS",
+    "725d9df2-b4a1-4f31-8ff0-488c9281fb43": "Aula Estatística USP",
+    # nb 15: psicobiologia unifesp (aula Altay) → Statistics and Theories > Scientific Methodology
+    "d0561677-d1e5-4fcc-9452-6b5bd1d13b38": "Scientific Methodology",
+    # nb 15: Observatorio VOC — VoeBiz + SAQP/TSQA + TQSA (consolidação genérica)
+    "a9e5b47e-fdc3-455c-97d1-9b19da53b8db": "SAQP/TSQA",
+    "db5f663d-8609-4bcc-8e05-40e40e835209": "SAQP/TSQA",
+    "7dde9042-8cb7-4326-a7a1-18215f1596c0": "TQSA",
+    "8f1f680f-0acd-40a4-8c13-fbdd580e2461": "TQSA",
+    "f28706c8-0b3e-49fa-9141-f73f2d687c13": "TQSA",
+    # nb 15: 4 órfãs que tinham títulos enganosos
+    "f7e48add-e14d-45ac-a64f-014a582bfc2c": "DataLab GAS",
+    "3fff8185-dd4d-47b1-b2b2-32280e4b5baa": "Youtube Video",
+    "141e8e79-2ebb-4ee3-8ff9-41714c7efbb0": "Auto-etnography",
+    "6409891e-69c4-4411-9c58-3e97b2a2cd8e": "form-based briefings",
+    # nb 15: Areas de Interesse — 5 órfãs
+    "aa0ff4e9-355c-47e7-a448-18b6f97f5422": "Geografia",
+    "8bd97064-ec28-4600-be6a-50cc70db9d27": "Uber expansion",
+    "d20175b0-1817-493c-a2f2-cadb47ecc665": "Psicologia",
+    "2fba043c-31b5-447b-9735-a6a9c8a20455": "Psicologia",
+    "f63e9af1-1d73-4946-bd42-683abca75f74": "Filosofia",
+    # nb 15: Research Methods — 5 órfãs
+    "e98282c9-8e8d-4dff-a143-7c07e61131cb": "Research Methods",
+    "d0af2cc7-665e-45cd-90ff-800c69c8d67f": "Power Analysis Discution",
+    "98a2c8a1-2635-41d5-b29a-54b6c5cd6896": "Cases Portfolio Analysis",
+    "d934abb8-2045-42d9-804a-2c991ee2af40": "Desenvolvimento",
+    "df2205a3-9c97-456b-af96-da269616bfab": "TQSA",
+    # nb 15: Grunt + CLI + portfolio case HP IHPS
+    "4b30d92c-c9d0-4a1b-819b-e715ce23d85c": "Tech-Dev - Dev Tools",
+    "acaf230d-4525-4ebb-94c8-1aeab432f0e3": "Disk Cleanup",
+    "b2ede314-d5fa-4b25-a2de-b1d602628029": "Cases Portfolio Analysis",
+    # nb 15: Job_Application extras — portfolio/bio/slogan/UXR reflection
+    "83d6b0c8-7c14-4075-b71e-0d2c82cbaadb": "Cases Portfolio Analysis",
+    "63274f3c-0819-4fe3-bff7-b8f8635a6809": "Cases Portfolio Analysis",
+    "ecd86a0f-a244-4aa8-b368-a185bd07e164": "CV_2025",
+    "ecfd7335-646d-4299-9706-40d2537edfb9": "Reflexão UXR+DS",
+    # nb 15: 4 títulos enganosos — Whatsapp + TQSA (funil email dispatch)
+    "0a9cc1fc-1f7c-4051-bba3-1239e90e6ef9": "Data Wrangling",
+    "1d9f0d80-29f7-48f8-b980-7c24e160bd5c": "TQSA",
+    "b41f3782-69d3-4228-a7af-150ee785226a": "TQSA",
+    "e5e76d8d-c501-413b-ac39-fdc6d2177f63": "TQSA",
+    # nb 15: manual copypaste (comparative prompting episode) + terminal sessions
+    "manual_copypaste_claude": "AI Exploration",
+    "manual_copypaste_gemini-hello": "AI Exploration",
+    "manual_copypaste_gemini-marlooon": "AI Exploration",
+    "manual_copypaste_gpt": "AI Exploration",
+    "manual_copypaste_qween": "AI Exploration",
+    "manual_terminal_2026-02-10-ol-eu-queria-que-voc-descobrisse-para-mim-qual": "Git Archaeology",
+    "manual_terminal_2026-03-03-025608-command-messageproduct-managementlandscapecom": "market-research",
+    "manual_terminal_20260226 - evolucoes do qualia": "Ecosystem Reflection",
+    # nb 15: últimos 14 claude_ai (62676013 = pg only, sem topic)
+    "c92a6b7a-7307-4403-a2fc-354f2f023a46": "Desenvolvimento",
+    "7184a484-4720-4299-9d09-7ecdb464b622": "Ética Aplicada",
+    "9c9043a4-fd0b-417e-9ec8-07427addcd87": "Simulador de Mentes Sintéticas",
+    "41050cee-1444-4c20-b286-430714a67367": "Livros e Resumos",
+    "22ae01ed-7d02-4eb2-a680-cefafbb4afd6": "Business Design",
+    "db542774-e179-4137-bdf6-9f6fe070012b": "Qualia Core",
+    "94160aa4-941c-4313-a5ae-e2531a8d98e8": "Antropologia",
+    "cbab85e4-5883-4b01-88a2-8da41425bbff": "Power Analysis Discution",
+    "25f822a6-0fc9-46bc-8fc7-869aa9622fea": "Treinamento Coordenação",
+    "1a74e2e0-7ca8-4c73-808f-4f4f6f9b498c": "Qualia Core",
+    "02300129-1cb2-44ce-bc31-e9d4a12e19cb": "Auto-análises",
+    "a62264de-e601-49da-9239-80fdf58f8cd4": "SAQP/TSQA",
+    "a484ef65-f427-4637-a3e4-fcf4a1bdc6c5": "Planilha Produção",
+    "ef341337-630e-4887-aa40-7d13046550a0": "TQSA",
+    # nb 15: 5 recuperadas
+    "c915b705-95ae-4281-9d4b-d094ecd74d18": "Qualia Core",
+    "9b84a16e-044f-4c1b-b0e7-02e922b07895": "Auto-análises",
+    "dalle-standalone-generation-0mY24uFvAYI4tQE7s6wsEp1w": "Cyberpunk",
+    "dalle-standalone-generation-4g21ZPlpo2BYIJjfTdhDwnFT": "Geografia",
 }
 
 # Remapeia PG por conversation_id (correcao de categorizacao da rodada 1).
@@ -3167,6 +3270,289 @@ conv_pg_override = {
     "6923561d-77a0-832e-b307-6394e880d09e": "Whatsapp Interaction",
     "69360b56-a574-8333-9b7b-2e0518449149": "Whatsapp Interaction",
     "691ea2cb-0a78-8328-b4a8-8820de9aa998": "Observatorio VOC",
+    # nb 15 rodada automática — 23 claude_ai órfãs classificadas via subagents (2025-04-09)
+    "051c2d24-8111-4489-8a37-2f0b9ae14b57": "USP-DS",
+    "2c8b8fee-cda8-452d-a9c5-5024302d1939": "USP-DS",
+    "bbbdb87c-1894-4a68-a9d1-26ae9fef834c": "Observatorio VOC",
+    "703752e4-d1bd-4041-9141-e9844bffd566": "Observatorio VOC",
+    "85a376a0-42e2-4940-a879-ecfa5c6661bb": "Studies",
+    "87eebbe0-7b76-4e08-8953-945be52fac7b": "Observatorio VOC",
+    "2352975b-9bec-430a-b939-b00a987ad251": "Studies",
+    "202d85d5-a4f4-4c88-a7cd-9533689f7387": "Studies",
+    "9ad3c22e-6b44-458c-bd21-f3ccd04c1b83": "Studies",
+    "6870ad82-942d-4fa0-8d39-bc99f6e25743": "Job-seeking projects",
+    "08448b60-3bad-4689-929e-6ebc6033947e": "Job-seeking projects",
+    "effd0b5d-2e84-409b-94fd-94c6f3b76809": "Job-seeking projects",
+    "b4f8ece0-cad3-47fa-8958-ff6c4195d2a5": "Job-seeking projects",
+    "b188cad0-4bdc-423b-84b7-091fccb31b1c": "AI Interaction Analysis",
+    "6f66ffe9-7694-4f8c-a841-48d953976751": "AI Interaction Analysis",
+    "e533879e-f43a-406b-93d2-b4d8673b2731": "AI Interaction Analysis",
+    "c0873bc1-4c87-4256-a00e-78b0db8993ba": "AI Interaction Analysis",
+    "68ddb90d-53a6-4503-b974-08cb0aec41a7": "AI Interaction Analysis",
+    "623ccf75-3c91-4941-bca4-f4cce049b531": "Notion Projects",
+    "a137be8e-687b-4e8a-84e5-c109ab17db1b": "Qualia Core (+transcript)",
+    "b353bacf-2eca-4aed-b31c-0652f05c04d0": "Qualia Core (+transcript)",
+    "d6c62ec2-4530-4c96-ac65-44aa9501fd84": "Studies",
+    "5ef16298-49cc-4771-988a-c5c295706dac": "Studies",
+    # nb 15: cluster 22/out — DataLab GAS + USP-DS
+    "b3dc125e-9f4e-4216-a146-1e891da319e0": "DataLab GAS",
+    "e2e1b54e-248d-42c9-ae49-fc5d65be053e": "DataLab GAS",
+    "56e75ef9-d827-4d04-927e-cd8c47f7553e": "DataLab GAS",
+    "725d9df2-b4a1-4f31-8ff0-488c9281fb43": "USP-DS",
+    # nb 15: psicobiologia unifesp → Statistics and Theories pg=Studies
+    "d0561677-d1e5-4fcc-9452-6b5bd1d13b38": "Studies",
+    # nb 15: Observatorio VOC — 6 órfãs (SAQP/TSQA VoeBiz + TQSA genéricas + 0c96f3cb só pg)
+    "a9e5b47e-fdc3-455c-97d1-9b19da53b8db": "Observatorio VOC",
+    "db5f663d-8609-4bcc-8e05-40e40e835209": "Observatorio VOC",
+    "0c96f3cb-fabf-4cf5-8114-93c42369c467": "Observatorio VOC",
+    "7dde9042-8cb7-4326-a7a1-18215f1596c0": "Observatorio VOC",
+    "8f1f680f-0acd-40a4-8c13-fbdd580e2461": "Observatorio VOC",
+    "f28706c8-0b3e-49fa-9141-f73f2d687c13": "Observatorio VOC",
+    # nb 15: 4 órfãs com títulos enganosos
+    "f7e48add-e14d-45ac-a64f-014a582bfc2c": "DataLab GAS",
+    "3fff8185-dd4d-47b1-b2b2-32280e4b5baa": "Portfolio",
+    "141e8e79-2ebb-4ee3-8ff9-41714c7efbb0": "AI Interaction Analysis",
+    "6409891e-69c4-4411-9c58-3e97b2a2cd8e": "Obsidian Mirror Plugin",
+    # nb 15: Areas de Interesse — 5 órfãs
+    "aa0ff4e9-355c-47e7-a448-18b6f97f5422": "Studies",
+    "8bd97064-ec28-4600-be6a-50cc70db9d27": "Studies",
+    "d20175b0-1817-493c-a2f2-cadb47ecc665": "Studies",
+    "2fba043c-31b5-447b-9735-a6a9c8a20455": "Studies",
+    "f63e9af1-1d73-4946-bd42-683abca75f74": "Studies",
+    # nb 15: Research Methods — 5 órfãs
+    "e98282c9-8e8d-4dff-a143-7c07e61131cb": "Studies",
+    "d0af2cc7-665e-45cd-90ff-800c69c8d67f": "Observatorio VOC",
+    "98a2c8a1-2635-41d5-b29a-54b6c5cd6896": "Notion Projects",
+    "d934abb8-2045-42d9-804a-2c991ee2af40": "GT Mixed Analysis",
+    "df2205a3-9c97-456b-af96-da269616bfab": "Observatorio VOC",
+    # nb 15: Grunt + CLI + portfolio case HP IHPS
+    "4b30d92c-c9d0-4a1b-819b-e715ce23d85c": "Grunt Work",
+    "acaf230d-4525-4ebb-94c8-1aeab432f0e3": "Grunt Work",
+    "b2ede314-d5fa-4b25-a2de-b1d602628029": "Notion Projects",
+    # nb 15: Job_Application extras
+    "83d6b0c8-7c14-4075-b71e-0d2c82cbaadb": "Notion Projects",
+    "63274f3c-0819-4fe3-bff7-b8f8635a6809": "Notion Projects",
+    "ecd86a0f-a244-4aa8-b368-a185bd07e164": "Job-seeking projects",
+    "ecfd7335-646d-4299-9706-40d2537edfb9": "USP-DS",
+    # nb 15: 4 títulos enganosos — Whatsapp + TQSA
+    "0a9cc1fc-1f7c-4051-bba3-1239e90e6ef9": "Whatsapp Interaction",
+    "1d9f0d80-29f7-48f8-b980-7c24e160bd5c": "Observatorio VOC",
+    "b41f3782-69d3-4228-a7af-150ee785226a": "Observatorio VOC",
+    "e5e76d8d-c501-413b-ac39-fdc6d2177f63": "Observatorio VOC",
+    # nb 15: manual copypaste + terminal sessions
+    "manual_copypaste_claude": "AI Interaction Analysis",
+    "manual_copypaste_gemini-hello": "AI Interaction Analysis",
+    "manual_copypaste_gemini-marlooon": "AI Interaction Analysis",
+    "manual_copypaste_gpt": "AI Interaction Analysis",
+    "manual_copypaste_qween": "AI Interaction Analysis",
+    "manual_terminal_2026-02-10-ol-eu-queria-que-voc-descobrisse-para-mim-qual": "Obsidian Qualia Coding",
+    "manual_terminal_2026-03-03-025608-command-messageproduct-managementlandscapecom": "Obsidian Qualia Coding",
+    "manual_terminal_20260226 - evolucoes do qualia": "Qualia Core (+transcript)",
+    # nb 15: últimos 15 claude_ai
+    "c92a6b7a-7307-4403-a2fc-354f2f023a46": "GT Mixed Analysis",
+    "62676013-d0a1-42f9-98c7-c4d5077444c4": "Grunt Work",
+    "7184a484-4720-4299-9d09-7ecdb464b622": "Studies",
+    "9c9043a4-fd0b-417e-9ec8-07427addcd87": "Portfolio",
+    "41050cee-1444-4c20-b286-430714a67367": "Portfolio",
+    "22ae01ed-7d02-4eb2-a680-cefafbb4afd6": "Studies",
+    "db542774-e179-4137-bdf6-9f6fe070012b": "Qualia Core (+transcript)",
+    "94160aa4-941c-4313-a5ae-e2531a8d98e8": "Studies",
+    "cbab85e4-5883-4b01-88a2-8da41425bbff": "Observatorio VOC",
+    "25f822a6-0fc9-46bc-8fc7-869aa9622fea": "Ernesto",
+    "1a74e2e0-7ca8-4c73-808f-4f4f6f9b498c": "Qualia Core (+transcript)",
+    "02300129-1cb2-44ce-bc31-e9d4a12e19cb": "Job-seeking projects",
+    "a62264de-e601-49da-9239-80fdf58f8cd4": "Observatorio VOC",
+    "a484ef65-f427-4637-a3e4-fcf4a1bdc6c5": "Ernesto",
+    "ef341337-630e-4887-aa40-7d13046550a0": "Observatorio VOC",
+    # nb 15: GT Lixo — 176 claude_ai sem título e sem conteúdo + 6 DALL-E lost irrecuperáveis
+    "04b31cae-9016-4783-b0d6-eee66e164abf": "GT Lixo",
+    "04c2fb87-05ae-4f77-bea9-51b92289d4d2": "GT Lixo",
+    "0631dc18-fc39-44c4-94c5-e0409cde0ff8": "GT Lixo",
+    "06aa18b8-6d7d-4e28-96d6-a3e26665f398": "GT Lixo",
+    "0771dc43-29a3-49a1-ad11-dfaa653d9164": "GT Lixo",
+    "0825ae13-8791-403c-9090-a3a121ffbbfc": "GT Lixo",
+    "0a298638-e32c-4e08-84c5-e11e39e77aca": "GT Lixo",
+    "0a93b1f3-261a-4909-8c25-a09c4404ac00": "GT Lixo",
+    "0ab489c1-f7c0-41d3-9497-db24aad5aba9": "GT Lixo",
+    "0b68793a-0c34-4721-ab4b-91e75c0f0c0f": "GT Lixo",
+    "0c2d8b93-0817-43d5-b42d-31ef6c9c7af4": "GT Lixo",
+    "0dc14c91-44b0-4bbd-9b85-98e6facf5a08": "GT Lixo",
+    "0e93f209-72be-4f06-b60c-e2c9a51b9511": "GT Lixo",
+    "0f9cee6b-2ee5-42bf-b1a7-09bcae872f51": "GT Lixo",
+    "106b2a38-6052-4ede-93c8-433b0d8d17cf": "GT Lixo",
+    "1112f4f6-bec2-44b5-91ff-ac41e6a3e6f4": "GT Lixo",
+    "125a65b8-b9b1-4db1-9a66-9e3dc2c785f0": "GT Lixo",
+    "1383f289-badf-4c09-8e52-e75119c7c36c": "GT Lixo",
+    "14ef89d8-a0f1-4ba1-8483-90026110d0a8": "GT Lixo",
+    "1c990860-3943-48c4-b4bf-63f41b1be1d5": "GT Lixo",
+    "1f1fda96-7e48-4e18-bd31-714acf862414": "GT Lixo",
+    "1f7200e9-40ca-4635-b062-aa494539af8d": "GT Lixo",
+    "21c4a66a-bddc-4061-97b9-d9f86b0e1dfe": "GT Lixo",
+    "231b94e1-e7b0-4712-9553-1ea0ac57bfd4": "GT Lixo",
+    "2343c866-da7a-483d-a56f-1712d1f15d2c": "GT Lixo",
+    "251e210e-61ea-40d3-86a0-491bb988e85b": "GT Lixo",
+    "26a95d73-eeb1-4b84-be03-83503d776851": "GT Lixo",
+    "283b984f-7f97-46b4-89c5-3f2fd1f88ad5": "GT Lixo",
+    "2a1db784-574f-48c7-a9d8-5878106fd5c7": "GT Lixo",
+    "2e70ad2b-7209-4136-b6ba-6289e6d70458": "GT Lixo",
+    "2ec2c9e6-ffbf-40b9-9546-28697dac20bd": "GT Lixo",
+    "2f2f1911-bec1-4544-ab2b-f097a8ca73bf": "GT Lixo",
+    "30deae14-f842-4357-8dcb-8b2990481ab2": "GT Lixo",
+    "34673a56-10a4-4e8f-bc35-65d0a5b65863": "GT Lixo",
+    "353fa7a0-4d29-4d4a-b616-e635ef9674a3": "GT Lixo",
+    "361660f0-f325-45c5-8681-078e53332e4c": "GT Lixo",
+    "37914de6-4f31-49f4-b937-3ca9bad3f291": "GT Lixo",
+    "38d33c9b-759b-4693-a06a-1427fa9ecc58": "GT Lixo",
+    "394dcdc3-58a1-45df-8e54-eff896af6854": "GT Lixo",
+    "39dd6d17-9ee8-4f15-8d2f-1dea3d952a36": "GT Lixo",
+    "3a0311b6-acb8-4e2b-85b1-8b17a8d5603b": "GT Lixo",
+    "3a90bbd9-04bb-462c-97a3-1c49c6c8831a": "GT Lixo",
+    "3b99f447-38a4-4f99-828c-cdcdf077210b": "GT Lixo",
+    "3ef14dff-45c6-4585-8fce-d2247f78b5ef": "GT Lixo",
+    "3fe8498f-e5ee-44e8-817c-6caeb1a1180a": "GT Lixo",
+    "417bc564-2285-4e87-b0ff-bde013911af7": "GT Lixo",
+    "4503d1c8-7b65-4b22-b50d-312475420d3c": "GT Lixo",
+    "4557162f-55a9-4e50-88d0-d951b509c1be": "GT Lixo",
+    "455d725e-8bc9-49db-bb77-2ddddcf1f619": "GT Lixo",
+    "45d11471-2e2f-4f9b-8333-36a69ca40a6d": "GT Lixo",
+    "470955ee-edff-456f-bd94-c4fe9d51b20d": "GT Lixo",
+    "47f7702f-0bfe-46f8-b7a4-02953f44e4a6": "GT Lixo",
+    "48ac940e-33d5-4d29-b9aa-e38fdc51b030": "GT Lixo",
+    "4c7f549a-9707-4212-a532-92da6870a528": "GT Lixo",
+    "50ba6c1d-65fe-449f-87bc-e15be414acad": "GT Lixo",
+    "51742ec8-7800-43c9-9f34-1c8bb1d97026": "GT Lixo",
+    "52f0814f-4ecb-4b0b-8f6a-ffd4410615cd": "GT Lixo",
+    "5651aec0-a147-4b46-b365-f0300c8ed60b": "GT Lixo",
+    "566f1da6-7b79-479b-af8c-8af3fb1d944b": "GT Lixo",
+    "569a2c9d-bef4-4c14-a650-86fb21df3aca": "GT Lixo",
+    "5808414f-e58c-424a-8d1f-4f7794dc12fa": "GT Lixo",
+    "58a3cacc-153d-4d10-be24-53163b7ca760": "GT Lixo",
+    "59cac0e8-1556-43df-a6d0-40c263f9b74b": "GT Lixo",
+    "5ba21d8b-6c90-4a9b-87ea-8cb98db72a62": "GT Lixo",
+    "5e53b9a3-e382-4ea9-8899-a6a9b7d3b8f3": "GT Lixo",
+    "60b5e0e2-6dcf-4a54-aa23-e020ca3af169": "GT Lixo",
+    "626d93fb-80ec-4f01-90c6-b49bd65f1ec4": "GT Lixo",
+    "62bca16d-e447-4640-8932-cea2febd558c": "GT Lixo",
+    "63a85d5f-2bea-44aa-bae7-49a7d366b711": "GT Lixo",
+    "65248690-50c9-4f6b-8a4e-427e5d676ebd": "GT Lixo",
+    "66a3fa95-daa1-48c3-97a0-8e30cf5efde3": "GT Lixo",
+    "66c6aac5-92d2-41e4-a0e5-678c2ff25a60": "GT Lixo",
+    "6a639e27-52a3-4f6a-a54f-39bec66bd070": "GT Lixo",
+    "6b463241-334a-47cd-ba35-408df94669e7": "GT Lixo",
+    "735b3501-5d57-4c79-b890-3e16ed919b6f": "GT Lixo",
+    "76ebd7fa-40d0-4bc0-b26e-6dab401c5eec": "GT Lixo",
+    "7bafe9fd-a2d2-49e5-b938-8bf1321d9ea7": "GT Lixo",
+    "7e5ed38a-28d7-4918-9c8e-ffcedb26795f": "GT Lixo",
+    "7eefb815-f25e-4c4e-bcf4-35a65a463f5b": "GT Lixo",
+    "7f066134-6bca-4ef0-9795-7829932c9e6e": "GT Lixo",
+    "80aa3dcf-c552-43ce-9084-02b25f100e25": "GT Lixo",
+    "810fc3b5-319e-42fa-a467-3e1ed4bcac6d": "GT Lixo",
+    "81b138ac-71d2-4dc7-ae78-fa2d3f3cf70c": "GT Lixo",
+    "83aad6ea-dbff-4284-9dc4-35576f88f45b": "GT Lixo",
+    "83d3ccd2-d91f-4247-ade6-7948cf88f3c3": "GT Lixo",
+    "87685362-1ad6-41ff-9261-3fc0782d403a": "GT Lixo",
+    "8848203e-4cfd-40c3-a962-01c510298aed": "GT Lixo",
+    "8dd4356d-1a70-450e-ab4d-7438be3f5edd": "GT Lixo",
+    "8e433e81-f493-4059-bc8a-37e56f9a137f": "GT Lixo",
+    "8f55e90b-cb37-47f2-8c8c-0bc216afe521": "GT Lixo",
+    "8fac3310-3958-41e0-bbdd-28a5df73b148": "GT Lixo",
+    "913ef9bd-62ec-4131-bf0d-815a1edc0f64": "GT Lixo",
+    "91a57ebf-53af-46c5-b745-6e403f59ce60": "GT Lixo",
+    "924516cf-81ab-4090-9620-4f8bc7538cfb": "GT Lixo",
+    "92840094-26ac-4ef0-b05e-dc1a924e7f12": "GT Lixo",
+    "93b85431-4a8a-4f0a-9423-7b1f685f581f": "GT Lixo",
+    "94307457-f5a9-4c41-9726-f5291000a530": "GT Lixo",
+    "9566d354-c8c4-4547-921a-bc5923d4751d": "GT Lixo",
+    "96fc13ba-716c-43d8-897b-fe318a90eaa1": "GT Lixo",
+    "984f8ca7-3acc-4c9a-96cc-1e74c1cc994c": "GT Lixo",
+    "989cc648-917a-4f26-b8fd-610054b0785a": "GT Lixo",
+    "9ab4caa6-821d-4037-8f43-fe2172168b81": "GT Lixo",
+    "9ffe8131-f362-4068-91a5-6b2dde8cd1e6": "GT Lixo",
+    "a5c7a0aa-6810-4f06-a4a3-e5ecd00afc7a": "GT Lixo",
+    "a6d5c01b-0207-435e-8224-4286728f90dd": "GT Lixo",
+    "a819a8a1-9953-4a3f-8956-faeac5a76c09": "GT Lixo",
+    "aa2931cc-b9b0-4e51-aadf-057ecbfc4c58": "GT Lixo",
+    "aa53268e-0b79-4073-af04-e19df334f182": "GT Lixo",
+    "abd1070e-6f57-4adc-9f47-74610828241b": "GT Lixo",
+    "ac25851b-2396-4a7a-9343-26fe09ae93df": "GT Lixo",
+    "ad15f2ef-5fc2-44a6-bf1b-5a4f4bbddf4e": "GT Lixo",
+    "ae005035-1c45-4c96-a948-f69062ce8aea": "GT Lixo",
+    "b3068453-2a7d-44a8-87d3-74f0256907fb": "GT Lixo",
+    "b4db38df-a432-4bd6-8f83-83064371aed3": "GT Lixo",
+    "b4f5ea57-fb37-4824-a6fc-cc970727b431": "GT Lixo",
+    "b5a87075-b850-48c4-adbc-080ddbb9a312": "GT Lixo",
+    "b66d8513-3525-4c3c-ad85-fd50770eb811": "GT Lixo",
+    "b67a8f16-9c86-4047-b1ea-bc5ec52bb38f": "GT Lixo",
+    "b70ba83b-7071-4a80-986c-954d2437a875": "GT Lixo",
+    "b730f2bf-1a6a-4f6e-8e91-3eb99e54257c": "GT Lixo",
+    "b7f5e810-1a4f-4132-8960-e7746bbf9f79": "GT Lixo",
+    "b852a72e-1498-49bb-a6f7-8b9e0a09ac52": "GT Lixo",
+    "b9d153cc-fb83-4bf6-acd1-9bb31fece573": "GT Lixo",
+    "b9e656eb-8cab-42f9-a03f-efea534e19fe": "GT Lixo",
+    "ba83d37c-498c-4bd2-a0a0-5585ea03b663": "GT Lixo",
+    "bad6eae6-a3cb-43da-b635-36808ac01ca1": "GT Lixo",
+    "bada6472-142b-40db-9c9d-103a2b219d71": "GT Lixo",
+    "bb5741d3-3f33-4369-b9d4-4ce6b512558c": "GT Lixo",
+    "bbf37521-06b4-4a02-aafa-42b13245c3ea": "GT Lixo",
+    "bc9f3554-4d9d-452c-93d1-e699f572006e": "GT Lixo",
+    "bf08df83-ecb2-40e9-8fc6-438b4157a799": "GT Lixo",
+    "c223ef37-f7ac-47c2-8786-f89783cf98a2": "GT Lixo",
+    "c3026930-569e-4ed9-86a6-fc00b03c3639": "GT Lixo",
+    "c49170bd-ea44-4d5b-b8e9-74c8e5959a28": "GT Lixo",
+    "c4c1c011-df16-401a-96df-8cb2890b09b5": "GT Lixo",
+    "ca677903-c33a-4177-ba5f-70404f544563": "GT Lixo",
+    "ca86ed82-d699-44cd-b920-7d2c3b866f24": "GT Lixo",
+    "ce420ecf-5d21-495f-a95c-cca640ca0ee9": "GT Lixo",
+    "ce6037c3-dae4-48a1-9f8d-f916d99ae6fe": "GT Lixo",
+    "ce93a618-d6e4-47a5-b6e5-f64dfb247acb": "GT Lixo",
+    "cea0c805-823a-471f-abb8-1fcf2ef96312": "GT Lixo",
+    "d3d1607b-89d7-4e1e-9cb8-0251c9abf2f6": "GT Lixo",
+    "d64a8725-c4c0-4300-ad5a-013bf480017a": "GT Lixo",
+    "d82bff18-0cf3-463b-8bf9-d47d05e12128": "GT Lixo",
+    "d8ad09a2-4476-49d2-a277-cd84ec177793": "GT Lixo",
+    "dadb153e-e19a-400c-ae68-3e4243509f53": "GT Lixo",
+    "db3e00e2-3260-4b96-b9d3-f5a7e3f60b84": "GT Lixo",
+    "dd7012e0-42c2-4ea4-b9f3-ab23194c8a33": "GT Lixo",
+    "dfcc0378-1c08-4f17-9ad8-593d80f8cbed": "GT Lixo",
+    "e0c666b0-4733-41ba-b49f-a7a01aaccd7f": "GT Lixo",
+    "e1669916-8546-4afc-8642-8f23e0f59325": "GT Lixo",
+    "e1b51663-4ac2-4df1-9a3d-6c5cfabfb0ad": "GT Lixo",
+    "e2779660-79a7-44bc-8532-e5046ffe00a7": "GT Lixo",
+    "e57e2a80-e79b-4108-a5ff-2d787e798544": "GT Lixo",
+    "e58d823b-70ca-4bdb-b8b0-32e4cb80b6ad": "GT Lixo",
+    "e5d549e5-81c1-4edb-9b5b-1d2301558980": "GT Lixo",
+    "e82cb9e6-fe42-4170-a997-d8b6bc699ac7": "GT Lixo",
+    "e897a154-9eee-461e-8fb4-25d5605befb6": "GT Lixo",
+    "e8d82711-8bcf-4d8c-8c6f-5ce3268bf308": "GT Lixo",
+    "e8f715bc-5896-4954-a398-f941c26718fe": "GT Lixo",
+    "e9c41920-fca1-473b-9bbd-5616e0f52375": "GT Lixo",
+    "eca0b2ac-5c6b-45cf-af5d-caa97c6356cc": "GT Lixo",
+    "ee2966b6-3ae5-4f0c-8f9c-c84cfc1f4883": "GT Lixo",
+    "ef9e77cb-9820-4e45-8f86-430c702b5855": "GT Lixo",
+    "effa09b2-490c-49d9-8710-e4d87f87e5a7": "GT Lixo",
+    "f00277a1-0b42-474b-9f7c-7b62ab41d06d": "GT Lixo",
+    "f1ca5f75-7afa-4fde-b1b7-000b87f26996": "GT Lixo",
+    "f239c9e8-b139-4a0f-bb21-9b234415025f": "GT Lixo",
+    "f3b13286-5b24-4aef-9c9a-fa1635e849b6": "GT Lixo",
+    "f3eca020-3d74-440c-96c0-f9c9926d3cdb": "GT Lixo",
+    "f4294f84-93ab-43f5-9bf1-c11a1231936b": "GT Lixo",
+    "f6b79653-3598-4f0f-a47f-6ec9b64122ae": "GT Lixo",
+    "faf41731-cb5c-4c8b-9934-4c577325fc5f": "GT Lixo",
+    "fda9aca9-4f79-47a9-bb2d-edb6e990b7a9": "GT Lixo",
+    "fdca8a30-7d4f-4c49-af83-924da4c28de4": "GT Lixo",
+    "ff7d33aa-9f87-4e84-87dd-125badf5cbd9": "GT Lixo",
+    "12bebd92-da0a-49b9-9e7f-4592d8a573b4": "GT Lixo",
+    "67326661-4c64-800c-a22b-fac1da33674e": "GT Lixo",
+    "673266c8-ddec-800c-9603-c9a53706b6dc": "GT Lixo",
+    "673266f5-8f78-800c-87cb-d05f5706a33c": "GT Lixo",
+    "67326a40-55a4-800c-aa87-66f7390b3ae3": "GT Lixo",
+    "67acfd0e-aed8-800c-967d-3f7490bf1adc": "GT Lixo",
+    # nb 15: 5 órfãs recuperadas do "lixo" — têm conteúdo real
+    "c915b705-95ae-4281-9d4b-d094ecd74d18": "Obsidian Qualia Coding",
+    "894b9d55-a090-43fe-8636-f79a1cf9d69f": "Grunt Work",
+    "9b84a16e-044f-4c1b-b0e7-02e922b07895": "Job-seeking projects",
+    "dalle-standalone-generation-0mY24uFvAYI4tQE7s6wsEp1w": "Studies",
+    "dalle-standalone-generation-4g21ZPlpo2BYIJjfTdhDwnFT": "Studies",
 }
 
 # entidade já consolidada → (entidade_pai, nome_como_sub)
@@ -3678,13 +4064,16 @@ from src.db import DuckDBManager
 orphan_ids = ep_exp_h[ep_exp_h['project_group'] == 'Sem Projeto']['conversation_id'].tolist()
 
 db = DuckDBManager(_project_root / "data" / "unified")
-id_list = ','.join([f"'{c}'" for c in orphan_ids])
-orf = db.query(f"""
-    SELECT conversation_id, source, title, model, account,
-           message_count, created_at, project, url
-    FROM conversations
-    WHERE conversation_id IN ({id_list})
-""")
+if orphan_ids:
+    id_list = ','.join([f"'{c}'" for c in orphan_ids])
+    orf = db.query(f"""
+        SELECT conversation_id, source, title, model, account,
+               message_count, created_at, project, url
+        FROM conversations
+        WHERE conversation_id IN ({id_list})
+    """)
+else:
+    orf = pd.DataFrame(columns=['conversation_id','source','title','model','account','message_count','created_at','project','url'])
 db.close()
 
 orf['created_at'] = pd.to_datetime(orf['created_at'])
@@ -3940,19 +4329,23 @@ real_orphan_ids = [c for c in real_orphan_ids
 print(f"Órfãs reais: {len(real_orphan_ids)}")
 
 db = DuckDBManager(_project_root / "data" / "unified")
-id_list = ','.join([f"'{c}'" for c in real_orphan_ids])
-meta = db.query(f"""
-    SELECT conversation_id, source, title, message_count, created_at, url
-    FROM conversations WHERE conversation_id IN ({id_list})
-""")
-first_msgs = db.query(f"""
-    SELECT conversation_id, content FROM (
-        SELECT conversation_id, content, sequence,
-               ROW_NUMBER() OVER (PARTITION BY conversation_id ORDER BY sequence) AS rn
-        FROM messages
-        WHERE conversation_id IN ({id_list}) AND role = 'user'
-    ) WHERE rn = 1
-""")
+if real_orphan_ids:
+    id_list = ','.join([f"'{c}'" for c in real_orphan_ids])
+    meta = db.query(f"""
+        SELECT conversation_id, source, title, message_count, created_at, url
+        FROM conversations WHERE conversation_id IN ({id_list})
+    """)
+    first_msgs = db.query(f"""
+        SELECT conversation_id, content FROM (
+            SELECT conversation_id, content, sequence,
+                   ROW_NUMBER() OVER (PARTITION BY conversation_id ORDER BY sequence) AS rn
+            FROM messages
+            WHERE conversation_id IN ({id_list}) AND role = 'user'
+        ) WHERE rn = 1
+    """)
+else:
+    meta = pd.DataFrame(columns=['conversation_id','source','title','message_count','created_at','url'])
+    first_msgs = pd.DataFrame(columns=['conversation_id','content'])
 db.close()
 
 df = meta.merge(first_msgs, on='conversation_id', how='left')
@@ -3968,30 +4361,31 @@ STOP = set("""a o e de do da em um uma os as para com por que se no na dos das
 the and of to in for is on with as at by an be this that it from or are was
 i you we they he she my your our their me him her us them""".split())
 
-vec = TfidfVectorizer(max_features=3000, min_df=3, max_df=0.4,
-                      ngram_range=(1,2), stop_words=list(STOP))
-X = vec.fit_transform(df['text'])
-print(f"Matriz TF-IDF: {X.shape}")
-
-K = 20
-km = KMeans(n_clusters=K, random_state=42, n_init=10)
-df['cluster'] = km.fit_predict(X)
-
-# Top termos por cluster
-terms = vec.get_feature_names_out()
-centroids = km.cluster_centers_
-top_terms = {}
-for k in range(K):
-    top_idx = centroids[k].argsort()[::-1][:8]
-    top_terms[k] = ', '.join(terms[i] for i in top_idx)
-
-summary = (df.groupby('cluster')
-             .agg(n=('conversation_id','count'),
-                  msgs=('message_count','sum'),
-                  msgs_med=('message_count','median'))
-             .sort_values('n', ascending=False))
-summary['top_terms'] = summary.index.map(top_terms)
-summary.style.format({'msgs':'{:,.0f}', 'msgs_med':'{:.0f}'})
+if len(df) >= 3:
+    vec = TfidfVectorizer(max_features=3000, min_df=min(3, len(df)), max_df=0.4,
+                          ngram_range=(1,2), stop_words=list(STOP))
+    X = vec.fit_transform(df['text'])
+    print(f"Matriz TF-IDF: {X.shape}")
+    K = min(20, max(2, len(df) - 1))
+    km = KMeans(n_clusters=K, random_state=42, n_init=10)
+    df['cluster'] = km.fit_predict(X)
+    terms = vec.get_feature_names_out()
+    centroids = km.cluster_centers_
+    top_terms = {k: ', '.join(terms[i] for i in centroids[k].argsort()[::-1][:8]) for k in range(K)}
+    summary = (df.groupby('cluster')
+                 .agg(n=('conversation_id','count'),
+                      msgs=('message_count','sum'),
+                      msgs_med=('message_count','median'))
+                 .sort_values('n', ascending=False))
+    summary['top_terms'] = summary.index.map(top_terms)
+    summary_styled = summary.style.format({'msgs':'{:,.0f}', 'msgs_med':'{:.0f}'})
+else:
+    print(f"Órfãs insuficientes pra clusterização ({len(df)})")
+    df['cluster'] = 0
+    top_terms = {}
+    summary = pd.DataFrame(columns=['n','msgs','msgs_med','top_terms'])
+    summary_styled = summary
+summary_styled
 ```
 
 ### 15.1 Amostra de títulos por cluster
