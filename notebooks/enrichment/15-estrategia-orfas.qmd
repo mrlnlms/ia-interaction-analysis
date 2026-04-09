@@ -1722,6 +1722,9 @@ conv_topic_override = {
     "28c40b5a-60e7-4170-b665-0afaa343cf0e": "Heatmap",
     "0a875dcc-fb20-46d9-8bf0-53cb64cd5b02": "Heatmap",
     "9bbcca02-dea0-474c-b02a-b6bcd3fd0c0c": "Heatmap",
+    # nb 15: últimos 2 NotebookLM via notebook.json
+    "f1eaa887-0fac-4296-94cd-cab6994bba2b": "Design Research",
+    "5fabe91d-c3f1-4494-819e-8bd77d584af1": "Insights",
 }
 
 # --- VALIDAÇÃO: topic values usados devem existir em topic_promote ou topic_promote_subsub ---
@@ -3886,6 +3889,9 @@ conv_pg_override = {
     "95b1fce4-7d6b-46df-ab73-a80dbd80642c": "GT Lixo",
     "b838dc2e-d64f-4cd8-a010-796a7bc6f683": "GT Lixo",
     "0f108e96-b3cd-4721-ac9e-9f5c13499bb7": "GT Lixo",
+    # nb 15: últimos 2 NotebookLM via notebook.json
+    "f1eaa887-0fac-4296-94cd-cab6994bba2b": "Studies",
+    "5fabe91d-c3f1-4494-819e-8bd77d584af1": "Studies",
 }
 
 # entidade já consolidada → (entidade_pai, nome_como_sub)
