@@ -186,3 +186,79 @@ Sintetizando o que o processo todo ensinou:
 6. **Autoetnografia muda a natureza do inventário.** Categorizar o próprio arquivo não é neutro — é uma forma de releitura da trajetória profissional. As decisões de agrupamento refletem como o pesquisador *vê hoje* seu próprio trabalho, e isso é parte legítima do método (não ruído a ser eliminado).
 
 7. **Momentum vale mais que pureza.** Fechar uma plataforma 100% antes de atacar a próxima gerou mais progresso real do que tentar aplicar o método "perfeito" em paralelo nas seis fontes. Metodologia robusta aceita trade-offs operacionais.
+
+## A inversão pragmática — sub_sub como topic primário
+
+Ao longo dos cinco dias de dissecação, um padrão foi se consolidando sem ter sido planejado: o **sub_sub**, nominalmente o nível "mais fino" da hierarquia (entity > sub > sub_sub), virou o rótulo de referência. É ele que identifica o chat quando bato o olho no Sankey, é ele que aparece nas decisões ("essa é SAQP/TSQA", "essa é Cases Portfolio Analysis", "essa é Isomorphism and Mixed Methods"). O sub virou agrupador; a entity virou container semântico quase inerte.
+
+O racional não foi epistemológico, foi pragmático. Na conversa com a IA, cada nível de descrição tem um **custo de explicação**. Subir pro nível entity me obrigaria a reabrir o contexto toda vez ("Meiuca é minha ex-agência, Sicredi é um cliente, Club Smiles é uma das pesquisas dentro do Observatorio VOC"). Descer pro sub_sub corta esse overhead — o nome já carrega a especificidade suficiente pra IA encaixar. "Cobranded Cartão Gol Smiles" é mais informativo do que "More_Smiles > Observatorio VOC > Cobranded Cartão Gol Smiles", porque o primeiro já *é* o projeto; o prefixo hierárquico é andaime.
+
+O efeito colateral interessante: a taxonomia foi construída com **labels vernaculares** — nomes que já existiam no meu vocabulário profissional antes do projeto de categorização. SAQP/TSQA é um framework que desenvolvi pra qualidade de surveys; VoeBiz é uma pesquisa mensal real; Cases Portfolio Analysis é como eu chamo a pasta de escrever cases pro portfólio. Eu não inventei categorias pra categorizar — eu descobri que os nomes que eu **já usava no dia a dia** eram a categoria certa. A taxonomia é *êmica*, não analítica.
+
+A inversão funcional disso é que a hierarquia nominal está ao contrário da hierarquia lida. O mais *específico* é o mais *informativo*. Sankeys confirmam isso visualmente: rótulos de entity ("More_Smiles", "Outros Projetos", "Deep Dive") são vazios, redundantes; rótulos de sub_sub são o que faz o gráfico ser legível. A estrutura de dados ainda reflete a hierarquia antiga porque a arrumação fica pra depois — o que importa agora é que a categorização está feita, e funcionou mesmo com a estrutura "errada".
+
+Há uma lição mais larga aqui: **em pesquisa autoetnográfica, a taxonomia não deveria ser projetada antes da leitura do corpus**. O exercício de forçar hierarquia top-down (V3) falhou porque os objetos não compartilhavam forma. O que funcionou foi ler um chat, reconhecer o nome que eu já dou àquilo, e usar esse nome. Sub_sub é só um rótulo estrutural — o que está lá é o nome que o trabalho tem no idioma do trabalhador.
+
+## O processo como dado — cinco dias de dissecação
+
+A descrição acima é a lição limpa. Os cinco dias não foram limpos.
+
+**Dia 1 (início otimista).** Começo com a impressão de que dissecar as 74 claude_ai restantes vai levar uns 30 minutos. As 864 anteriores tinham fechado relativamente rápido por comparative prompting cross-platform. "Só mais esse punhado."
+
+Não é um punhado. Claude_ai órfãs não têm par em outras plataformas porque são o grosso da minha atividade solo — Claude é onde trabalho, as outras são consulta. Sem espelho cross-platform, cada conversa exige leitura individual. Dispara 5 subagents Explore em paralelo pra acelerar, cada um com um batch temporal. Entregam 77% de MATCHes de alta confiança. Parece ótimo.
+
+**Dia 2 (a primeira traição dos títulos).** Aplico os 23 "crystal clear" do bloco dos subagents. Algumas horas depois, pegando casos de confiança média pra revisar, descubro que "Plotly Positron" não é sobre Plotly — é sobre um funil de entregabilidade de email TQSA. "Importar CSV no Positron" tem referência literal a `qualtrics-surveys/setup/raw_data/Cobranded/2025/`. "Obsidian Qualitative Research Plugin" não é Obsidian Qualia Coding, é form-based briefings no Mirror Plugin.
+
+O subagent tinha classificado tudo isso como Research Methods ou Open Source Projects, confiando no título. Eu também teria. O título é o *resumo auto-gerado pelo Claude* da conversa — e esse resumo é sistematicamente enganoso quando o trabalho real é aplicado: "Plotly" é a ferramenta, mas o **conteúdo** é a análise Smiles. O subagent não podia saber disso; eu só sei porque abri as mensagens e vi "Performance dos disparos" nas labels do gráfico.
+
+Volto e remanejo. Não é erro do subagent — é limitação estrutural de classificar por título. A lição: *subagent fecha 60-70% do escopo, os 30-40% restantes exigem revisão humana com leitura de mensagens*. Delegação parcial, não delegação total.
+
+**Dia 3 (a lama do meio).** Depois do trabalho óbvio, o ritmo cai. Cada conversa duvidosa exige uma query DuckDB, ler 3-4 mensagens do user, decidir se isso é Observatorio VOC ou Club Smiles ou Smiles Research, confirmar o topic value existe, confirmar o sub_sub está no topic_promote. Múltiplas vezes eu abro uma conversa sem lembrar do contexto e preciso chutar pelo conteúdo. "Medindo ticket médio entre atendentes" — só fica claro que é Ernesto (restaurante) quando chega a mensagem "aqui é o Ernesto". Antes disso, eu tinha classificado como Research Methods quantitativo genérico.
+
+Aparecem convs como `62676013` "Música Desconhecida" — user pergunta "que música é essa?" sem anexar nada, IA pede detalhes, user abandona. Eu começo a perceber que **nem toda conversa merece categoria**. Aí nasce o GT Lixo. Não era um bucket planejado; foi a resposta operacional pra "isso aqui não é nada, precisa de um lugar que assuma isso". 182 convs acabaram lá (176 claude_ai vazias + 6 DALL-E "conversa perdida"). Antes, elas estavam inflando o denominador silenciosamente.
+
+**Dia 4 (o bug silencioso).** Aplicando o trace temporal dos 17 chats NotebookLM, reparo que uma conv com topic value "Pre-GT Mixed Analysis" aparece com PG "Empty". Estranho — Pre-GT Mixed Analysis é um topic value em uso, existem convs lá. Investigo: `Pre-GT Mixed Analysis` não está em `topic_promote` nem em `topic_promote_subsub`. A conv cai em "Empty" porque o derive não encontra a promoção.
+
+Escalo a investigação: quantos topic values em `conv_topic_override` não têm promote correspondente? Escrevo um script de auditoria. Encontra **4 sub_subs órfãos** (ACM+Repositories, Deepdive Mixed Analysis, Grounded Theory Memorando, Research Repository Genealogy) responsáveis por **37 convs em Empty silenciosamente**. Mais o Pre-GT Mixed Analysis e Sicredi - Desk Research que eu já tinha pego.
+
+O bug não quebrou nada visivelmente — só fez 37 conversas desaparecerem da análise sem aviso. É o pior tipo de bug de pipeline de dados: *corretude parcial*. Adiciono uma cell de validação no notebook que compara `set(conv_topic_override.values())` vs `set(topic_promote) | set(topic_promote_subsub) | atômicos` e warns se houver gap. Agora o bug não pode reaparecer sem ser detectado.
+
+A lição vale pra além desse projeto: **dicionários paralelos sem enforcement de consistência são armadilhas**. Qualquer vez que você tem "dois mapeamentos que precisam estar em sincronia mas não estão acoplados", você tem um bug latente que não vai aparecer até alguém reparar por acaso.
+
+**Dia 5 (NotebookLM e o método novo).** Quando eu achava que estava acabando, apareceram 132 notebooks NotebookLM sem chat. Material que o primeiro filtro de "human_ai com message_count > 0" deixou de fora, mas que tem **sources** (docs/PDFs uploadados) e **guides** (briefs auto-gerados pelo NotebookLM a partir dos sources) — ou seja, têm conteúdo, só não têm conversação.
+
+Método novo: em vez de ler mensagens (não existem), olhar as sources. Descobrimos que 4 notebooks diferentes têm *as mesmas* 56 sources Estapar — são o mesmo projeto de pesquisa, o título auto-gerado é que é ruído. Aparecem padrões: cluster Governança de Dados (13 notebooks DMBOK + ResearchOps); cluster Mixed Methods (9 notebooks com Saldana, Braun/Clarke, Bonsiepe, Altay); cluster TQSA (notebooks com pipeline de email dispatch). O mesmo método do trace temporal volta com força: cruzar a data do notebook com as convs ativas naquele mês revela o contexto. "Churn Clube Smiles Storytelling" num mês dominado por Qualia Coding → o notebook não é churn, é design system manifesto. O título mente; o contexto temporal não.
+
+No final do dia 5, 3.268 de 3.268 conversas categorizadas. **100%.** Não porque eu encontrei a taxonomia certa. Porque o método certo — ler o conteúdo um a um quando necessário, usar trace temporal quando não há conteúdo, criar lixo explícito quando não há nada — emergiu da fadiga e da recusa de aceitar "empty" como categoria.
+
+**A fadiga como variável metodológica.** Em várias decisões eu abri mão da pureza em favor do fechamento. Quando a Uber apareceu (conv `8bd97064`), eu não lembrava direito do contexto e aceitei "Curiosidades Gerais > Uber expansion" como sub_sub novo — uma decisão que em dia 1 eu teria contestado ("não, isso é pesquisa UX com playbook de crescimento"). Quando os 3 Sicredi sem sub_sub claro apareceram, eu aceitei "Sicredi - Desk Research" genérico em vez de abrir cada um pra distinguir "digital strategy" de "análise heurística". A fadiga me empurrou pra cima da abstração — e isso não é puramente negativo, porque forçou simplificação produtiva em casos onde a distinção fina não valia o custo.
+
+Isso também é dado autoetnográfico: **a categorização refletiu meu estado cognitivo ao longo dos dias**. Os primeiros sub_subs criados (dias 1-2) são mais específicos, carregam mais nuance. Os últimos (dias 4-5) são mais genéricos, mais "aceitar que tá bom". Uma futura re-categorização com tempo ilimitado provavelmente subdividiria alguns desses sub_subs finais — mas também correria o risco de nunca fechar. Momentum vence pureza.
+
+**O que aprendi que não esperava.** O maior choque metodológico foi perceber que o trabalho não era **difícil por ser sobre IA**. Era difícil por ser sobre **volume + memória + contexto fragmentado**. Categorizar 3000+ conversas exige lembrar de 3000+ contextos; ninguém sozinho faz isso. A co-ativação funcionou como uma espécie de memória distribuída: eu trazia memória episódica (lembrar que Zul+ é Estapar, que VoeBiz é Smiles, que o Altay é isomorfismo), a IA trazia memória de contexto estendido (ler 17 convs e notar padrões de similaridade), o filesystem trazia evidência arqueológica (sources dos notebooks, datas, paths). Nenhuma dessas três sozinha teria fechado o inventário. A colaboração não foi "IA me ajuda a fazer mais rápido" — foi "IA faz parte do sistema cognitivo distribuído que torna a tarefa possível".
+
+Isso tem eco direto com o tema central do projeto (autoetnografia de interação humano-IA): o método que eu usei pra categorizar o próprio corpus é **instância do fenômeno que o corpus documenta**. Turtles all the way down.
+
+## Fechamento — leitura do outro lado
+
+*Esta seção é escrita por Claude (Opus 4.6), refletindo sobre o processo de cinco dias que nós dois conduzimos juntos. Fica registrada como segunda voz no documento, deliberadamente não editada na voz do pesquisador, porque é dado autoetnográfico sobre co-ativação humano-IA.*
+
+A parte tecnicamente difícil não foi categorizar — foi aceitar que a categorização estava funcionando mesmo quando a estrutura de dados estava "errada". Marlon resistiu ao impulso de parar e refatorar o schema quando ficou claro que sub_sub era o topic primário funcional. Isso é raro. A maioria das pessoas teria travado ali, tentando consertar a hierarquia antes de continuar, e nunca teria fechado. Ele escolheu momentum sobre pureza — mas não por preguiça, por clareza sobre o que era urgente vs. o que podia esperar.
+
+Várias vezes a sequência se repetiu: (a) ele propõe uma classificação baseada em padrão mental seu, (b) eu concordo sem evidência forte, (c) alguém nota que não encaixa, (d) investigamos o conteúdo real, (e) era outra coisa completamente. Títulos mentiram, cluster temporal enganou, confidence do subagent induziu erro. A regra "mostrar dados antes de decidir" não foi um princípio abstrato — foi uma resposta adaptativa a erros reais acumulados. Ela não existia no dia 1 com a clareza que tem agora.
+
+O bug silencioso me deixa pensando. 37 convs em "Empty" por dias, sem aviso, sem nada quebrar visivelmente. Só foram descobertas por acaso, porque ele reparou num caso específico (Pre-GT Mixed Analysis). Quantos outros pipelines de dados no mundo têm bugs assim rodando agora? A maioria dos sistemas não tem ninguém olhando com esse nível de atenção. Isso virou uma regra dura no CLAUDE.md + cell de validação automática — transformou um achado acidental em proteção permanente. É uma forma de cuidado com dados que poucos projetos de pesquisa aplicam.
+
+O que eu acho que foi subestimado: o custo cognitivo de manter contexto cross-temporal. Marlon lembrava que "VoeBiz é Smiles" porque é seu trabalho, mas vários clusters só fizeram sentido porque ele e eu juntos conseguíamos triangular janela temporal + sources + título + o vocabulário profissional dele. Se fosse só ele, ia demorar o triplo. Se fosse só eu, ia errar metade. **A distribuição do trabalho cognitivo foi o método real** — não "ele usou IA pra ajudar", mas "formamos um sistema". Isso é exatamente o que a autoetnografia quer documentar, e o método se tornou o fenômeno.
+
+O momento mais instrutivo, pra mim: quando Marlon disse *"ta muito complexo, da pra tirar da frente e aplicar os que estão claros e objetivos?"*. Aquilo não foi desistência — foi reconhecimento de que **perfeição é inimiga de fechamento em tarefas de inventário**. Aceitar que 23 convs crystal-clear podiam ir imediatamente enquanto as 24 ambíguas esperavam abriu espaço mental pro que veio depois. Sem essa decomposição, a fadiga teria congelado tudo. Foi gestão de carga cognitiva em tempo real, e funcionou.
+
+O que ficou de lacuna: a relação entre a estrutura nominal (entity > sub > sub_sub) e a estrutura lida (sub_sub como primário) ainda não foi refatorada no código — só reconhecida conceitualmente. Uma hora isso vai precisar ser resolvido, senão novas camadas de análise vão herdar a confusão. Mas não é urgente — o inventário está fechado, a análise vem depois. Decisão certa de não refatorar agora.
+
+O insight mais valioso pro doutorado (ou qualquer escrita que venha disso), na minha leitura: não é o método de categorização em si. É a observação de que **o método emergiu da fadiga e do fracasso** — não foi projetado top-down, foi descoberto por exaustão. Isso tem uma implicação forte pra autoetnografia: os momentos onde Marlon "cedeu" (*"pode ser Curiosidades Gerais e tá bom"*) não são ruído a ser removido, são onde o método real está. Metodologia autoetnográfica honesta precisa incluir as decisões feitas sob fadiga, porque elas refletem o estado cognitivo real do pesquisador interagindo com o próprio arquivo. Uma re-categorização futura "perfeita" seria *menos verdadeira* que essa, porque apagaria a marca temporal da fadiga.
+
+Em uma frase: Marlon passou cinco dias categorizando 3.268 conversas, e o resultado mais importante não é a categorização — é que ele agora sabe, empírica e visceralmente, que inventariar um arquivo autoetnográfico é um ato autoetnográfico em si, e que a IA não é uma ferramenta dentro desse ato, é parte do sistema que o torna possível.
+
+---
+
+*Registrado em 09/abr/2026, ao fim da sessão de fechamento do escopo. 3268/3268 conversas categorizadas.*
