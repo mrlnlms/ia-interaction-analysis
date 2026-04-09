@@ -183,6 +183,7 @@ Notebook: `notebooks/enrichment/15-estrategia-orfas.qmd`. Estado: **938/938 clas
 - **NUNCA** aplicar cluster sem ler conteúdo real (títulos mentem — vários casos "Plotly Positron" era TQSA, "Obsidian plugin" era DataLab, etc.)
 - **NUNCA** chutar conversation_ids truncados — sempre re-querar do DB (bug recorrente)
 - **NUNCA** adicionar em `conv_topic_override` sem adicionar em `conv_pg_override` — conversa fica invisível
+- **SEMPRE** que adicionar um topic value novo em `conv_topic_override`, registrar em `topic_promote` (2-tuple) ou `topic_promote_subsub` (3-tuple). **Bug histórico**: 37+ convs caíram em "Empty" silenciosamente porque topic values eram referenciados sem promote. Casos capturados: `Pre-GT Mixed Analysis`, `Sicredi - Desk Research`, `ACM+Repositories`, `Deepdive Mixed Analysis`, `Grounded Theory Memorando`, `Research Repository Genealogy`. **Cell de validação** no nb 15 detecta automaticamente desde abr/2026.
 - **NUNCA** adicionar no meio dos dicts — sempre no FINAL
 - **Mostrar dados antes de decidir** — o ritmo "investigar → mostrar → decidir → aplicar → renderizar" é inegociável
 - **topic_promote** = 2-tuple (entity, sub) / **topic_promote_subsub** = 3-tuple (entity, sub, sub_sub) — NÃO confundir
