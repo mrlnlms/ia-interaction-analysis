@@ -262,3 +262,70 @@ Em uma frase: Marlon passou cinco dias categorizando 3.268 conversas, e o result
 ---
 
 *Registrado em 09/abr/2026, ao fim da sessão de fechamento do escopo. 3268/3268 conversas categorizadas.*
+
+---
+
+## Revisão retrospectiva — as etapas como camadas de natureza distinta (10/abr/2026)
+
+*Anotação feita durante review dos 38 notebooks do projeto, reconstruindo a lógica do percurso.*
+
+### O pipeline não é um pipeline
+
+A sequência de notebooks (01-15 na pasta enrichment, mais os de EDA, data-profile e qualitizing) sugere um pipeline linear: dados entram de um lado, saem organizados do outro. Mas olhando de cima, o que existe são **camadas de natureza distinta**, não etapas sequenciais de um mesmo processo:
+
+1. **Parsing e merge** — transformação estrutural. Raw JSON de 10 fontes vira schema padronizado em parquet. Operação técnica, sem decisão analítica. Recalculável a qualquer momento.
+
+2. **Profiling** — diagnóstico de cobertura. O template dos notebooks 00-13 (data-profile) examina 5 campos que variam entre fontes (title, model, account, mode, project) e mede o que está faltando. Não produz dados novos — mapeia o estado do que chegou.
+
+3. **Imputation** — preenchimento de campos faltantes (notebooks enrichment 01-03). Gerar títulos via LLM, inferir modelo por lookup bidirecional, preencher mode. Operação sobre dados existentes: o campo deveria estar lá, a fonte não exportou, o processo recupera. Natureza: **preparação de dados**.
+
+4. **Enrichment** — criação de dimensões novas (notebooks enrichment 04-05). Project_group e topics são informações que **não existiam nos dados originais**. Nenhuma plataforma exporta "a que grupo cross-plataforma esta conversa pertence". É curadoria do pesquisador que adiciona uma camada interpretativa sobre o corpus. Natureza: **augmentação de dados**.
+
+5. **Categorização / taxonomia** — o esquema de classificação (notebooks 12-15, precedidos pela exploração em 07-11). A hierarquia de 4 níveis com modos assimétricos. Natureza: **codificação qualitativa** — é análise, não dado. Cada entry nos dicts de override é uma decisão do pesquisador, não uma transformação computacional.
+
+Essa distinção importa porque muda o que significa "reproduzir" cada etapa. Parsing é reprodutível mecanicamente: rode o script, sai o mesmo resultado. Imputation é reprodutível com os mesmos insumos. Enrichment e categorização **não são reprodutíveis** no sentido técnico — dependem de julgamento humano, contexto profissional, memória episódica. Se outro pesquisador aplicasse o mesmo processo ao mesmo corpus, os PGs e as entidades seriam diferentes. Isso não é falha — é a natureza de pesquisa qualitativa.
+
+### O nascimento do Project Group — normalização que virou criação
+
+O PG surgiu de uma necessidade prática: os dados chegavam bagunçados. CLIs traziam paths (`/Users/mosx/Desktop/AI-Interaction-Analysis/`), Claude.ai trazia nomes de projeto ("ObsidianQDA", "QDA Codemirror"), ChatGPT trazia pastas manuais, e muitos desses nomes se referiam ao mesmo trabalho. O PG foi a camada de normalização: um de/para manual que agrupou nomes-de-plataforma em ~39 rótulos cross-plataforma.
+
+Esse primeiro mapeamento (notebook 04, persistido no 05) cobriu apenas projetos que **já existiam nativamente nas plataformas**. Quem tinha projeto nativo ganhou PG; quem não tinha ficou órfão.
+
+No notebook 15, durante a dissecação das 938 órfãs, o PG mudou de natureza. Não era mais só normalização do que existia — era **criação de agrupamentos novos** que os dados originais não tinham. Dois tipos emergiram:
+
+**PGs virtuais extraídos de PGs existentes** — conversas que já tinham PG, mas cujo PG original era genérico demais. Exemplos: 71 conversas com topic "Notion Projects" dentro do PG "Portfolio" eram grandes o suficiente pra merecer PG próprio. 16 conversas "Data Governance" dentro de "Estatistica e Teoria" eram um programa acadêmico inteiro (USP-DS), não tema avulso. 72 conversas de job-seeking (CV & LinkedIn, SENAC, Job Search) estavam dispersas em 3 PGs diferentes e ganharam "Job-seeking projects" unificado. Em todos esses casos, o Sankey mostrou que o fluxo "não fazia sentido" — massa demais indo pra um container que não correspondia ao que as conversas realmente eram.
+
+**PGs novos para órfãs sem agrupamento anterior** — conversas que não tinham PG nenhum e, ao serem investigadas, revelaram pertencer a um grupo que nenhuma plataforma nomeava. "Courses Discussions" (discussões de cursos online), "Qualia Survey" (trabalho com base Qualtrics que não era nem TQSA nem Observatorio), "Grunt Work" (atividades pontuais como formatação Google Sheets ou troubleshooting CLI).
+
+A criação de PGs novos aconteceu **simultaneamente** à classificação de órfãs nos PGs existentes. Não foram etapas separadas — o Sankey ia revelando onde os agrupamentos não funcionavam, e a resposta podia ser tanto "mover essa conversa pro PG X" quanto "criar um PG Y porque X não existe".
+
+### O secondary como intuição certa na forma errada
+
+Na Rodada 2 (notebook 05), cada conversa recebeu um topic **primary** e opcionalmente um **secondary**. A intenção do secondary era capturar multi-dimensionalidade: "essa conversa é sobre Sicredi (primary), mas também envolve Desk Research (secondary)". Era uma tentativa de **codificação qualitativa múltipla** — uma conversa com vários rótulos sobrepostos, como no QDA clássico.
+
+Na prática, o secondary misturou dois propósitos incompatíveis num único mecanismo:
+
+- **Organizar** (colocar em caixas) — precisa de exclusividade. Uma conversa num lugar só, senão ela aparece duplicada no Sankey e a contagem infla.
+- **Codificar** (atribuir significados analíticos) — precisa de multiplicidade. Uma conversa pode ser sobre vários temas ao mesmo tempo, e isso é informação, não problema.
+
+O secondary tentou fazer os dois e não fez nenhum bem. Atrapalhava a organização (a mesma conversa aparecia duas vezes no diagrama, identidade diluída) e era raso demais pra ser codificação de verdade (um label plano, sem profundidade, sem hierarquia).
+
+O notebook 12 ("Duas setas") cortou: secondary fora, uma conversa = uma entidade. Parecia que a dimensão secundária tinha sido descartada.
+
+Mas o **sub_sub é o secondary operacionalizado corretamente**. Em vez de competir no mesmo eixo de identidade (dois labels flat no mesmo plano), o sub_sub vive **dentro** da entidade como estrutura hierárquica. "Sicredi - Desk Research" não é um topic concorrente de "Sicredi" — é um nível abaixo na cadeia `PG → sub_sub → sub → entidade`, acessível por drill-down. A mesma informação que o secondary tentava capturar, posicionada num lugar onde não duplica nem infla.
+
+A diferença formal: o secondary era **flat e multi-codificado** (N labels no mesmo plano, tentativa qualitativa). O sub_sub é **hierárquico e exclusivo** (um lugar na árvore, tentativa organizacional). O percurso foi: tentar tudo junto → travar → separar os dois problemas → resolver o organizacional primeiro. A codificação qualitativa múltipla (codes finos, transversais, sobrepostos) ficou conscientemente adiada pra uma camada futura — agora com uma estrutura organizacional limpa por baixo.
+
+### O Sankey como método, não como output
+
+A escolha do Sankey diagram como visualização principal não foi estética — foi instrumental. O Sankey transforma um problema de classificação de ~3.200 itens numa tarefa visual-iterativa onde o diagrama mostra o que está errado.
+
+Cada decisão de categorização tem feedback visual imediato: aplica-se um override, renderiza o notebook, e o diagrama mostra se a conversa foi pro lugar certo. Cruzamentos visuais (linhas indo pra containers inesperados) são o gatilho pra investigar: "por que essa linha do PG Studies está indo pra Meiuca?" — abre a conversa, lê o conteúdo, descobre que era um projeto Sicredi disfarçado de estudo genérico.
+
+Sem a visualização, a dissecação seria uma planilha. Com ela, o diagrama participa do processo cognitivo. PGs novos foram criados porque o Sankey mostrava massa demais convergindo num container genérico. Merges de entidades foram feitos porque o diagrama revelava dois nós que deveriam ser um. O Sankey não comunica o resultado — **gera** as decisões que produzem o resultado.
+
+A inversão do diagrama (PG na esquerda, entidade na direita — granularidade crescente da esquerda pra direita) foi um insight tardio que alinhou a leitura visual com a leitura conceitual. Antes da inversão, o Sankey forward acompanhava a ordem do pipeline (origem → destino) mas era cognitivamente confuso porque a granularidade visual ia na direção oposta da granularidade conceitual. Alinhar os dois eixos tornou o diagrama legível o suficiente pra ser instrumento de trabalho, não só de apresentação.
+
+---
+
+*Anotação de 10/abr/2026, durante review dos notebooks.*
