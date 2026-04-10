@@ -13,6 +13,10 @@ DEDUP_KEYS = {
     "conversations": "conversation_id",
     "messages": "message_id",
     "events": "event_id",
+    "conversation_projects": ["conversation_id", "project_tag", "tagged_by"],
+    "project_metadata": "name",
+    "guides": "conversation_id",
+    "sources": ["conversation_id", "source_uuid"],
 }
 
 
@@ -43,9 +47,11 @@ def merge_processed(processed_dir: Path, unified_dir: Path) -> None:
 
         # Dedup por chave primaria quando aplicavel
         dedup_key = DEDUP_KEYS.get(suffix)
-        if dedup_key and dedup_key in merged.columns:
-            before = len(merged)
-            merged = merged.drop_duplicates(subset=[dedup_key])
+        if dedup_key:
+            subset = [dedup_key] if isinstance(dedup_key, str) else dedup_key
+            if all(k in merged.columns for k in subset):
+                before = len(merged)
+                merged = merged.drop_duplicates(subset=subset)
             dupes = before - len(merged)
             if dupes:
                 logger.info(f"{suffix}: {dupes} duplicatas removidas")
