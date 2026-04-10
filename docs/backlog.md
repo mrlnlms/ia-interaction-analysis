@@ -82,14 +82,8 @@ Dois tipos de enrichment com arquiteturas diferentes:
 **Bugs:**
 - [ ] **ChatGPT parser: voice mode não capturado** — conversas em voz aparecem como sequência de `[🖼 image]` placeholders sem texto útil. Gap identificado durante dissecação das órfãs (nb 15). 4 convs conhecidas com conteúdo manual em `data/curated/chatgpt_voice_manual_content.md`: `698cdc2a` (Quarto Reveal.js Slides), `698c9bf7` (Marlon of None blog origin — crucial!), `694e6d37` (Publicação UX refinaria dados), `69499a7b` (auto-análise trajetória). Fix: parser deveria extrair voice transcript do JSON export do ChatGPT.
 - [x] **Claude Code parser: user messages ausentes em sessoes curtas** — Parser descartava user messages quando `content` era string direta (nao lista de blocos). Fix: 3 linhas em `src/parsers/claude_code.py`. Impacto: 238 sessoes human_ai corrigidas, 10.7k msgs recuperadas. Pipeline re-rodado, notebooks re-renderizados. Sessoes: 404 → 474 human_ai. Descoberto na dissecacao do group "Obsidian Qualia Coding, Obsidian Mirror Plugin".
-- [ ] **Parquets curados/tabelas exportados com duplicação + sobreposição** — Três bugs de dados encontrados ao construir o notebook 09 (Sankey workspace):
-  1. `data/curated/enriched_projects.parquet`: 3.166 rows, só 2.011 únicas (cada conv 1-4x com mesmo group). NÃO é multi-membership real — 0 convs em >1 group distinto.
-  2. `conversation_projects` (tabela DuckDB exportada por parser): 5.708 rows, só 1.427 únicas (cada par conv+tag 4x).
-  3. **Sobreposição cp ↔ convs_proj**: 1.042 conversas estão em AMBOS `conversation_projects` E `conversations.project` com o MESMO tag, causando dupla contagem em qualquer agregação que faça `concat` sem dedup.
-  - `topics_vocabulary.parquet` e `conversation_topics.parquet` estão limpos.
-  - **Sintoma:** desbalanços visuais em Sankey (TQSA: incoming 130 vs outgoing 520; Dasa: 169 vs 845).
-  - **Workaround atual no notebook 09:** dedup `ep` e `cp` ao carregar + tabela unificada `convs_tags` que faz `concat([cp, convs_proj]).drop_duplicates(["conversation_id", "project_tag"])`.
-  - **Fix definitivo:** (a) corrigir export do notebook 05; (b) corrigir parser que popula `conversation_projects`; (c) decidir a fonte canônica da relação conv→project_tag (cp ou convs.project) e usar só uma.
+- [x] **Parquets duplicados no merge acumulativo** — `src/merge.py` não deduplicava 4 tabelas (`conversation_projects`, `project_metadata`, `guides`, `sources`). Cada pipeline run acumulava duplicatas. Após 4 runs: tudo 4x inflado. Fix: adicionadas chaves de dedup compostas pra todas as 7 tabelas. Pipeline re-rodado + nb 05 re-gerado. Resultado: `conversation_projects` 5.708→1.427, `enriched_projects` 3.166→2.011 (0 duplicatas), `project_metadata` 328→82, `guides` 576→144, `sources` 5.224→1.306. Commit `0d1d1a9`.
+  - **Sobreposição cp ↔ conversations.project** (ChatGPT): 1.042 convs existem em ambas tabelas com mesmo tag. Não é bug — é redundância de design (ChatGPT popula os dois lugares). Workaround de dedup nos notebooks continua válido. Decisão sobre fonte canônica pendente.
 
 **Infra:**
 - [ ] **Criar `data/curated/`** como diretorio protegido pra anotacoes humanas. Pipeline le de la e mergeia no unified, nunca apaga.
