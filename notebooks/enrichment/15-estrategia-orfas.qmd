@@ -3728,7 +3728,7 @@ conv_pg_override = {
     "67326a40-55a4-800c-aa87-66f7390b3ae3": "GT Lixo",
     "67acfd0e-aed8-800c-967d-3f7490bf1adc": "GT Lixo",
     # nb 15: 5 órfãs recuperadas do "lixo" — têm conteúdo real
-    "c915b705-95ae-4281-9d4b-d094ecd74d18": "Obsidian Qualia Coding",
+    "c915b705-95ae-4281-9d4b-d094ecd74d18": "Qualia Core (+transcript)",
     "894b9d55-a090-43fe-8636-f79a1cf9d69f": "Grunt Work",
     "9b84a16e-044f-4c1b-b0e7-02e922b07895": "Job-seeking projects",
     "dalle-standalone-generation-0mY24uFvAYI4tQE7s6wsEp1w": "Studies",
