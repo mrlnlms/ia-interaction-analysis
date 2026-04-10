@@ -2376,10 +2376,10 @@ conv_pg_override = {
     "68f4e7bc-4964-832b-bbe8-e8e16bdebc95": "USP-DS",
     "trabalho_21ca88d4a4de8e31": "USP-DS",
     # --- nb 15, cluster 0: Cooperativismo e Associativismo (fev/2025) ---
-    # 3 convs mesma prompt em DeepSeek/Qwen. Vira sub_sub de Estapar (PG Estapar).
-    "663ceaa9-2601-41c0-b69b-b6a95ba9a800": "Estapar",
-    "d094e2bb-0d76-4818-a86b-afaa61a0bc9e": "Estapar",
-    "e2afb61f-3b1d-416c-8e67-6ddfe3dd77a4": "Estapar",
+    # 3 convs mesma prompt em DeepSeek/Qwen. Cooperativismo = sub_sub de Sicredi.
+    "663ceaa9-2601-41c0-b69b-b6a95ba9a800": "Sicredi",
+    "d094e2bb-0d76-4818-a86b-afaa61a0bc9e": "Sicredi",
+    "e2afb61f-3b1d-416c-8e67-6ddfe3dd77a4": "Sicredi",
     # --- nb 15, cluster 3: 8 órfãs cluster-analysis → PG Whatsapp Interaction ---
     "2cc6814b-54db-4f67-a39e-9ce8a4d61b6d": "Whatsapp Interaction",
     "6933826b-9108-8004-b95f-b1ad5b0b9a9e": "Whatsapp Interaction",
@@ -2484,10 +2484,10 @@ conv_pg_override = {
     "07eabae2-ebc5-458e-b35c-d8624f8fb6ae": "USP-DS",
     "aff5270c-f9ef-43db-b476-335489f9933a": "USP-DS",
     "b0e54530-57c0-44ba-b487-b56a826112bd": "USP-DS",
-    # --- nb 15, FIX cluster 15 D: 3 Cooperativismo → PG Estapar ---
-    "663ceaa9-260d-44e1-b8f7-c8e5525aa2b4": "Estapar",
-    "d094e2bb-0d79-4822-9985-8712ed6ad4a3": "Estapar",
-    "e2afb61f-3b14-4e35-8fd9-068439810c0c": "Estapar",
+    # --- nb 15, FIX cluster 15 D: 3 Cooperativismo → PG Sicredi ---
+    "663ceaa9-260d-44e1-b8f7-c8e5525aa2b4": "Sicredi",
+    "d094e2bb-0d79-4822-9985-8712ed6ad4a3": "Sicredi",
+    "e2afb61f-3b14-4e35-8fd9-068439810c0c": "Sicredi",
     # --- nb 15, cluster 15 E: Dupla Hermenêutica → PG GT Mixed Analysis ---
     "e863956f-1316-4c31-8168-95cb935de144": "GT Mixed Analysis",
     # --- nb 15, cluster 15 F: Festa Junina Ernesto → PG Ernesto ---
@@ -2650,10 +2650,10 @@ conv_pg_override = {
     "14f47e3f-5fc6-44c9-b135-477f970f04a2": "Observatorio VOC",
     # --- nb 15, cluster 4 G: Welcome to Môre → PG Onboarding Môre ---
     "c56b9a3c-67df-47a5-84ca-97c411d9cf20": "Onboarding Môre",
-    # --- nb 15, cluster 4 A: 3 Cooperativismo Financeiro → PG Estapar ---
-    "066cb89b-a4d0-4a04-832c-900cd626cc72": "Estapar",
-    "a48b4081-c8bf-4b02-9a01-a00d26aa559d": "Estapar",
-    "b3d0f101-c1e4-4b35-a866-2d8913e0775f": "Estapar",
+    # --- nb 15, cluster 4 A: 3 Cooperativismo Financeiro → PG Sicredi ---
+    "066cb89b-a4d0-4a04-832c-900cd626cc72": "Sicredi",
+    "a48b4081-c8bf-4b02-9a01-a00d26aa559d": "Sicredi",
+    "b3d0f101-c1e4-4b35-a866-2d8913e0775f": "Sicredi",
     # --- nb 15, cluster 4 D: 3 Markup Languages → PG Deep-dive-Conversations ---
     "687feee9-0118-800c-928a-4a993263173f": "Deep-dive-Conversations",
     "687ff085-9e5c-800c-b9be-2b2733425346": "Deep-dive-Conversations",
@@ -4151,6 +4151,48 @@ ep_exp_h[['entity', 'sub_entity', 'sub_sub_entity']] = ep_exp_h.apply(promote_ro
 af_groups = [g for g, m in entity_mode.items() if m == 'atômico+fases']
 ```
 
+## 7. Persistir hierarquia — `data/curated/entity_hierarchy.parquet`
+
+Salva a hierarquia derivada (entity, sub_entity, sub_sub_entity) como parquet pra consumo em outros notebooks. **Não sobrescreve** nenhum dos 3 parquets existentes (enriched_projects, topics_vocabulary, conversation_topics). Arquivo novo, complementar.
+
+```{python}
+#| label: save-hierarchy
+#| code-summary: "Salva entity_hierarchy.parquet"
+
+# Preparar: merge source, limpar colunas, remover phantoms
+hierarchy = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+hierarchy = hierarchy.merge(
+    convs[['conversation_id', 'source']],
+    on='conversation_id', how='left'
+)
+
+# Selecionar e ordenar colunas
+hierarchy = hierarchy[[
+    'conversation_id', 'source', 'project_group',
+    'entity', 'sub_entity', 'sub_sub_entity'
+]].copy()
+
+# Limpar: sub_entity e sub_sub_entity None onde não existem naturalmente
+# (não salvar phantoms que são artefatos de visualização)
+hierarchy.loc[hierarchy['sub_entity'].str.startswith('__ph__', na=False), 'sub_entity'] = None
+hierarchy.loc[hierarchy['sub_sub_entity'].str.startswith('__ph__', na=False), 'sub_sub_entity'] = None
+
+# Dedup por conversation_id (multi-membership pode ter gerado linhas extras)
+hierarchy = hierarchy.drop_duplicates(subset=['conversation_id', 'project_group'])
+
+out_path = curated_dir / "entity_hierarchy.parquet"
+hierarchy.to_parquet(out_path, index=False)
+
+print(f"Salvo: {out_path}")
+print(f"  {len(hierarchy)} rows, {hierarchy['conversation_id'].nunique()} conversas únicas")
+print(f"  {hierarchy['entity'].nunique()} entities")
+print(f"  {hierarchy['sub_entity'].dropna().nunique()} subs")
+print(f"  {hierarchy['sub_sub_entity'].dropna().nunique()} sub_subs")
+print(f"\nColunas: {list(hierarchy.columns)}")
+print(f"\nAmostra:")
+display(hierarchy.sample(10, random_state=42).style.hide(axis='index'))
+```
+
 ## 12. Hierarquia 4 níveis invertida — `PG → sub-sub → sub → entidade`
 
 Mesma informação da seção 11, mas com a ordem das colunas invertida: do mais granular (esquerda, perto do project_group) pro mais macro (entidade na ponta direita). Conversas sem sub-sub pulam a coluna 2; sem sub também pulam a 3; atômicos puros atravessam direto da 1 pra 4.
@@ -4386,6 +4428,593 @@ fig_x.update_layout(
     font_size=9, height=2800, margin=dict(l=10, r=10, t=40, b=10),
 )
 fig_x.show()
+```
+
+:::
+
+## 12.C Hierarquia forward — `PG → entidade → sub → sub-sub`
+
+Mesma informação do Sankey 12, mas com os 3 níveis de classificação na ordem de especificidade crescente (entity → sub → sub_sub), mantendo PG como coluna de origem. Essa leitura funciona como **review dos PGs**: PGs atômicos+fases (Sicredi, Dasa) mostram fluxos que convergem (agregação pra cima), PGs balde (Studies, Portfolio) mostram fluxos que divergem (decomposição pra baixo).
+
+## 12.D Hierarquia completa — `source → PG → entidade → sub → sub-sub`
+
+5 colunas: plataforma de origem (source) como primeira coluna, seguida do PG e dos 3 níveis de classificação. Mostra o fluxo completo: de onde a conversa veio (qual AI) → como foi agrupada no pipeline (PG) → como foi classificada na taxonomia (entity → sub → sub_sub).
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-5col-forward
+#| fig-height: 35
+
+import plotly.graph_objects as go
+from src.notebook_config import LABELS as SRC_LABELS
+
+base5 = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+# Trazer source da tabela de conversations
+base5 = base5.merge(convs[['conversation_id', 'source']], on='conversation_id', how='left')
+base5['source_label'] = base5['source'].map(SRC_LABELS).fillna(base5['source'])
+
+PHANTOM_PREFIX = "__ph__"
+
+b_mask = base5['sub_entity'].notna() & base5['sub_sub_entity'].isna()
+base5.loc[b_mask, 'sub_sub_entity'] = base5.loc[b_mask, 'sub_entity'].apply(lambda s: f"{PHANTOM_PREFIX}{s}")
+
+c_mask = base5['sub_entity'].isna() & base5['sub_sub_entity'].isna()
+base5.loc[c_mask, 'sub_entity'] = base5.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{e}")
+base5.loc[c_mask, 'sub_sub_entity'] = base5.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{PHANTOM_PREFIX}{e}")
+
+A5 = base5[base5['sub_sub_entity'].notna()]
+
+# Links: source → PG, PG → entity, entity → sub, sub → sub_sub
+l_src_pg = A5.groupby(['source_label', 'project_group']).size().reset_index(name='value')
+l_pg_ent5 = A5.groupby(['project_group', 'entity']).size().reset_index(name='value')
+l_ent_sub5 = A5.groupby(['entity', 'sub_entity']).size().reset_index(name='value')
+l_sub_subsub5 = A5.groupby(['sub_entity', 'sub_sub_entity']).size().reset_index(name='value')
+
+# Walk hierarquico (mesma logica, agora com source na frente)
+base_walk5 = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+base_walk5 = base_walk5.merge(convs[['conversation_id', 'source']], on='conversation_id', how='left')
+base_walk5['source_label'] = base_walk5['source'].map(SRC_LABELS).fillna(base_walk5['source'])
+
+ent_volumes5 = base_walk5.groupby('entity').size().to_dict()
+_pinned5 = [e for e in PINNED_TOP if e in ent_volumes5]
+_rest5 = sorted([e for e in ent_volumes5 if e not in _pinned5], key=lambda e: -ent_volumes5[e])
+ent_order5 = _pinned5 + _rest5
+
+global_pos5 = {'src': {}, 'p': {}, 'ss': {}, 's': {}, 'e': {}}
+counter5 = [0]
+def _pos5(kind, key):
+    if key not in global_pos5[kind]:
+        global_pos5[kind][key] = counter5[0]
+        counter5[0] += 1
+
+def _vol5(df, col, val):
+    return df[df[col] == val].shape[0]
+
+for ent in ent_order5:
+    _pos5('e', ent)
+    sub_rows = base_walk5[(base_walk5['entity'] == ent) & base_walk5['sub_entity'].notna()]
+    subs_of = sorted(sub_rows['sub_entity'].unique(), key=lambda s: -_vol5(sub_rows, 'sub_entity', s))
+    for sub in subs_of:
+        _pos5('s', sub)
+        sub_block = base_walk5[(base_walk5['entity'] == ent) & (base_walk5['sub_entity'] == sub)]
+        ss_rows = sub_block[sub_block['sub_sub_entity'].notna()]
+        ss_of = sorted(ss_rows['sub_sub_entity'].unique(), key=lambda x: -_vol5(ss_rows, 'sub_sub_entity', x))
+        for ss in ss_of:
+            _pos5('ss', ss)
+            ss_block = sub_block[sub_block['sub_sub_entity'] == ss]
+            pgs_of = sorted(ss_block['project_group'].unique(), key=lambda p: -_vol5(ss_block, 'project_group', p))
+            for pg in pgs_of:
+                _pos5('p', pg)
+                srcs_of = sorted(ss_block[ss_block['project_group'] == pg]['source_label'].unique())
+                for src in srcs_of:
+                    _pos5('src', src)
+        no_ss_pgs = sorted(sub_block[sub_block['sub_sub_entity'].isna()]['project_group'].unique(),
+            key=lambda p: -_vol5(sub_block, 'project_group', p))
+        for pg in no_ss_pgs:
+            _pos5('p', pg)
+            srcs = sorted(sub_block[sub_block['project_group'] == pg]['source_label'].unique())
+            for src in srcs:
+                _pos5('src', src)
+    no_sub = base_walk5[(base_walk5['entity'] == ent) & base_walk5['sub_entity'].isna()]
+    no_sub_pgs = sorted(no_sub['project_group'].unique(), key=lambda p: -_vol5(no_sub, 'project_group', p))
+    for pg in no_sub_pgs:
+        _pos5('p', pg)
+        srcs = sorted(no_sub[no_sub['project_group'] == pg]['source_label'].unique())
+        for src in srcs:
+            _pos5('src', src)
+
+total_walk5 = max(counter5[0], 1)
+
+# Nos presentes
+srcs_in = set(l_src_pg['source_label'])
+pgs_in5 = set(l_src_pg['project_group']) | set(l_pg_ent5['project_group'])
+ents_in5 = set(l_pg_ent5['entity']) | set(l_ent_sub5['entity'])
+subs_in5 = set(l_ent_sub5['sub_entity']) | set(l_sub_subsub5['sub_entity'])
+subsubs_in5 = set(l_sub_subsub5['sub_sub_entity'])
+
+srcs_sorted = sorted(srcs_in, key=lambda x: global_pos5['src'].get(x, 9999))
+pgs_sorted5 = sorted(pgs_in5, key=lambda x: global_pos5['p'].get(x, 9999))
+ents_sorted5 = sorted(ents_in5, key=lambda x: global_pos5['e'].get(x, 9999))
+subs_sorted5 = sorted(subs_in5, key=lambda x: global_pos5['s'].get(x, 9999))
+subsubs_sorted5 = sorted(subsubs_in5, key=lambda x: global_pos5['ss'].get(x, 9999))
+
+# Labels
+src_lab = [f"● {s}" for s in srcs_sorted]
+pg_lab5 = [f"[PG] {g}" for g in pgs_sorted5]
+ent_lab5 = [f"◆ {e}" for e in ents_sorted5]
+sub_lab5 = ["" if s.startswith(PHANTOM_PREFIX) else f"↳ {s}" for s in subs_sorted5]
+subsub_lab5 = ["" if s.startswith(PHANTOM_PREFIX) else f"↳↳ {s}" for s in subsubs_sorted5]
+
+nodes5 = src_lab + pg_lab5 + ent_lab5 + sub_lab5 + subsub_lab5
+off_src = 0
+off_pg = len(srcs_sorted)
+off_ent = off_pg + len(pgs_sorted5)
+off_sub = off_ent + len(ents_sorted5)
+off_subsub = off_sub + len(subs_sorted5)
+
+idx_src = {s: off_src + i for i, s in enumerate(srcs_sorted)}
+idx_pg5 = {g: off_pg + i for i, g in enumerate(pgs_sorted5)}
+idx_ent5 = {e: off_ent + i for i, e in enumerate(ents_sorted5)}
+idx_sub5 = {s: off_sub + i for i, s in enumerate(subs_sorted5)}
+idx_subsub5 = {s: off_subsub + i for i, s in enumerate(subsubs_sorted5)}
+
+# Cores por source
+SRC_COLORS = {
+    "Claude.ai": "rgba(124, 58, 237, 0.7)",
+    "ChatGPT": "rgba(16, 163, 127, 0.7)",
+    "Qwen": "rgba(234, 179, 8, 0.7)",
+    "DeepSeek": "rgba(37, 99, 235, 0.7)",
+    "Perplexity": "rgba(220, 38, 38, 0.7)",
+    "Gemini": "rgba(14, 165, 233, 0.7)",
+    "NotebookLM": "rgba(249, 115, 22, 0.7)",
+    "Claude Code": "rgba(192, 132, 252, 0.7)",
+    "Codex": "rgba(30, 58, 95, 0.7)",
+    "Gemini CLI": "rgba(190, 24, 93, 0.7)",
+}
+
+mode_color5 = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode5 = ent_agg.set_index('entity')['origin_mode'].to_dict()
+PHANTOM_COLOR = 'rgba(245, 245, 245, 1)'
+
+src_colors = [SRC_COLORS.get(s, 'rgba(150,150,150,0.5)') for s in srcs_sorted]
+pg_colors5 = [mode_color5.get(entity_mode.get(g, '?'), 'rgba(150,150,150,0.4)') for g in pgs_sorted5]
+ent_colors5 = [mode_color5.get(ent_mode5.get(e), 'rgba(180,180,180,0.4)') for e in ents_sorted5]
+sub_colors5 = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(129, 199, 132, 0.55)' for s in subs_sorted5]
+subsub_colors5 = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(165, 214, 167, 0.45)' for s in subsubs_sorted5]
+
+node_colors5 = src_colors + pg_colors5 + ent_colors5 + sub_colors5 + subsub_colors5
+
+# Posicoes x: 5 colunas
+node_x5 = (
+    [0.001] * len(srcs_sorted) +
+    [0.25] * len(pgs_sorted5) +
+    [0.50] * len(ents_sorted5) +
+    [0.75] * len(subs_sorted5) +
+    [0.999] * len(subsubs_sorted5)
+)
+
+def _y5(kind, key):
+    return (global_pos5[kind].get(key, 0) + 0.5) / total_walk5
+
+node_y5 = (
+    [_y5('src', s) for s in srcs_sorted] +
+    [_y5('p', g) for g in pgs_sorted5] +
+    [_y5('e', e) for e in ents_sorted5] +
+    [_y5('s', s) for s in subs_sorted5] +
+    [_y5('ss', s) for s in subsubs_sorted5]
+)
+
+def _lc5(src, tgt, default):
+    if PHANTOM_PREFIX in str(src) or PHANTOM_PREFIX in str(tgt):
+        return 'rgba(200, 200, 200, 0.15)'
+    return default
+
+sources5 = (
+    [idx_src[r['source_label']] for _, r in l_src_pg.iterrows()] +
+    [idx_pg5[r['project_group']] for _, r in l_pg_ent5.iterrows()] +
+    [idx_ent5[r['entity']] for _, r in l_ent_sub5.iterrows()] +
+    [idx_sub5[r['sub_entity']] for _, r in l_sub_subsub5.iterrows()]
+)
+targets5 = (
+    [idx_pg5[r['project_group']] for _, r in l_src_pg.iterrows()] +
+    [idx_ent5[r['entity']] for _, r in l_pg_ent5.iterrows()] +
+    [idx_sub5[r['sub_entity']] for _, r in l_ent_sub5.iterrows()] +
+    [idx_subsub5[r['sub_sub_entity']] for _, r in l_sub_subsub5.iterrows()]
+)
+values5 = (
+    [r['value'] for _, r in l_src_pg.iterrows()] +
+    [r['value'] for _, r in l_pg_ent5.iterrows()] +
+    [r['value'] for _, r in l_ent_sub5.iterrows()] +
+    [r['value'] for _, r in l_sub_subsub5.iterrows()]
+)
+link_colors5 = (
+    [SRC_COLORS.get(r['source_label'], 'rgba(180,180,180,0.3)').replace('0.7', '0.25') for _, r in l_src_pg.iterrows()] +
+    [_lc5(r['project_group'], r['entity'], 'rgba(165, 214, 167, 0.4)') for _, r in l_pg_ent5.iterrows()] +
+    [_lc5(r['entity'], r['sub_entity'], 'rgba(129, 199, 132, 0.5)') for _, r in l_ent_sub5.iterrows()] +
+    [_lc5(r['sub_entity'], r['sub_sub_entity'], 'rgba(165, 214, 167, 0.5)') for _, r in l_sub_subsub5.iterrows()]
+)
+
+fig5 = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes5, color=node_colors5, x=node_x5),
+    link=dict(source=sources5, target=targets5, value=values5, color=link_colors5),
+))
+fig5.update_layout(
+    title_text='Fluxo completo: Source → PG → Entidade → Sub → Sub-sub',
+    font_size=8, height=3200, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig5.show()
+```
+
+:::
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-4col-forward
+#| fig-height: 30
+
+import plotly.graph_objects as go
+
+base4f = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+
+PHANTOM_PREFIX = "__ph__"
+
+# Phantoms pra ancorar colunas vazias (mesma logica do 12)
+b_mask = base4f['sub_entity'].notna() & base4f['sub_sub_entity'].isna()
+base4f.loc[b_mask, 'sub_sub_entity'] = base4f.loc[b_mask, 'sub_entity'].apply(lambda s: f"{PHANTOM_PREFIX}{s}")
+
+c_mask = base4f['sub_entity'].isna() & base4f['sub_sub_entity'].isna()
+base4f.loc[c_mask, 'sub_entity'] = base4f.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{e}")
+base4f.loc[c_mask, 'sub_sub_entity'] = base4f.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{PHANTOM_PREFIX}{e}")
+
+A = base4f[base4f['sub_sub_entity'].notna()]
+
+# Links: PG → entity, entity → sub, sub → sub_sub
+l_pg_ent = A.groupby(['project_group', 'entity']).size().reset_index(name='value')
+l_ent_sub = A.groupby(['entity', 'sub_entity']).size().reset_index(name='value')
+l_sub_subsub = A.groupby(['sub_entity', 'sub_sub_entity']).size().reset_index(name='value')
+
+# Walk hierarquico: mesma logica do 12, mas ordem das colunas internas invertida
+base_walk_f = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+ent_volumes_f = base_walk_f.groupby('entity').size().to_dict()
+
+_pinned_f = [e for e in PINNED_TOP if e in ent_volumes_f]
+_rest_f = sorted([e for e in ent_volumes_f if e not in _pinned_f], key=lambda e: -ent_volumes_f[e])
+ent_order_f = _pinned_f + _rest_f
+
+global_pos_f = {'p': {}, 'ss': {}, 's': {}, 'e': {}}
+counter_f = [0]
+def _posf(kind, key):
+    if key not in global_pos_f[kind]:
+        global_pos_f[kind][key] = counter_f[0]
+        counter_f[0] += 1
+
+def _volf(df, col, val):
+    return df[df[col] == val].shape[0]
+
+for ent in ent_order_f:
+    _posf('e', ent)
+    sub_rows = base_walk_f[(base_walk_f['entity'] == ent) & base_walk_f['sub_entity'].notna()]
+    subs_of_ent = sorted(sub_rows['sub_entity'].unique(),
+        key=lambda s: -_volf(sub_rows, 'sub_entity', s))
+    for sub in subs_of_ent:
+        _posf('s', sub)
+        sub_block = base_walk_f[(base_walk_f['entity'] == ent) & (base_walk_f['sub_entity'] == sub)]
+        ss_rows = sub_block[sub_block['sub_sub_entity'].notna()]
+        ss_of_sub = sorted(ss_rows['sub_sub_entity'].unique(),
+            key=lambda x: -_volf(ss_rows, 'sub_sub_entity', x))
+        for ss in ss_of_sub:
+            _posf('ss', ss)
+            ss_block = sub_block[sub_block['sub_sub_entity'] == ss]
+            pgs_of_ss = sorted(ss_block['project_group'].unique(),
+                key=lambda p: -_volf(ss_block, 'project_group', p))
+            for pg in pgs_of_ss:
+                _posf('p', pg)
+        no_ss_pgs = sorted(sub_block[sub_block['sub_sub_entity'].isna()]['project_group'].unique(),
+            key=lambda p: -_volf(sub_block, 'project_group', p))
+        for pg in no_ss_pgs:
+            _posf('p', pg)
+    no_sub_block = base_walk_f[(base_walk_f['entity'] == ent) & base_walk_f['sub_entity'].isna()]
+    no_sub_pgs = sorted(no_sub_block['project_group'].unique(),
+        key=lambda p: -_volf(no_sub_block, 'project_group', p))
+    for pg in no_sub_pgs:
+        _posf('p', pg)
+
+total_walk_f = max(counter_f[0], 1)
+
+# Nos presentes nos links
+pgs_in_f = set(l_pg_ent['project_group'])
+ents_in_f = set(l_pg_ent['entity']) | set(l_ent_sub['entity'])
+subs_in_f = set(l_ent_sub['sub_entity']) | set(l_sub_subsub['sub_entity'])
+subsubs_in_f = set(l_sub_subsub['sub_sub_entity'])
+
+pgs_f = sorted(pgs_in_f, key=lambda x: global_pos_f['p'].get(x, 9999))
+ents_f = sorted(ents_in_f, key=lambda x: global_pos_f['e'].get(x, 9999))
+subs_f = sorted(subs_in_f, key=lambda x: global_pos_f['s'].get(x, 9999))
+subsubs_f = sorted(subsubs_in_f, key=lambda x: global_pos_f['ss'].get(x, 9999))
+
+# Labels: PG (col1) → entity (col2) → sub (col3) → sub_sub (col4)
+pg_lab_f = [f"[PG] {g}" for g in pgs_f]
+ent_lab_f = [f"◆ {e}" for e in ents_f]
+sub_lab_f = ["" if s.startswith(PHANTOM_PREFIX) else f"↳ {s}" for s in subs_f]
+subsub_lab_f = ["" if s.startswith(PHANTOM_PREFIX) else f"↳↳ {s}" for s in subsubs_f]
+
+# Ordem dos nos: PG, entity, sub, sub_sub
+nodes_f = pg_lab_f + ent_lab_f + sub_lab_f + subsub_lab_f
+idx_pg_f = {g: i for i, g in enumerate(pgs_f)}
+idx_ent_f = {e: len(pgs_f) + i for i, e in enumerate(ents_f)}
+idx_sub_f = {s: len(pgs_f) + len(ents_f) + i for i, s in enumerate(subs_f)}
+idx_subsub_f = {s: len(pgs_f) + len(ents_f) + len(subs_f) + i for i, s in enumerate(subsubs_f)}
+
+mode_color_f = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode_f = ent_agg.set_index('entity')['origin_mode'].to_dict()
+
+PHANTOM_COLOR = 'rgba(245, 245, 245, 1)'
+
+pg_node_color_f = [mode_color_f.get(entity_mode.get(g, '?'), 'rgba(150,150,150,0.4)') for g in pgs_f]
+ent_node_color_f = [mode_color_f.get(ent_mode_f.get(e), 'rgba(180,180,180,0.4)') for e in ents_f]
+sub_node_color_f = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(129, 199, 132, 0.55)' for s in subs_f]
+subsub_node_color_f = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(165, 214, 167, 0.45)' for s in subsubs_f]
+
+node_colors_f = pg_node_color_f + ent_node_color_f + sub_node_color_f + subsub_node_color_f
+
+# Posicoes x: PG(0.001), entity(0.34), sub(0.67), sub_sub(0.999)
+node_x_pos_f = (
+    [0.001] * len(pgs_f) +
+    [0.34] * len(ents_f) +
+    [0.67] * len(subs_f) +
+    [0.999] * len(subsubs_f)
+)
+
+def _yf(kind, key):
+    return (global_pos_f[kind].get(key, 0) + 0.5) / total_walk_f
+
+node_y_pos_f = (
+    [_yf('p', g) for g in pgs_f] +
+    [_yf('e', e) for e in ents_f] +
+    [_yf('s', s) for s in subs_f] +
+    [_yf('ss', s) for s in subsubs_f]
+)
+
+# Links e cores
+def _link_color_f(src, tgt, default):
+    if PHANTOM_PREFIX in str(src) or PHANTOM_PREFIX in str(tgt):
+        return 'rgba(200, 200, 200, 0.15)'
+    return default
+
+sources_f = (
+    [idx_pg_f[r['project_group']] for _, r in l_pg_ent.iterrows()] +
+    [idx_ent_f[r['entity']] for _, r in l_ent_sub.iterrows()] +
+    [idx_sub_f[r['sub_entity']] for _, r in l_sub_subsub.iterrows()]
+)
+targets_f = (
+    [idx_ent_f[r['entity']] for _, r in l_pg_ent.iterrows()] +
+    [idx_sub_f[r['sub_entity']] for _, r in l_ent_sub.iterrows()] +
+    [idx_subsub_f[r['sub_sub_entity']] for _, r in l_sub_subsub.iterrows()]
+)
+values_f = (
+    [r['value'] for _, r in l_pg_ent.iterrows()] +
+    [r['value'] for _, r in l_ent_sub.iterrows()] +
+    [r['value'] for _, r in l_sub_subsub.iterrows()]
+)
+link_colors_f = (
+    [_link_color_f(r['project_group'], r['entity'], 'rgba(165, 214, 167, 0.4)') for _, r in l_pg_ent.iterrows()] +
+    [_link_color_f(r['entity'], r['sub_entity'], 'rgba(129, 199, 132, 0.5)') for _, r in l_ent_sub.iterrows()] +
+    [_link_color_f(r['sub_entity'], r['sub_sub_entity'], 'rgba(165, 214, 167, 0.5)') for _, r in l_sub_subsub.iterrows()]
+)
+
+fig_f = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes_f, color=node_colors_f, x=node_x_pos_f),
+    link=dict(source=sources_f, target=targets_f, value=values_f, color=link_colors_f),
+))
+fig_f.update_layout(
+    title_text='Hierarquia forward: PG → Entidade → Sub → Sub-sub (review de PGs)',
+    font_size=9, height=2800, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_f.show()
+```
+
+:::
+
+## 12.E Sem PG — `source → sub-sub → sub → entidade`
+
+Remove o scaffolding do PG e mostra o fluxo direto: de qual plataforma veio a conversa → classificação mais específica (sub_sub) → agrupamento intermediário (sub) → container amplo (entity). 4 colunas. A leitura natural: origem → o que é → como se agrupa → onde mora.
+
+::: {.column-page-inset}
+
+```{python}
+#| label: sankey-4col-src-inv
+#| fig-height: 35
+
+import plotly.graph_objects as go
+from src.notebook_config import LABELS as SRC_LABELS
+
+base4s = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+base4s = base4s.merge(convs[['conversation_id', 'source']], on='conversation_id', how='left')
+base4s['source_label'] = base4s['source'].map(SRC_LABELS).fillna(base4s['source'])
+
+PHANTOM_PREFIX = "__ph__"
+
+b_mask = base4s['sub_entity'].notna() & base4s['sub_sub_entity'].isna()
+base4s.loc[b_mask, 'sub_sub_entity'] = base4s.loc[b_mask, 'sub_entity'].apply(lambda s: f"{PHANTOM_PREFIX}{s}")
+
+c_mask = base4s['sub_entity'].isna() & base4s['sub_sub_entity'].isna()
+base4s.loc[c_mask, 'sub_entity'] = base4s.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{e}")
+base4s.loc[c_mask, 'sub_sub_entity'] = base4s.loc[c_mask, 'entity'].apply(lambda e: f"{PHANTOM_PREFIX}{PHANTOM_PREFIX}{e}")
+
+A4s = base4s[base4s['sub_sub_entity'].notna()]
+
+# Links: source → sub_sub, sub_sub → sub, sub → entity
+l_src_ss = A4s.groupby(['source_label', 'sub_sub_entity']).size().reset_index(name='value')
+l_ss_sub = A4s.groupby(['sub_sub_entity', 'sub_entity']).size().reset_index(name='value')
+l_sub_ent4s = A4s.groupby(['sub_entity', 'entity']).size().reset_index(name='value')
+
+# Walk hierarquico
+base_walk4s = ep_exp_h[ep_exp_h['entity'].notna()].copy()
+base_walk4s = base_walk4s.merge(convs[['conversation_id', 'source']], on='conversation_id', how='left')
+base_walk4s['source_label'] = base_walk4s['source'].map(SRC_LABELS).fillna(base_walk4s['source'])
+
+ent_vol4s = base_walk4s.groupby('entity').size().to_dict()
+_pinned4s = [e for e in PINNED_TOP if e in ent_vol4s]
+_rest4s = sorted([e for e in ent_vol4s if e not in _pinned4s], key=lambda e: -ent_vol4s[e])
+ent_order4s = _pinned4s + _rest4s
+
+gpos4s = {'src': {}, 'ss': {}, 's': {}, 'e': {}}
+cnt4s = [0]
+def _p4s(kind, key):
+    if key not in gpos4s[kind]:
+        gpos4s[kind][key] = cnt4s[0]
+        cnt4s[0] += 1
+
+def _v4s(df, col, val):
+    return df[df[col] == val].shape[0]
+
+for ent in ent_order4s:
+    _p4s('e', ent)
+    sub_rows = base_walk4s[(base_walk4s['entity'] == ent) & base_walk4s['sub_entity'].notna()]
+    subs_of = sorted(sub_rows['sub_entity'].unique(), key=lambda s: -_v4s(sub_rows, 'sub_entity', s))
+    for sub in subs_of:
+        _p4s('s', sub)
+        sub_block = base_walk4s[(base_walk4s['entity'] == ent) & (base_walk4s['sub_entity'] == sub)]
+        ss_rows = sub_block[sub_block['sub_sub_entity'].notna()]
+        ss_of = sorted(ss_rows['sub_sub_entity'].unique(), key=lambda x: -_v4s(ss_rows, 'sub_sub_entity', x))
+        for ss in ss_of:
+            _p4s('ss', ss)
+            srcs_of = sorted(sub_block[sub_block['sub_sub_entity'] == ss]['source_label'].unique())
+            for src in srcs_of:
+                _p4s('src', src)
+        no_ss_srcs = sorted(sub_block[sub_block['sub_sub_entity'].isna()]['source_label'].unique())
+        for src in no_ss_srcs:
+            _p4s('src', src)
+    no_sub = base_walk4s[(base_walk4s['entity'] == ent) & base_walk4s['sub_entity'].isna()]
+    no_sub_srcs = sorted(no_sub['source_label'].unique())
+    for src in no_sub_srcs:
+        _p4s('src', src)
+
+tw4s = max(cnt4s[0], 1)
+
+srcs_in4s = set(l_src_ss['source_label'])
+ss_in4s = set(l_src_ss['sub_sub_entity']) | set(l_ss_sub['sub_sub_entity'])
+subs_in4s = set(l_ss_sub['sub_entity']) | set(l_sub_ent4s['sub_entity'])
+ents_in4s = set(l_sub_ent4s['entity'])
+
+srcs4s = sorted(srcs_in4s, key=lambda x: gpos4s['src'].get(x, 9999))
+ss4s = sorted(ss_in4s, key=lambda x: gpos4s['ss'].get(x, 9999))
+subs4s = sorted(subs_in4s, key=lambda x: gpos4s['s'].get(x, 9999))
+ents4s = sorted(ents_in4s, key=lambda x: gpos4s['e'].get(x, 9999))
+
+src_lab4s = [f"● {s}" for s in srcs4s]
+ss_lab4s = ["" if s.startswith(PHANTOM_PREFIX) else f"↳↳ {s}" for s in ss4s]
+sub_lab4s = ["" if s.startswith(PHANTOM_PREFIX) else f"↳ {s}" for s in subs4s]
+ent_lab4s = [f"◆ {e}" for e in ents4s]
+
+nodes4s = src_lab4s + ss_lab4s + sub_lab4s + ent_lab4s
+off_src4s = 0
+off_ss4s = len(srcs4s)
+off_sub4s = off_ss4s + len(ss4s)
+off_ent4s = off_sub4s + len(subs4s)
+
+idx_src4s = {s: off_src4s + i for i, s in enumerate(srcs4s)}
+idx_ss4s = {s: off_ss4s + i for i, s in enumerate(ss4s)}
+idx_sub4s = {s: off_sub4s + i for i, s in enumerate(subs4s)}
+idx_ent4s = {e: off_ent4s + i for i, e in enumerate(ents4s)}
+
+SRC_COLORS = {
+    "Claude.ai": "rgba(124, 58, 237, 0.7)",
+    "ChatGPT": "rgba(16, 163, 127, 0.7)",
+    "Qwen": "rgba(234, 179, 8, 0.7)",
+    "DeepSeek": "rgba(37, 99, 235, 0.7)",
+    "Perplexity": "rgba(220, 38, 38, 0.7)",
+    "Gemini": "rgba(14, 165, 233, 0.7)",
+    "NotebookLM": "rgba(249, 115, 22, 0.7)",
+    "Claude Code": "rgba(192, 132, 252, 0.7)",
+    "Codex": "rgba(30, 58, 95, 0.7)",
+    "Gemini CLI": "rgba(190, 24, 93, 0.7)",
+}
+
+mode_color4s = {
+    'atômico': 'rgba(33, 150, 243, 0.55)',
+    'atômico+fases': 'rgba(76, 175, 80, 0.55)',
+    'balde': 'rgba(233, 30, 99, 0.45)',
+}
+ent_mode4s = ent_agg.set_index('entity')['origin_mode'].to_dict()
+PHANTOM_COLOR = 'rgba(245, 245, 245, 1)'
+
+src_c4s = [SRC_COLORS.get(s, 'rgba(150,150,150,0.5)') for s in srcs4s]
+ss_c4s = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(165, 214, 167, 0.45)' for s in ss4s]
+sub_c4s = [PHANTOM_COLOR if s.startswith(PHANTOM_PREFIX) else 'rgba(129, 199, 132, 0.55)' for s in subs4s]
+ent_c4s = [mode_color4s.get(ent_mode4s.get(e), 'rgba(180,180,180,0.4)') for e in ents4s]
+
+node_colors4s = src_c4s + ss_c4s + sub_c4s + ent_c4s
+
+node_x4s = (
+    [0.001] * len(srcs4s) +
+    [0.34] * len(ss4s) +
+    [0.67] * len(subs4s) +
+    [0.999] * len(ents4s)
+)
+
+def _y4s(kind, key):
+    return (gpos4s[kind].get(key, 0) + 0.5) / tw4s
+
+node_y4s = (
+    [_y4s('src', s) for s in srcs4s] +
+    [_y4s('ss', s) for s in ss4s] +
+    [_y4s('s', s) for s in subs4s] +
+    [_y4s('e', e) for e in ents4s]
+)
+
+def _lc4s(src, tgt, default):
+    if PHANTOM_PREFIX in str(src) or PHANTOM_PREFIX in str(tgt):
+        return 'rgba(200, 200, 200, 0.15)'
+    return default
+
+sources4s = (
+    [idx_src4s[r['source_label']] for _, r in l_src_ss.iterrows()] +
+    [idx_ss4s[r['sub_sub_entity']] for _, r in l_ss_sub.iterrows()] +
+    [idx_sub4s[r['sub_entity']] for _, r in l_sub_ent4s.iterrows()]
+)
+targets4s = (
+    [idx_ss4s[r['sub_sub_entity']] for _, r in l_src_ss.iterrows()] +
+    [idx_sub4s[r['sub_entity']] for _, r in l_ss_sub.iterrows()] +
+    [idx_ent4s[r['entity']] for _, r in l_sub_ent4s.iterrows()]
+)
+values4s = (
+    [r['value'] for _, r in l_src_ss.iterrows()] +
+    [r['value'] for _, r in l_ss_sub.iterrows()] +
+    [r['value'] for _, r in l_sub_ent4s.iterrows()]
+)
+link_colors4s = (
+    [SRC_COLORS.get(r['source_label'], 'rgba(180,180,180,0.3)').replace('0.7', '0.25') for _, r in l_src_ss.iterrows()] +
+    [_lc4s(r['sub_sub_entity'], r['sub_entity'], 'rgba(129, 199, 132, 0.5)') for _, r in l_ss_sub.iterrows()] +
+    [_lc4s(r['sub_entity'], r['entity'], 'rgba(165, 214, 167, 0.5)') for _, r in l_sub_ent4s.iterrows()]
+)
+
+fig4s = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(pad=6, thickness=12, line=dict(color='white', width=0.5),
+              label=nodes4s, color=node_colors4s, x=node_x4s),
+    link=dict(source=sources4s, target=targets4s, value=values4s, color=link_colors4s),
+))
+fig4s.update_layout(
+    title_text='Sem PG: Source → Sub-sub → Sub → Entidade',
+    font_size=8, height=3200, margin=dict(l=10, r=10, t=40, b=10),
+)
+fig4s.show()
 ```
 
 :::

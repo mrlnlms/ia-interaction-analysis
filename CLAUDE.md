@@ -211,11 +211,13 @@ Notebook: `notebooks/enrichment/15-estrategia-orfas.qmd`. Estado: **938/938 clas
 | `enriched_projects.parquet` | conversation_id, project_group, method | Rodada 1 — 2.011 convs, 39 groups |
 | `topics_vocabulary.parquet` | topic, topic_type | Rodada 2 — 152 topics, 16 topic_types |
 | `conversation_topics.parquet` | conversation_id, topic, role | Rodada 2 — 3.535 registros (primary + secondary) |
+| `entity_hierarchy.parquet` | conversation_id, source, project_group, entity, sub_entity, sub_sub_entity | Hierarquia 4 niveis — 3.292 rows, 3.067 convs, 16 entities, 123 subs, 187 sub_subs |
 
 - `enriched_projects`: project_group e valor exato (ex: "DataLab GAS, Estapar, Eduzz NPS", nao "multi-membership"). Multi-memberships usam virgula no nome — filtrar com `==` exato, nao `LIKE`
 - `conversation_topics`: role e "primary" ou "secondary". Para ver TUDO de um topic: `topics[topics['topic'] == 'MCA']` (sem filtrar role). Topics e secondaries usam o mesmo vocabulario controlado.
 - `topics_vocabulary`: vocabulario unificado. Todo valor em conversation_topics.topic existe aqui.
-- Esses 3 parquets sao complementares (JOIN por conversation_id). Gerados pelo notebook `05-project-enrichment-v2.qmd`.
+- `entity_hierarchy`: hierarquia derivada do nb 15. sub_sub_entity e sub_entity podem ser None (atômicos puros pulam niveis). Multi-membership gera multiplas rows por conversation_id. PG e scaffolding visual (util pra Sankeys), entity/sub/sub_sub sao a classificacao real.
+- Os 3 primeiros parquets sao complementares (JOIN por conversation_id). Gerados pelo notebook `05-project-enrichment-v2.qmd`. O 4o (`entity_hierarchy`) e gerado pelo notebook `15-estrategia-orfas.qmd`.
 
 **Dicas DuckDB (evitar erros comuns):**
 - `content` pode ser NULL — usar `COALESCE(content, '')` antes de funcoes de string
