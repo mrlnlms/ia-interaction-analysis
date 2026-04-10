@@ -1,0 +1,339 @@
+---
+title: "Timeline de entidades — atividade por dia, 10 fontes"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+Dot plot temporal inspirado no nb 04 (seção 9), agora usando a hierarquia completa
+(`entity_hierarchy.parquet`) e todas as 10 fontes. Cada linha é uma entity/sub/sub_sub,
+cada ponto é um dia com atividade, cor = plataforma, tamanho = volume.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import plotly.graph_objects as go
+from src.db import DuckDBManager
+from src.notebook_config import COLORS as SRC_COLORS_RAW, LABELS
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+hierarchy = pd.read_parquet(curated_dir / "entity_hierarchy.parquet")
+convs = db.query("""
+    SELECT conversation_id, source, created_at, message_count, title
+    FROM conversations
+    WHERE interaction_type = 'human_ai'
+""")
+db.close()
+
+# Merge hierarchy com datas
+df = hierarchy.merge(convs, on=['conversation_id', 'source'], how='inner')
+df['created_at'] = pd.to_datetime(df['created_at'])
+df['day'] = df['created_at'].dt.date
+df['source_label'] = df['source'].map(LABELS).fillna(df['source'])
+
+# Melhor classificacao: sub_sub > sub > entity (fallback)
+df['best_label'] = df['sub_sub_entity'].fillna(df['sub_entity']).fillna(df['entity'])
+
+SRC_COLORS = {
+    "Claude.ai": "#7C3AED",
+    "ChatGPT": "#10a37f",
+    "Qwen": "#EAB308",
+    "DeepSeek": "#2563EB",
+    "Perplexity": "#DC2626",
+    "Gemini": "#0EA5E9",
+    "NotebookLM": "#F97316",
+    "Claude Code": "#C084FC",
+    "Codex": "#1E3A5F",
+    "Gemini CLI": "#BE185D",
+}
+
+print(f"Total: {len(df)} rows, {df['conversation_id'].nunique()} conversas")
+print(f"Entities: {df['entity'].nunique()}, Subs: {df['sub_entity'].dropna().nunique()}, Sub_subs: {df['sub_sub_entity'].dropna().nunique()}")
+print(f"Periodo: {df['created_at'].min().date()} a {df['created_at'].max().date()}")
+```
+
+## 1. Por entity — visão macro
+
+Cada linha = uma das 16 entities. Pontos coloridos por plataforma, tamanho por volume de conversas no dia.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: timeline-entity
+#| code-summary: "Dot plot por entity"
+
+# Agregar por (entity, day, source_label)
+ent_daily = (df.groupby(['entity', 'day', 'source_label'])
+               .agg(n=('conversation_id', 'nunique'),
+                    msgs=('message_count', 'sum'))
+               .reset_index())
+ent_daily['day'] = pd.to_datetime(ent_daily['day'])
+
+# Ordenar entities por data de inicio
+ent_order = (df.groupby('entity')['created_at']
+               .min().sort_values().index.tolist())
+
+fig1 = go.Figure()
+
+# Linha fina do inicio ao fim por entity
+for ent in ent_order:
+    edata = ent_daily[ent_daily['entity'] == ent]
+    if edata.empty:
+        continue
+    fig1.add_trace(go.Scatter(
+        x=[edata['day'].min(), edata['day'].max()],
+        y=[ent, ent],
+        mode="lines",
+        line=dict(color="rgba(200,200,200,0.5)", width=2),
+        showlegend=False, hoverinfo="skip",
+    ))
+
+# Pontos por source
+for src_label in sorted(SRC_COLORS.keys()):
+    sdata = ent_daily[ent_daily['source_label'] == src_label]
+    if sdata.empty:
+        continue
+    fig1.add_trace(go.Scatter(
+        x=sdata['day'],
+        y=sdata['entity'],
+        mode="markers",
+        marker=dict(
+            color=SRC_COLORS.get(src_label, "#999"),
+            size=sdata['n'].clip(upper=12) + 5,
+            opacity=0.7,
+        ),
+        name=src_label,
+        text=sdata.apply(lambda r: f"{r['n']} conv{'s' if r['n']>1 else ''}, {r['msgs']} msgs", axis=1),
+        hovertemplate="%{y}<br>%{x|%d/%b/%Y}<br>%{text}<extra>%{fullData.name}</extra>",
+    ))
+
+fig1.update_yaxes(
+    title="", categoryorder="array",
+    categoryarray=list(reversed(ent_order)),
+)
+fig1.update_xaxes(title="")
+fig1.update_layout(
+    title="Timeline por entity — atividade por dia (10 fontes)",
+    height=max(600, len(ent_order) * 50),
+    margin=dict(l=10, r=10, t=40, b=10),
+    plot_bgcolor="rgba(245,245,245,0.3)",
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5),
+)
+fig1.show()
+```
+
+:::
+
+## 2. Por sub — visão intermediária
+
+Cada linha = um sub (123 subs). Mesmo formato, agora com granularidade de projeto/tema.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: timeline-sub
+#| code-summary: "Dot plot por sub_entity"
+
+sub_daily = (df[df['sub_entity'].notna()]
+               .groupby(['sub_entity', 'entity', 'day', 'source_label'])
+               .agg(n=('conversation_id', 'nunique'),
+                    msgs=('message_count', 'sum'))
+               .reset_index())
+sub_daily['day'] = pd.to_datetime(sub_daily['day'])
+
+# Ordenar subs: primeiro por entity (PINNED), depois por data inicio
+PINNED_TOP = [
+    "Sem Projeto", "Academic Studies", "Grunt_Consulta", "Freela",
+    "Deep Dive", "Job_Application", "Personal Projects", "Goomer",
+    "Dasa", "Meiuca", "More_Smiles",
+]
+ent_rank = {e: i for i, e in enumerate(PINNED_TOP)}
+for e in df['entity'].unique():
+    if e not in ent_rank:
+        ent_rank[e] = len(PINNED_TOP)
+
+sub_first = df[df['sub_entity'].notna()].groupby('sub_entity').agg(
+    entity=('entity', 'first'),
+    first_date=('created_at', 'min'),
+    n_convs=('conversation_id', 'nunique'),
+).reset_index()
+sub_first['ent_rank'] = sub_first['entity'].map(ent_rank)
+sub_first = sub_first.sort_values(['ent_rank', 'first_date'])
+
+# Filtrar top subs (pelo menos 3 conversas pra nao poluir)
+top_subs = sub_first[sub_first['n_convs'] >= 3]
+sub_order = top_subs['sub_entity'].tolist()
+
+fig2 = go.Figure()
+
+for sub in sub_order:
+    sdata = sub_daily[sub_daily['sub_entity'] == sub]
+    if sdata.empty:
+        continue
+    fig2.add_trace(go.Scatter(
+        x=[sdata['day'].min(), sdata['day'].max()],
+        y=[sub, sub],
+        mode="lines",
+        line=dict(color="rgba(200,200,200,0.4)", width=1.5),
+        showlegend=False, hoverinfo="skip",
+    ))
+
+for src_label in sorted(SRC_COLORS.keys()):
+    sdata = sub_daily[(sub_daily['source_label'] == src_label) &
+                      (sub_daily['sub_entity'].isin(sub_order))]
+    if sdata.empty:
+        continue
+    fig2.add_trace(go.Scatter(
+        x=sdata['day'],
+        y=sdata['sub_entity'],
+        mode="markers",
+        marker=dict(
+            color=SRC_COLORS.get(src_label, "#999"),
+            size=sdata['n'].clip(upper=10) + 4,
+            opacity=0.65,
+        ),
+        name=src_label,
+        text=sdata.apply(lambda r: f"{r['entity']} > {r['sub_entity']}<br>{r['n']} conv{'s' if r['n']>1 else ''}", axis=1),
+        hovertemplate="%{x|%d/%b/%Y}<br>%{text}<extra>%{fullData.name}</extra>",
+    ))
+
+fig2.update_yaxes(
+    title="", categoryorder="array",
+    categoryarray=list(reversed(sub_order)),
+)
+fig2.update_xaxes(title="")
+fig2.update_layout(
+    title=f"Timeline por sub — atividade por dia ({len(sub_order)} subs com 3+ conversas)",
+    height=max(600, len(sub_order) * 28),
+    margin=dict(l=10, r=10, t=40, b=10),
+    plot_bgcolor="rgba(245,245,245,0.3)",
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5),
+    font_size=8,
+)
+fig2.show()
+```
+
+:::
+
+## 3. Por sub_sub — visão granular com marcos conceituais
+
+Cada linha = um sub_sub (classificação mais específica). Marcos conceituais da trajetória intelectual sobrepostos como linhas verticais.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: timeline-subsub
+#| code-summary: "Dot plot por sub_sub com marcos conceituais"
+
+ss_daily = (df[df['sub_sub_entity'].notna()]
+              .groupby(['sub_sub_entity', 'sub_entity', 'entity', 'day', 'source_label'])
+              .agg(n=('conversation_id', 'nunique'),
+                   msgs=('message_count', 'sum'))
+              .reset_index())
+ss_daily['day'] = pd.to_datetime(ss_daily['day'])
+
+# Top sub_subs (5+ conversas pra nao explodir)
+ss_first = df[df['sub_sub_entity'].notna()].groupby('sub_sub_entity').agg(
+    entity=('entity', 'first'),
+    sub=('sub_entity', 'first'),
+    first_date=('created_at', 'min'),
+    n_convs=('conversation_id', 'nunique'),
+).reset_index()
+ss_first['ent_rank'] = ss_first['entity'].map(ent_rank)
+ss_first = ss_first.sort_values(['ent_rank', 'first_date'])
+
+top_ss = ss_first[ss_first['n_convs'] >= 5]
+ss_order = top_ss['sub_sub_entity'].tolist()
+
+# Marcos conceituais
+marcos = [
+    ("2025-05-22", "Plugin TAG v1.0"),
+    ("2025-05-26", "Quantitização\ncomo conceito"),
+    ("2025-06-05", "Foundations.md\ncriado"),
+    ("2026-02-01", "Claude Code\nadoção"),
+    ("2026-03-26", "AI Interaction\nAnalysis nasce"),
+]
+
+fig3 = go.Figure()
+
+# Linhas de marco
+for dt_str, label in marcos:
+    dt = pd.Timestamp(dt_str)
+    fig3.add_vline(x=dt, line_dash="dot", line_color="rgba(220,38,38,0.4)", line_width=1)
+    fig3.add_annotation(
+        x=dt, y=1.02, yref="paper",
+        text=label, showarrow=False,
+        font=dict(size=7, color="rgba(220,38,38,0.7)"),
+        textangle=-30, xanchor="left",
+    )
+
+for ss in ss_order:
+    sdata = ss_daily[ss_daily['sub_sub_entity'] == ss]
+    if sdata.empty:
+        continue
+    fig3.add_trace(go.Scatter(
+        x=[sdata['day'].min(), sdata['day'].max()],
+        y=[ss, ss],
+        mode="lines",
+        line=dict(color="rgba(200,200,200,0.4)", width=1.5),
+        showlegend=False, hoverinfo="skip",
+    ))
+
+for src_label in sorted(SRC_COLORS.keys()):
+    sdata = ss_daily[(ss_daily['source_label'] == src_label) &
+                     (ss_daily['sub_sub_entity'].isin(ss_order))]
+    if sdata.empty:
+        continue
+    fig3.add_trace(go.Scatter(
+        x=sdata['day'],
+        y=sdata['sub_sub_entity'],
+        mode="markers",
+        marker=dict(
+            color=SRC_COLORS.get(src_label, "#999"),
+            size=sdata['n'].clip(upper=10) + 4,
+            opacity=0.65,
+        ),
+        name=src_label,
+        text=sdata.apply(lambda r: f"{r['entity']} > {r['sub_entity']} > {r['sub_sub_entity']}<br>{r['n']} conv{'s' if r['n']>1 else ''}", axis=1),
+        hovertemplate="%{x|%d/%b/%Y}<br>%{text}<extra>%{fullData.name}</extra>",
+    ))
+
+fig3.update_yaxes(
+    title="", categoryorder="array",
+    categoryarray=list(reversed(ss_order)),
+)
+fig3.update_xaxes(title="")
+fig3.update_layout(
+    title=f"Timeline por sub_sub — {len(ss_order)} classificações com 5+ conversas + marcos conceituais",
+    height=max(600, len(ss_order) * 25),
+    margin=dict(l=10, r=10, t=60, b=10),
+    plot_bgcolor="rgba(245,245,245,0.3)",
+    legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="center", x=0.5),
+    font_size=8,
+)
+fig3.show()
+```
+
+:::

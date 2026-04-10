@@ -1,0 +1,335 @@
+---
+title: "Grafo de entidades — taxonomia como rede"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+Visualização da hierarquia de entidades como grafo de rede. Cada nó é uma entity, sub ou
+sub_sub. Arestas = relação hierárquica. Tamanho = volume de conversas. Cor = entity container.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+import networkx as nx
+import plotly.graph_objects as go
+from src.db import DuckDBManager
+
+curated_dir = _project_root / "data" / "curated"
+hierarchy = pd.read_parquet(curated_dir / "entity_hierarchy.parquet")
+
+db = DuckDBManager(_project_root / "data" / "unified")
+convs = db.query("""
+    SELECT conversation_id, source, message_count
+    FROM conversations WHERE interaction_type = 'human_ai'
+""")
+db.close()
+
+df = hierarchy.merge(convs[['conversation_id', 'source', 'message_count']], on=['conversation_id', 'source'], how='inner')
+
+print(f"{len(df)} rows, {df['conversation_id'].nunique()} conversas")
+print(f"{df['entity'].nunique()} entities, {df['sub_entity'].dropna().nunique()} subs, {df['sub_sub_entity'].dropna().nunique()} sub_subs")
+```
+
+## 1. Grafo hierárquico completo
+
+Cada nó representa um nível da taxonomia. Arestas conectam entity → sub → sub_sub.
+Tamanho dos nós proporcional ao número de conversas. Cor agrupa por entity.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: grafo-hierarquico
+#| code-summary: "Grafo hierárquico entity → sub → sub_sub"
+
+# Contar conversas por nó
+ent_counts = df.groupby('entity')['conversation_id'].nunique().to_dict()
+sub_counts = df[df['sub_entity'].notna()].groupby('sub_entity')['conversation_id'].nunique().to_dict()
+ss_counts = df[df['sub_sub_entity'].notna()].groupby('sub_sub_entity')['conversation_id'].nunique().to_dict()
+
+# Construir grafo
+G = nx.DiGraph()
+
+# Adicionar nós com atributos
+for ent in df['entity'].unique():
+    G.add_node(f"E:{ent}", level='entity', label=ent, count=ent_counts.get(ent, 0), entity=ent)
+
+for _, row in df[df['sub_entity'].notna()].drop_duplicates(['entity', 'sub_entity']).iterrows():
+    sub = row['sub_entity']
+    ent = row['entity']
+    G.add_node(f"S:{sub}", level='sub', label=sub, count=sub_counts.get(sub, 0), entity=ent)
+    G.add_edge(f"E:{ent}", f"S:{sub}")
+
+for _, row in df[df['sub_sub_entity'].notna()].drop_duplicates(['sub_entity', 'sub_sub_entity']).iterrows():
+    ss = row['sub_sub_entity']
+    sub = row['sub_entity']
+    ent = row['entity']
+    G.add_node(f"SS:{ss}", level='sub_sub', label=ss, count=ss_counts.get(ss, 0), entity=ent)
+    G.add_edge(f"S:{sub}", f"SS:{ss}")
+
+print(f"Grafo: {G.number_of_nodes()} nós, {G.number_of_edges()} arestas")
+
+# Layout: spring com separação por entity
+pos = nx.spring_layout(G, k=2.5, iterations=80, seed=42)
+
+# Cores por entity
+entity_list = sorted(df['entity'].unique())
+import plotly.express as px
+palette = (px.colors.qualitative.Set2 + px.colors.qualitative.Plotly +
+           px.colors.qualitative.Pastel + px.colors.qualitative.Dark2)
+ent_color = {e: palette[i % len(palette)] for i, e in enumerate(entity_list)}
+
+# Arestas
+edge_x, edge_y = [], []
+for u, v in G.edges():
+    x0, y0 = pos[u]
+    x1, y1 = pos[v]
+    edge_x.extend([x0, x1, None])
+    edge_y.extend([y0, y1, None])
+
+edge_trace = go.Scatter(
+    x=edge_x, y=edge_y, mode='lines',
+    line=dict(width=0.5, color='rgba(180,180,180,0.4)'),
+    hoverinfo='none',
+)
+
+# Nós por nível
+def make_node_trace(level_filter, symbol, size_mult, opacity):
+    nodes = [n for n in G.nodes() if G.nodes[n]['level'] == level_filter]
+    x = [pos[n][0] for n in nodes]
+    y = [pos[n][1] for n in nodes]
+    sizes = [max(8, min(50, G.nodes[n]['count'] * size_mult)) for n in nodes]
+    colors = [ent_color.get(G.nodes[n]['entity'], '#999') for n in nodes]
+    labels = [G.nodes[n]['label'] for n in nodes]
+    counts = [G.nodes[n]['count'] for n in nodes]
+    entities = [G.nodes[n]['entity'] for n in nodes]
+
+    text = [f"<b>{labels[i]}</b><br>{entities[i]}<br>{counts[i]} conversas" for i in range(len(nodes))]
+
+    return go.Scatter(
+        x=x, y=y, mode='markers+text',
+        marker=dict(size=sizes, color=colors, opacity=opacity,
+                    line=dict(width=1, color='white'), symbol=symbol),
+        text=labels if level_filter != 'sub_sub' else [''] * len(nodes),
+        textposition="top center",
+        textfont=dict(size=7 if level_filter == 'sub' else 9),
+        hovertext=text,
+        hoverinfo='text',
+        name={'entity': 'Entity', 'sub': 'Sub', 'sub_sub': 'Sub_sub'}[level_filter],
+    )
+
+fig = go.Figure()
+fig.add_trace(edge_trace)
+fig.add_trace(make_node_trace('sub_sub', 'circle', 0.8, 0.5))
+fig.add_trace(make_node_trace('sub', 'diamond', 1.2, 0.7))
+fig.add_trace(make_node_trace('entity', 'square', 1.5, 0.9))
+
+fig.update_layout(
+    title="Grafo hierárquico: Entity (■) → Sub (◆) → Sub_sub (●)",
+    showlegend=True,
+    height=900, width=1200,
+    xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+    yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+    plot_bgcolor='white',
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig.show()
+```
+
+:::
+
+## 2. Grafo por entity — cluster isolado
+
+Cada entity como subgrafo separado. Mostra a estrutura interna: subs e sub_subs.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: grafos-por-entity
+#| code-summary: "Subgrafos por entity (top 8 por volume)"
+
+from plotly.subplots import make_subplots
+
+top_entities = sorted(ent_counts.items(), key=lambda x: -x[1])[:8]
+top_ent_names = [e[0] for e in top_entities]
+
+fig2 = make_subplots(
+    rows=2, cols=4,
+    subplot_titles=[f"{e} ({ent_counts[e]} convs)" for e in top_ent_names],
+    horizontal_spacing=0.03, vertical_spacing=0.08,
+)
+
+for idx, ent_name in enumerate(top_ent_names):
+    row = idx // 4 + 1
+    col = idx % 4 + 1
+
+    # Subgrafo desta entity
+    ent_nodes = [n for n in G.nodes() if G.nodes[n]['entity'] == ent_name]
+    subG = G.subgraph(ent_nodes)
+
+    if subG.number_of_nodes() == 0:
+        continue
+
+    sub_pos = nx.spring_layout(subG, k=2.0, iterations=50, seed=42)
+
+    # Arestas
+    ex, ey = [], []
+    for u, v in subG.edges():
+        x0, y0 = sub_pos[u]
+        x1, y1 = sub_pos[v]
+        ex.extend([x0, x1, None])
+        ey.extend([y0, y1, None])
+
+    fig2.add_trace(go.Scatter(
+        x=ex, y=ey, mode='lines',
+        line=dict(width=0.8, color='rgba(180,180,180,0.5)'),
+        hoverinfo='none', showlegend=False,
+    ), row=row, col=col)
+
+    # Nós
+    for n in subG.nodes():
+        nd = G.nodes[n]
+        x, y = sub_pos[n]
+        level = nd['level']
+        size = max(6, min(30, nd['count'] * (1.5 if level == 'entity' else 1.0 if level == 'sub' else 0.7)))
+        symbol = {'entity': 'square', 'sub': 'diamond', 'sub_sub': 'circle'}[level]
+        color = ent_color.get(ent_name, '#999')
+
+        fig2.add_trace(go.Scatter(
+            x=[x], y=[y], mode='markers',
+            marker=dict(size=size, color=color, symbol=symbol,
+                        opacity=0.8, line=dict(width=0.5, color='white')),
+            hovertext=f"<b>{nd['label']}</b><br>{nd['count']} convs<br>[{level}]",
+            hoverinfo='text', showlegend=False,
+        ), row=row, col=col)
+
+    fig2.update_xaxes(showgrid=False, zeroline=False, showticklabels=False, row=row, col=col)
+    fig2.update_yaxes(showgrid=False, zeroline=False, showticklabels=False, row=row, col=col)
+
+fig2.update_layout(
+    title="Estrutura interna das 8 maiores entities",
+    height=700, width=1200,
+    plot_bgcolor='white',
+    margin=dict(l=10, r=10, t=60, b=10),
+)
+fig2.show()
+```
+
+:::
+
+## 3. Rede cross-plataforma — sub_subs conectados por source compartilhado
+
+Dois sub_subs são conectados se a mesma plataforma alimenta ambos. Espessura da aresta = número de plataformas compartilhadas. Revela quais classificações são cross-plataforma (comparative prompting, temas explorados em múltiplas AIs).
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: rede-cross-platform
+#| code-summary: "Rede de co-ocorrência por plataforma"
+
+from itertools import combinations
+
+# Quais sources alimentam cada sub_sub
+ss_sources = (df[df['sub_sub_entity'].notna()]
+                .groupby('sub_sub_entity')['source']
+                .apply(set).to_dict())
+
+# Filtrar sub_subs com 3+ conversas
+ss_with_volume = {ss for ss, c in ss_counts.items() if c >= 3}
+ss_sources_filtered = {ss: srcs for ss, srcs in ss_sources.items() if ss in ss_with_volume}
+
+# Criar rede de co-ocorrência
+Gc = nx.Graph()
+for ss, srcs in ss_sources_filtered.items():
+    ent = df[df['sub_sub_entity'] == ss]['entity'].iloc[0]
+    Gc.add_node(ss, count=ss_counts.get(ss, 0), n_sources=len(srcs),
+                entity=ent, sources=', '.join(sorted(srcs)))
+
+for ss1, ss2 in combinations(ss_sources_filtered.keys(), 2):
+    shared = ss_sources_filtered[ss1] & ss_sources_filtered[ss2]
+    if len(shared) >= 2:  # pelo menos 2 plataformas em comum
+        Gc.add_edge(ss1, ss2, weight=len(shared), shared=', '.join(sorted(shared)))
+
+# Remover nós isolados
+isolates = list(nx.isolates(Gc))
+Gc.remove_nodes_from(isolates)
+
+print(f"Rede cross-plataforma: {Gc.number_of_nodes()} nós, {Gc.number_of_edges()} arestas")
+print(f"({len(isolates)} nós isolados removidos — mono-plataforma ou <2 sources compartilhados)")
+
+if Gc.number_of_nodes() > 0:
+    pos_c = nx.spring_layout(Gc, k=3.0, iterations=80, seed=42)
+
+    # Arestas
+    ecx, ecy, ecolors = [], [], []
+    for u, v, d in Gc.edges(data=True):
+        x0, y0 = pos_c[u]
+        x1, y1 = pos_c[v]
+        ecx.extend([x0, x1, None])
+        ecy.extend([y0, y1, None])
+
+    edge_trace_c = go.Scatter(
+        x=ecx, y=ecy, mode='lines',
+        line=dict(width=0.5, color='rgba(180,180,180,0.3)'),
+        hoverinfo='none',
+    )
+
+    # Nós
+    nx_list = list(Gc.nodes())
+    nc_x = [pos_c[n][0] for n in nx_list]
+    nc_y = [pos_c[n][1] for n in nx_list]
+    nc_sizes = [max(8, min(40, Gc.nodes[n]['count'] * 1.5)) for n in nx_list]
+    nc_colors = [ent_color.get(Gc.nodes[n]['entity'], '#999') for n in nx_list]
+    nc_text = [f"<b>{n}</b><br>{Gc.nodes[n]['entity']}<br>{Gc.nodes[n]['count']} convs<br>{Gc.nodes[n]['n_sources']} plataformas: {Gc.nodes[n]['sources']}" for n in nx_list]
+
+    node_trace_c = go.Scatter(
+        x=nc_x, y=nc_y, mode='markers+text',
+        marker=dict(size=nc_sizes, color=nc_colors, opacity=0.75,
+                    line=dict(width=1, color='white')),
+        text=[n if Gc.nodes[n]['count'] >= 8 else '' for n in nx_list],
+        textposition="top center",
+        textfont=dict(size=7),
+        hovertext=nc_text,
+        hoverinfo='text',
+    )
+
+    fig3 = go.Figure()
+    fig3.add_trace(edge_trace_c)
+    fig3.add_trace(node_trace_c)
+
+    fig3.update_layout(
+        title=f"Rede cross-plataforma: sub_subs conectados por 2+ plataformas compartilhadas",
+        showlegend=False,
+        height=900, width=1200,
+        xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+        yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+        plot_bgcolor='white',
+        margin=dict(l=10, r=10, t=40, b=10),
+    )
+    fig3.show()
+else:
+    print("Rede vazia — nenhuma conexão cross-plataforma com 2+ sources compartilhados")
+```
+
+:::

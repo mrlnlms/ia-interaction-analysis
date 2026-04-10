@@ -1,0 +1,440 @@
+---
+title: "Timeline narrativa 2025+ — reconstrução da trajetória via conversas"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+Reconstrução da trajetória profissional e intelectual de jan/2025 em diante,
+usando datas de conversas + categorização (entity_hierarchy) como lente.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+import plotly.express as px
+from src.db import DuckDBManager
+from src.notebook_config import LABELS
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+hierarchy = pd.read_parquet(curated_dir / "entity_hierarchy.parquet")
+convs = db.query("""
+    SELECT conversation_id, source, created_at, message_count, title
+    FROM conversations
+    WHERE interaction_type = 'human_ai'
+""")
+db.close()
+
+df = hierarchy.merge(convs, on=['conversation_id', 'source'], how='inner')
+df['created_at'] = pd.to_datetime(df['created_at'])
+df['source_label'] = df['source'].map(LABELS).fillna(df['source'])
+df['best_label'] = df['sub_sub_entity'].fillna(df['sub_entity']).fillna(df['entity'])
+df = df.dropna(subset=['created_at'])
+df['week'] = df['created_at'].dt.to_period('W').apply(lambda p: p.start_time)
+df['month'] = df['created_at'].dt.to_period('M').astype(str)
+df['day'] = df['created_at'].dt.date
+
+# Filtrar 2025+
+df25 = df[df['created_at'] >= '2025-01-01'].copy()
+
+print(f"2025+: {df25['conversation_id'].nunique()} conversas, {df25['entity'].nunique()} entities")
+print(f"Periodo: {df25['created_at'].min().date()} a {df25['created_at'].max().date()}")
+```
+
+## 1. Streamgraph por sub — o que dominou cada semana
+
+Top 20 subs mais ativos. Mostra quais projetos/temas estavam ativos ao longo do tempo.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: streamgraph-sub
+#| code-summary: "Streamgraph semanal por sub (top 20)"
+
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+
+def _to_hex(c):
+    if c.startswith('rgb('):
+        parts = c.replace('rgb(','').replace(')','').split(',')
+        r, g, b = [int(p.strip()) for p in parts]
+        return f'#{r:02x}{g:02x}{b:02x}'
+    return c
+
+palette_raw = (px.colors.qualitative.Set2 + px.colors.qualitative.Plotly +
+               px.colors.qualitative.Pastel + px.colors.qualitative.Dark2)
+palette = [_to_hex(c) for c in palette_raw]
+
+# best_label = sub_sub > sub > entity (a classificação mais específica disponível)
+weekly_bl = (df25.groupby(['week', 'best_label'])['conversation_id']
+                 .nunique().reset_index(name='n'))
+
+# Top 25 por volume
+top_labels = (df25.groupby('best_label')['conversation_id']
+                  .nunique().sort_values(ascending=False).head(25).index.tolist())
+
+# Agrupar o resto como "Outros"
+weekly_bl['label_grouped'] = weekly_bl['best_label'].apply(
+    lambda x: x if x in top_labels else 'Outros')
+weekly_grouped = weekly_bl.groupby(['week', 'label_grouped'])['n'].sum().reset_index()
+
+pivot = weekly_grouped.pivot(index='week', columns='label_grouped', values='n').fillna(0)
+full_range = pd.date_range(pivot.index.min(), pivot.index.max(), freq='W-MON')
+pivot = pivot.reindex(full_range, fill_value=0)
+pivot_smooth = pivot.rolling(window=2, center=True, min_periods=1).mean()
+
+# Ordenar: Outros no fundo, resto por volume
+order = pivot.sum().sort_values(ascending=False).index.tolist()
+if 'Outros' in order:
+    order.remove('Outros')
+    order.append('Outros')
+pivot_smooth = pivot_smooth[order]
+
+color_list = [palette[i % len(palette)] if o != 'Outros' else '#D1D5DB'
+              for i, o in enumerate(order)]
+
+fig_s, ax = plt.subplots(figsize=(18, 10))
+ax.stackplot(
+    pivot_smooth.index, pivot_smooth.T.values,
+    labels=order, colors=color_list,
+    alpha=0.8, baseline='wiggle',
+)
+ax.xaxis.set_major_formatter(mdates.DateFormatter('%b\n%Y'))
+ax.xaxis.set_major_locator(mdates.MonthLocator(interval=1))
+ax.set_title('O que dominou cada semana — classificação mais específica, top 25 (2025+)', fontsize=14, fontweight='bold')
+ax.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+ax.spines['left'].set_visible(False)
+ax.tick_params(left=False)
+ax.set_yticks([])
+
+# Annotations: linha vertical + label onde cada sub aparece pela primeira vez
+# Detectar primeira semana com atividade pra cada label
+first_appearance = {}
+for label in order:
+    if label == 'Outros':
+        continue
+    series = pivot_smooth[label]
+    active = series[series > 0.1]
+    if not active.empty:
+        first_appearance[label] = active.index[0]
+
+# Distribuir labels alternando alturas pra nao sobrepor
+y_min, y_max = ax.get_ylim()
+y_range = y_max - y_min
+positions = sorted(first_appearance.items(), key=lambda x: x[1])
+
+# Mapa de cor por label
+label_to_color = {o: color_list[i] for i, o in enumerate(order)}
+
+for idx, (label, first_date) in enumerate(positions):
+    color = label_to_color.get(label, '#666')
+    # Linha vertical tracejada
+    ax.axvline(x=first_date, color=color, linestyle='--', linewidth=0.8, alpha=0.6)
+    # Label no topo, alternando alturas pra nao empilhar
+    y_offset = y_max + y_range * 0.02 + (idx % 4) * y_range * 0.045
+    ax.text(
+        first_date, y_offset, label,
+        fontsize=5.5, fontweight='bold', color=color,
+        rotation=45, ha='left', va='bottom',
+        bbox=dict(boxstyle='round,pad=0.15', facecolor='white', alpha=0.8, edgecolor=color, linewidth=0.5),
+    )
+
+# Expandir ylim pra caber as annotations
+ax.set_ylim(y_min, y_max + y_range * 0.25)
+
+plt.tight_layout()
+plt.show()
+```
+
+:::
+
+## 2. Stacked area por sub — volume acumulado
+
+Mesma informação, baseline zero pra ver volume total.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: stacked-sub
+#| code-summary: "Stacked area semanal por sub/sub_sub"
+
+fig_a, ax2 = plt.subplots(figsize=(18, 7))
+ax2.stackplot(
+    pivot_smooth.index, pivot_smooth.T.values,
+    labels=order, colors=color_list,
+    alpha=0.8, baseline='zero',
+)
+ax2.xaxis.set_major_formatter(mdates.DateFormatter('%b\n%Y'))
+ax2.xaxis.set_major_locator(mdates.MonthLocator(interval=1))
+ax2.set_ylabel('Conversas por semana')
+ax2.set_title('Volume acumulado — classificação mais específica, top 25 (2025+)', fontsize=14, fontweight='bold')
+ax2.legend(loc='upper left', framealpha=0.9, fontsize=6, ncol=3)
+ax2.set_xlim(pivot_smooth.index.min(), pivot_smooth.index.max())
+ax2.spines['top'].set_visible(False)
+ax2.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.show()
+```
+
+:::
+
+## 3. Detecção de episódios — sprints de atividade intensa
+
+Um "episódio" é um cluster de atividade: 3+ conversas sobre o mesmo sub (ou sub_sub)
+numa janela de 7 dias. Identifica sprints, deep dives, entregas.
+
+```{python}
+#| label: detect-episodes
+#| code-summary: "Detectar episódios de atividade intensa"
+
+# Agrupar por (sub_entity, dia)
+sub_daily = (df25[df25['sub_entity'].notna()]
+               .groupby(['entity', 'sub_entity', 'day'])
+               .agg(n=('conversation_id', 'nunique'),
+                    msgs=('message_count', 'sum'),
+                    sources=('source_label', lambda x: ', '.join(sorted(set(x)))),
+                    titles=('title', lambda x: ' | '.join([t for t in x.head(3) if pd.notna(t)])))
+               .reset_index())
+sub_daily['day'] = pd.to_datetime(sub_daily['day'])
+
+# Detectar episódios: janela rolling de 7 dias com 3+ convs
+episodes = []
+for (ent, sub), group in sub_daily.groupby(['entity', 'sub_entity']):
+    group = group.sort_values('day')
+    if len(group) < 2:
+        continue
+
+    # Sliding window: pra cada dia, soma convs nos 7 dias seguintes
+    for i, row in group.iterrows():
+        window = group[(group['day'] >= row['day']) &
+                       (group['day'] <= row['day'] + pd.Timedelta(days=7))]
+        total_convs = window['n'].sum()
+        total_msgs = window['msgs'].sum()
+        if total_convs >= 3:
+            episodes.append({
+                'entity': ent,
+                'sub': sub,
+                'start': window['day'].min(),
+                'end': window['day'].max(),
+                'days': (window['day'].max() - window['day'].min()).days + 1,
+                'convs': total_convs,
+                'msgs': total_msgs,
+                'sources': ', '.join(sorted(set(
+                    s.strip() for row_src in window['sources'] for s in row_src.split(',')
+                ))),
+                'sample_titles': window['titles'].iloc[0][:100],
+            })
+
+if episodes:
+    ep_df = pd.DataFrame(episodes)
+    # Dedup: manter o episódio mais longo quando há sobreposição
+    ep_df = ep_df.sort_values(['entity', 'sub', 'start', 'convs'], ascending=[True, True, True, False])
+    ep_df = ep_df.drop_duplicates(subset=['entity', 'sub', 'start'])
+    # Remover sobreposições: se um episódio começa antes do anterior terminar, manter o maior
+    deduped = []
+    for (ent, sub), grp in ep_df.groupby(['entity', 'sub']):
+        grp = grp.sort_values('start')
+        last_end = pd.Timestamp.min
+        for _, row in grp.iterrows():
+            if row['start'] > last_end:
+                deduped.append(row)
+                last_end = row['end']
+            elif row['convs'] > deduped[-1]['convs']:
+                deduped[-1] = row
+                last_end = row['end']
+    ep_df = pd.DataFrame(deduped)
+
+    print(f"Episódios detectados: {len(ep_df)}")
+    print(f"\nTop 20 por volume de mensagens:")
+    top_ep = ep_df.nlargest(20, 'msgs')[['entity', 'sub', 'start', 'end', 'days', 'convs', 'msgs', 'sources']]
+    top_ep['start'] = top_ep['start'].dt.strftime('%d/%b/%Y')
+    top_ep['end'] = top_ep['end'].dt.strftime('%d/%b/%Y')
+    display(top_ep.style.hide(axis='index'))
+```
+
+## 4. Timeline de episódios — Gantt com intensidade
+
+Cada barra é um episódio. Posição vertical = sub. Cor = entity. Largura = duração.
+Opacidade = intensidade (msgs/dia).
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: gantt-episodes
+#| code-summary: "Gantt de episódios por sub"
+
+if episodes and len(ep_df) > 0:
+    # Filtrar episódios com 5+ msgs pra não poluir
+    ep_plot = ep_df[ep_df['msgs'] >= 10].copy()
+    ep_plot = ep_plot.sort_values(['entity', 'start'])
+
+    # Cor por entity
+    entity_list = sorted(ep_plot['entity'].unique())
+    ent_palette = {e: px.colors.qualitative.Set2[i % len(px.colors.qualitative.Set2)]
+                   for i, e in enumerate(entity_list)}
+
+    fig_g = go.Figure()
+
+    # Ordenar subs por entity + data inicio
+    sub_order = (ep_plot.groupby(['entity', 'sub'])['start']
+                        .min().reset_index()
+                        .sort_values(['entity', 'start'])['sub'].tolist())
+
+    for _, row in ep_plot.iterrows():
+        fig_g.add_trace(go.Bar(
+            x=[max(1, row['days'])],
+            y=[row['sub']],
+            base=[row['start']],
+            orientation='h',
+            marker=dict(
+                color=ent_palette.get(row['entity'], '#999'),
+                opacity=min(1.0, 0.3 + row['msgs'] / 500),
+            ),
+            hovertext=f"<b>{row['sub']}</b><br>{row['entity']}<br>"
+                      f"{row['start'].strftime('%d/%b')}–{row['end'].strftime('%d/%b/%Y')}<br>"
+                      f"{row['convs']} convs, {row['msgs']} msgs<br>{row['sources']}",
+            hoverinfo='text',
+            showlegend=False,
+            width=0.7,
+        ))
+
+    # Marcos conceituais
+    marcos = [
+        ("2025-05-22", "Plugin TAG v1.0"),
+        ("2025-05-26", "Quantitização"),
+        ("2025-06-05", "Foundations.md"),
+        ("2025-10-01", "Onboarding Smiles"),
+        ("2026-02-01", "Claude Code"),
+        ("2026-03-26", "AI Interaction Analysis"),
+    ]
+    for dt_str, label in marcos:
+        dt = pd.Timestamp(dt_str)
+        fig_g.add_vline(x=dt, line_dash="dot", line_color="rgba(220,38,38,0.4)", line_width=1)
+        fig_g.add_annotation(
+            x=dt, y=1.02, yref="paper",
+            text=label, showarrow=False,
+            font=dict(size=8, color="rgba(220,38,38,0.7)"),
+            textangle=-45, xanchor="left",
+        )
+
+    fig_g.update_yaxes(
+        title="", categoryorder="array",
+        categoryarray=list(reversed(sub_order)),
+    )
+    fig_g.update_xaxes(title="")
+    fig_g.update_layout(
+        title=f"Episódios de atividade intensa — {len(ep_plot)} episódios com 10+ msgs",
+        height=max(600, len(sub_order) * 22),
+        margin=dict(l=10, r=10, t=60, b=10),
+        plot_bgcolor='rgba(245,245,245,0.3)',
+        barmode='overlay',
+        font_size=8,
+    )
+    fig_g.show()
+```
+
+:::
+
+## 5. Mapa mensal — heatmap entity × mês
+
+Intensidade de atividade por entity por mês. Mostra transições: quando uma frente
+ganhou ou perdeu força.
+
+::: {.column-screen-inset}
+
+```{python}
+#| label: heatmap-entity-month
+#| code-summary: "Heatmap entity × mês"
+
+monthly = (df25.groupby(['entity', 'month'])['conversation_id']
+               .nunique().reset_index(name='n'))
+
+# Pivot
+heat = monthly.pivot(index='entity', columns='month', values='n').fillna(0)
+
+# Ordenar entities pelo mês de pico
+peak_month = heat.idxmax(axis=1)
+heat = heat.loc[heat.sum(axis=1).sort_values(ascending=False).index]
+
+fig_h = go.Figure(go.Heatmap(
+    z=heat.values,
+    x=heat.columns,
+    y=heat.index,
+    colorscale='Greens',
+    hovertemplate='%{y}<br>%{x}<br>%{z} conversas<extra></extra>',
+))
+
+fig_h.update_layout(
+    title='Intensidade de atividade: entity × mês (2025+)',
+    height=max(400, len(heat) * 35),
+    margin=dict(l=10, r=10, t=40, b=10),
+    xaxis=dict(side='top'),
+    font_size=9,
+)
+fig_h.show()
+```
+
+:::
+
+## 6. Narrativa inferida — o que os dados contam
+
+Reconstrução automática: pra cada mês, quais foram as entities e subs dominantes,
+com que intensidade, em quais plataformas.
+
+```{python}
+#| label: narrativa
+#| code-summary: "Narrativa mensal automática"
+
+months = sorted(df25['month'].unique())
+
+for m in months:
+    mdata = df25[df25['month'] == m]
+    n_convs = mdata['conversation_id'].nunique()
+    n_msgs = mdata['message_count'].sum()
+    sources = sorted(mdata['source_label'].unique())
+
+    # Top entities
+    top_ent = (mdata.groupby('entity')['conversation_id']
+                    .nunique().sort_values(ascending=False).head(3))
+
+    # Top subs
+    top_sub = (mdata[mdata['sub_entity'].notna()]
+                    .groupby(['entity', 'sub_entity'])['conversation_id']
+                    .nunique().sort_values(ascending=False).head(5))
+
+    print(f"\n{'='*70}")
+    print(f"  {m} — {n_convs} conversas, {n_msgs:,} msgs")
+    print(f"  Plataformas: {', '.join(sources)}")
+    print(f"  Entities dominantes:")
+    for ent, n in top_ent.items():
+        pct = n / n_convs * 100
+        print(f"    {ent}: {n} convs ({pct:.0f}%)")
+    print(f"  Subs mais ativos:")
+    for (ent, sub), n in top_sub.items():
+        print(f"    {ent} > {sub}: {n} convs")
+```
