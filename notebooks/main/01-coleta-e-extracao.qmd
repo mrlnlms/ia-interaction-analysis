@@ -36,9 +36,66 @@ RAW = _project_root / "data" / "raw"
 
 ## Contexto
 
-Este projeto analisa ~3 anos de conversas com inteligências artificiais — uma pessoa, múltiplas plataformas, ~5.000 conversas. A gênese, motivações e enquadramento teórico estão documentados no notebook anterior (`00-genese`).
+Este é um estudo longitudinal N=1 de interação humano-AI. Uma única pessoa, múltiplas plataformas, ~3 anos de conversas. O dataset cobre de dezembro de 2022 (primeiros chats com ChatGPT) a março de 2026, totalizando ~5.000 conversas em 13 fontes diferentes.
 
-Este notebook documenta o primeiro desafio prático do projeto: **como obter os dados de cada plataforma**.
+## Motivação
+
+O projeto nasceu da convergência de coisas que foram se acumulando ao longo de meses.
+
+**Uma infraestrutura mental.** Entre outubro e dezembro de 2025, um projeto paralelo de análise de conversas de WhatsApp — pipeline Python + Quarto pra tratar mensagens 1-a-1 — montou o repertório técnico e plantou a ideia de que *conversa é um dado analisável*.
+
+**Uma inspiração concreta.** Em fevereiro de 2026, o recurso `/insights` do Claude Code mostrou que era possível olhar pro próprio histórico de uso e extrair padrões. A reação foi imediata — e rastreável nos dados: em 25 de fevereiro, um rascunho de post pro LinkedIn sobre o `/insights` foi enviado a 6 plataformas diferentes (Claude.ai, ChatGPT, Qwen, DeepSeek, Gemini e Perplexity) pedindo feedback sobre o texto. Sem saber, isso já era um episódio de **comparative prompting** — o mesmo input distribuído por múltiplas AIs — que viria a se tornar um dos padrões analíticos do projeto.
+
+A pergunta que ficou: *"se o Claude Code consegue fazer isso com o histórico dele, imagina se eu pudesse fazer pra todas as plataformas?"*
+
+**E de quebra, SQL.** No primeiro dia do projeto, ao definir a stack, o próprio Claude Code sugeriu DuckDB — até então desconhecido. A possibilidade de ter uma base real pra praticar queries SQL entrou como motivação secundária que acabou virando estrutura central do pipeline.
+
+A primeira sessão de trabalho foi em 26 de março de 2026. A primeira mensagem: *"Este será um projeto de análise da interação entre eu e inteligência artificial ao longo do tempo. (...) São MUITOS DADOS."*
+
+## Objetivo e enquadramento
+
+O objetivo inicial era exploratório: consolidar todo o histórico de interação com AIs num lugar só e ver o que emerge. Sem hipótese prévia, sem framework — pura curiosidade sobre o que ~3 anos de conversas revelariam.
+
+O enquadramento acadêmico não precedeu o projeto — **foi co-construído entre o pesquisador e as AIs ao longo dos primeiros dois dias**.
+
+### Dia 1: a intuição hesitante (26/mar)
+
+Na primeira sessão do projeto (`golden-sprouting-clock`, Claude Code), o pesquisador abriu com:
+
+> *"Este será um projeto de análise da interação entre eu e inteligência artificial ao longo do tempo. Quase que um estudo, **longitudinal seria correto dizer?**"*
+
+A hesitação é significativa — não havia vocabulário prévio, apenas a intuição de que acompanhar mudança ao longo do tempo era relevante. O Claude Code validou:
+
+> *"Um estudo longitudinal é exatamente o termo certo — você está analisando a evolução da interação humano-IA ao longo do tempo, com dados reais e pessoais."*
+
+Na mesma sessão, quando perguntado sobre o objetivo:
+
+> *"O objetivo é praticar mais técnicas de data science. (...) É algo exploratório mesmo. Confesso que não conheço projetos de análise assim... tirei da minha cabeça mesmo só pelo volume de dados."*
+
+Ainda na mesma sessão, o Claude Code pesquisou fundamentação teórica — Conversation Analysis (Sacks, Schegloff, Jefferson), Human-AI Interaction (Morris, Liao, Amershi), designs longitudinais e mixed-methods — e compilou o primeiro rascunho da fundamentação teórica do projeto. O design da pesquisa e a infraestrutura técnica nasceram na mesma conversa.
+
+### Dia 2: a formulação cristaliza (27/mar)
+
+No dia seguinte, uma sessão de Claude Code (`dazzling-napping-tiger`) consolidou:
+
+> *"Um estudo autoetnográfico quantitativo da sua própria interação com AIs. N=1, longitudinal (~2 anos), multi-plataforma (6+ ferramentas), com ~172k mensagens."*
+
+E avaliou: *"Já vi algo parecido? Não nessa escala e abordagem."*
+
+No mesmo dia, uma conversa dedicada no Claude.ai (*"Estudo autoetnográfico longitudinal sobre interação humano-IA"*) aprofundou o enquadramento. O pesquisador trouxe a síntese de que o projeto era "um híbrido entre quatro coisas":
+
+> 1. **Personal informatics / Quantified Self** — instrumentar a própria vida digital e transformar uso cotidiano em dado analisável
+> 2. **Autoetnografia digital** — o pesquisador é também o sujeito observado, interpretando a própria relação com as IAs ao longo do tempo
+> 3. **Estudo longitudinal N=1** — acompanhar mudança ao longo de quase 2 anos, não tirar um retrato pontual
+> 4. **Conversation Analysis** — estudo da organização de turnos, reparos e sequências em interação
+
+O Claude.ai devolveu: *"o que você não tem é nomenclatura formalizada. A intuição teórica já está no projeto"* — e mapeou as intuições pra teorias existentes: Gênese Instrumental (Rabardel, 1995), Autobiographical Design (Neustaedter & Sengers, 2012), autotechnography (Wakkary/Desjardins).
+
+### O que isso significa
+
+A frase *"estudo longitudinal N=1 de interação humano-AI"* não existia pronta — foi montada em 48 horas de diálogo entre o pesquisador e múltiplas AIs. O pesquisador trouxe a intuição e o volume de dados; as AIs trouxeram vocabulário, referências e validação.
+
+Há uma recursividade aqui que vale registrar: o enquadramento teórico do estudo sobre interação humano-AI foi ele próprio construído *por meio de* interação humano-AI. O objeto de estudo contém a gênese do estudo. A fundamentação teórica completa está em `docs/research/fundamentacao-teorica.md`.
 
 ## O desafio
 
