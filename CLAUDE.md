@@ -109,6 +109,8 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 - **Gemini export setup:** `docs/research/gemini-export-setup.md`
 - **Data profiling + enrichment:** `docs/research/data-profiling-enrichment.md` — registro de processo (title, model, account, mode)
 - **Project enrichment:** `docs/research/project-enrichment-process.md` — registro de processo (project_group, 34 groups cross-plataforma)
+- **Metodologia categorização:** `docs/research/metodologia-categorizacao-granularidade-assimetrica.md` — granularidade assimétrica, Sankey como método, dimensão autoetnográfica, inversão pragmática
+- **Série canônica (em construção):** `notebooks/main/` — notebooks que substituirão progressivamente docs estáticos. Briefing pra continuar: `notebooks/main/BRIEFING-genese-notebook.md`. Decisões de design: `notebooks/main/01-coleta-e-extracao-v2-draft.md`. Ver também seção no backlog.
 
 ## Notebooks (notebooks/)
 
