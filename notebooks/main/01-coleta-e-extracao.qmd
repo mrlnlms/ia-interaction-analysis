@@ -1,0 +1,617 @@
+---
+title: "01 — Coleta e Extração"
+subtitle: "De onde vêm os dados e como foram obtidos"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    embed-resources: true
+    theme: cosmo
+    code-fold: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from IPython.display import Markdown
+from src.db import DuckDBManager
+
+db = DuckDBManager(str(_project_root / "data" / "unified"))
+RAW = _project_root / "data" / "raw"
+```
+
+## Contexto
+
+Este projeto analisa ~3 anos de conversas com inteligências artificiais — uma pessoa, múltiplas plataformas, ~5.000 conversas. A gênese, motivações e enquadramento teórico estão documentados no notebook anterior (`00-genese`).
+
+Este notebook documenta o primeiro desafio prático do projeto: **como obter os dados de cada plataforma**.
+
+## O desafio
+
+Cada plataforma de AI armazena e exporta conversas de um jeito diferente. Não existe padrão. O ChatGPT exporta um JSON gigante com todas as conversas juntas. O Claude.ai exporta outro JSON, com estrutura completamente diferente. O Gemini nem tem export nativo — os dados precisaram ser extraídos do navegador. O NotebookLM exigiu engenharia reversa via Playwright.
+
+Algumas plataformas facilitam. Outras dificultam ativamente. E duas fontes foram perdidas pra sempre.
+
+O primeiro passo do projeto foi resolver esse problema: coletar tudo, entender cada formato, e construir um pipeline que traduza 13 formatos proprietários numa base única.
+
+## Cronologia da coleta
+
+O processo de obter os dados não foi instantâneo. Entre a ideia e a base unificada, foram semanas de tentativas, frustrações e engenharia:
+
+```{mermaid}
+%%| fig-width: 9
+timeline
+    title Da ideia à base unificada
+    section Sementes
+        13/fev : Primeiro uso do /insights
+        25/fev : Post LinkedIn sobre /insights
+               : Rascunho enviado a 6 AIs
+    section Precursores
+        8/mar : Backup do perfil no Perplexity e Qwen
+              : "Me entregue TUDO que puder"
+    section Projeto nasce
+        26/mar : Primeira sessão — brainstorm, spec, scaffold
+               : Pergunta ao Gemini "como baixar meus chats?"
+               : DuckDB sugerido pelo Claude Code
+    section Sprint de coleta
+        27/mar : Pesquisa como exportar Gemini
+               : Frustração com OpenAI — Reddit, jurídico
+        28/mar : Parser Perplexity, inventário NotebookLM
+        29/mar : "O GPT mandou os dados!"
+               : Organização dos raws, parsers
+        30/mar : Pipeline completo — merge, code review
+```
+
+Alguns momentos dessa cronologia merecem destaque por revelarem algo sobre o ecossistema de dados das plataformas:
+
+**8 de março** — duas semanas antes do projeto existir, o pesquisador já estava tentando extrair dados dos seus perfis. No Perplexity e no Qwen, a abordagem foi pedir à própria AI: *"Estou fazendo um BACKUP COMPLETO do meu perfil para fins de arquivamento. Quero que você extraia e me entregue o MAIOR VOLUME POSSÍVEL de informações."* O comportamento precursor é significativo: a vontade de preservar os dados já existia antes de virar projeto.
+
+**25 de fevereiro** — o post sobre `/insights` foi refinado em conversa com 6 AIs diferentes. Uma delas (Claude.ai) registrou: *"nas redes sociais em geral, mas em específico o LinkedIn, só se fala de IA pra lá e pra cá... ok, mas não vi ninguém comentando sobre isso dos insights."* A percepção de que ninguém estava olhando pro próprio histórico de uso foi parte do gatilho.
+
+**27 de março** — a frustração com a OpenAI é documentada no próprio dataset. Uma conversa no ChatGPT: *"Que lixo de plataforma que não consigo fazer download das minhas conversas aqui!"* seguida de *"tive que entrar em contato com o jurídico porque fazem 6 semanas que impossibilitam o export"*. No mesmo dia, uma sessão de Claude Code compartilha um post do Reddit sobre exports quebrados desde fevereiro. A extensão Chrome GPT2Claude foi o workaround que desbloqueou os dados.
+
+**29 de março** — *"O GPT mandou os dados!"* — após semanas de espera, o export oficial finalmente chegou. Mas sem as conversas — apenas arquivos e imagens. O pipeline já estava rodando com os dados da extensão Chrome.
+
+## Mapa das fontes
+
+```{mermaid}
+%%| fig-width: 9
+flowchart TB
+    subgraph web["Plataformas Web (7 fontes)"]
+        direction LR
+        subgraph export_direto["Export direto"]
+            CHATGPT["ChatGPT\n(extensão Chrome\n+ export OpenAI)"]
+            CLAUDE["Claude.ai\n(export nativo\n× 2 snapshots)"]
+            DEEPSEEK["DeepSeek\n(export JSON)"]
+            QWEN["Qwen\n(export JSON)"]
+            PERPLEXITY["Perplexity\n(export JSON)"]
+        end
+        subgraph engenharia["Engenharia reversa"]
+            GEMINI["Gemini\n(scraper Playwright\n+ MyActivity)"]
+            NOTEBOOKLM["NotebookLM\n(inventário manual\n+ Playwright)"]
+        end
+    end
+
+    subgraph cli["CLIs de Desenvolvimento (3 fontes)"]
+        direction LR
+        CC["Claude Code\n(~/.claude JSONL)"]
+        CODEX["Codex\n(~/.codex JSONL)"]
+        GCLI["Gemini CLI\n(~/.gemini JSON)"]
+    end
+
+    subgraph manual["Saves Manuais (3 fontes)"]
+        direction LR
+        CLIP["Clippings Obsidian\n(MD + YAML)"]
+        COPY["Copypaste Web\n(TXT bruto)"]
+        TERM["Terminal Claude Code\n(TXT terminal)"]
+    end
+
+    subgraph perdidos["Dados Perdidos"]
+        direction LR
+        COPILOT["Copilot/Bing\n(retenção 90 dias)"]
+        CURSOR["Cursor IDE\n(sessões perdidas)"]
+    end
+
+    style perdidos fill:#fee,stroke:#c33
+    style export_direto fill:#e8f5e9,stroke:#4caf50
+    style engenharia fill:#fff3e0,stroke:#ff9800
+    style cli fill:#e3f2fd,stroke:#2196f3
+    style manual fill:#f3e5f5,stroke:#9c27b0
+```
+
+## Volume bruto
+
+```{python}
+#| label: volume-raw
+#| code-summary: "Calcula tamanho de cada pasta em data/raw/"
+
+import os
+
+def dir_size(path):
+    total = 0
+    if not path.exists():
+        return 0
+    for f in path.rglob("*"):
+        if f.is_file():
+            total += f.stat().st_size
+    return total
+
+def file_count(path, pattern="*"):
+    if not path.exists():
+        return 0
+    return sum(1 for f in path.rglob(pattern) if f.is_file())
+
+raw_dirs = [
+    ("ChatGPT", "ChatGPT Data Mar 27 2026", "JSON (extensão Chrome + export OpenAI)", "Export direto"),
+    ("Claude.ai", "Claude Data Mar 26 2026", "JSON (export nativo × 2)", "Export direto"),
+    ("Claude.ai (2º snapshot)", "Claude Data Mar 30 2026", "JSON (export nativo)", "Export direto"),
+    ("DeepSeek", "DeepSeek Data Mar 27 2026", "JSON (export direto)", "Export direto"),
+    ("Qwen", "Qwen Data March 26", "JSON (export direto)", "Export direto"),
+    ("Perplexity", "Perplexity Data", "JSON (export direto)", "Export direto"),
+    ("Gemini", "Gemini Data", "JSON (scraper Playwright)", "Engenharia reversa"),
+    ("NotebookLM", "NotebookLM Data", "MD + JSON (inventário + Playwright)", "Engenharia reversa"),
+    ("Claude Code", "Claude Code Data", "JSONL (cópia incremental)", "CLI"),
+    ("Codex", "Codex Data", "JSONL (cópia incremental)", "CLI"),
+    ("Gemini CLI", "Gemini CLI Data", "JSON (cópia incremental)", "CLI"),
+    ("Manual Saves", "Manual Saves", "MD + TXT (resgatados do filesystem)", "Manual"),
+]
+
+rows = []
+for nome, pasta, formato, tipo in raw_dirs:
+    path = RAW / pasta
+    size = dir_size(path)
+    files = file_count(path)
+    size_str = f"{size / 1e9:.1f} GB" if size > 1e9 else f"{size / 1e6:.0f} MB" if size > 1e6 else f"{size / 1e3:.0f} KB"
+    rows.append({
+        "Fonte": nome,
+        "Método": tipo,
+        "Formato original": formato,
+        "Arquivos": files,
+        "Tamanho": size_str,
+        "_bytes": size,
+    })
+
+df_raw = pd.DataFrame(rows).sort_values("_bytes", ascending=False)
+total_str = f"{df_raw['_bytes'].sum() / 1e9:.1f} GB"
+
+(df_raw[["Fonte", "Método", "Formato original", "Arquivos", "Tamanho"]]
+    .style
+    .hide(axis="index")
+    .set_caption(f"Dados brutos em data/raw/ — total: {total_str}")
+)
+```
+
+## Fonte por fonte
+
+### Plataformas web
+
+#### ChatGPT — duas fontes complementares
+
+A fonte mais antiga e mais volumosa do dataset. Cobre desde dezembro de 2022 — os primeiros dias de uso do ChatGPT.
+
+A coleta exigiu duas fontes complementares porque o export oficial da OpenAI, paradoxalmente, *não inclui as conversas*:
+
+**Fonte principal:** extensão Chrome [GPT2Claude Migration Kit](https://chromewebstore.google.com/detail/gpt2claude-migration-kit/) (v2.7, open-source). Exporta todas as conversas em JSON flat (format_version 7) com mensagens já em lista linear, timestamps mistos (unix float e ISO string), e roles user/assistant/tool.
+
+**Fonte secundária:** export oficial da OpenAI via email. Traz arquivos uploadados (1.133 arquivos, 248 MB), 17 gerações DALL-E (9 linkadas a conversas), e dados financeiros — mas zero conversas.
+
+**O que o parser resolve:**
+
+- Tool messages (role=tool) são coladas na mensagem do assistente seguinte — o ChatGPT usa isso quando faz buscas web, executa código, ou usa plugins
+- Detecção automática de modo "research" quando o modelo faz buscas
+- 8 conversas sintéticas criadas pra preservar imagens DALL-E cujas conversas originais foram perdidas no export
+- 48 projetos nativos do ChatGPT extraídos com linkagem de 1.042 conversas
+- Branches e alternatives (edits/regenerações do usuário) preservados nos metadados
+
+```{python}
+#| label: chatgpt-nums
+#| code-summary: "Números ChatGPT"
+
+chatgpt = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        (SELECT COUNT(*) FROM messages WHERE source = 'chatgpt') as mensagens,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations
+    WHERE source = 'chatgpt'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {chatgpt['conversas']:,} conversas, {chatgpt['mensagens']:,} mensagens ({chatgpt['desde']} → {chatgpt['ate']}). 20 modelos diferentes, 48 projetos nativos.")
+```
+
+**Lacunas:**
+
+- Gap de mai-out/2025 no export da extensão Chrome (parcialmente compensado por 18 clippings Obsidian salvos manualmente)
+- Conversas em voice mode aparecem como sequência de placeholders `[🖼 image]` sem texto — parser não captura
+- Viés de sobrevivência: conversas "rápidas" foram deletadas ao longo do tempo — o que sobreviveu tende a ser profissional/intelectual
+
+**Achado etnográfico:** o export oficial da OpenAI esconde 87% dos dados úteis. Após 6 semanas de pedidos (incluindo contato com o jurídico), o export chegou — sem nenhuma conversa. Sem a extensão Chrome de terceiros, o pesquisador teria acesso apenas a arquivos e imagens. O contraste é gritante: a Anthropic entrega tudo em dois cliques, a OpenAI transforma portabilidade de dados numa corrida de obstáculos.
+
+#### Claude.ai — dois snapshots com merge
+
+Export nativo pela plataforma Anthropic — o mais direto entre as fontes web. Dois snapshots (26 e 30 de março de 2026) pra capturar conversas criadas entre os dois exports.
+
+**Formato:** lista de conversas, cada uma com lista de mensagens (não árvore). Content é uma lista de blocos tipados (`text`, `tool_use`, `tool_result`, `token_budget`). Roles: `human`/`assistant`.
+
+**O que o parser resolve:**
+
+- Junta blocos de conteúdo (texto, código, imagens) em string única preservando tipos
+- Merge dos dois snapshots com deduplicação — conversas que existem nos dois são atualizadas com metadados mais recentes
+- 82 projetos extraídos de `projects.json` com nome, descrição, system prompts e documentos anexados
+- 385 conversas linkadas a 72 projetos
+- Attachments com `extracted_content` (conteúdo do arquivo inline) e files com `file_name` preservados
+
+```{python}
+#| label: claude-nums
+#| code-summary: "Números Claude.ai"
+
+claude = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        (SELECT COUNT(*) FROM messages WHERE source = 'claude_ai') as mensagens,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations
+    WHERE source = 'claude_ai'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {claude['conversas']:,} conversas, {claude['mensagens']:,} mensagens ({claude['desde']} → {claude['ate']}). 82 projetos, 385 conversas linkadas.")
+```
+
+**Lacuna principal:** o export da Anthropic não inclui o modelo usado por mensagem — campo `model` é None em todas as 25k mensagens.
+
+#### DeepSeek — árvore de mensagens
+
+Export direto em JSON. A particularidade é a **estrutura de árvore**: cada mensagem tem `parent` e `children`, com roles codificados como `REQUEST`/`RESPONSE` dentro de `fragments[].type`.
+
+**O que o parser resolve:**
+
+- Reconstrução da sequência linear a partir da árvore — tree traversal pra extrair a ordem correta
+- Fragmentos duplicados que sobrescreviam anteriores: corrigido pra concatenar com `\n\n`
+- Normalização de timezone (+08:00 → UTC)
+- Attachments em 44 mensagens (PDFs, CSVs, imagens) referenciados mas não extraídos
+
+```{python}
+#| label: deepseek-nums
+#| code-summary: "Números DeepSeek"
+
+ds = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        (SELECT COUNT(*) FROM messages WHERE source = 'deepseek') as mensagens,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations WHERE source = 'deepseek'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {ds['conversas']:,} conversas, {ds['mensagens']:,} mensagens ({ds['desde']} → {ds['ate']}). Modelo sempre `deepseek-chat`.")
+```
+
+#### Qwen — árvore com tokens nativos
+
+Similar ao DeepSeek na estrutura de árvore (`parentId`/`childrenIds`), mas com metadados mais ricos. Timestamps unix por mensagem, 9 modelos diferentes, e contadores de tokens embutidos que o parser ainda não extrai.
+
+**O que o parser resolve:**
+
+- Navegação da árvore via `parentId`/`childrenIds`
+- Conteúdo real está em `content_list[].content` (não no campo `content` que vem vazio no assistant)
+- Separação de fases: `thinking_summary` e `answer` dentro de `content_list`
+- Detecção de múltiplas raízes numa mesma conversa (dado malformado) com log de aviso
+
+**Dados ricos não extraídos (ainda):** token counts nativos por mensagem (`input_tokens`, `output_tokens`, `reasoning_tokens`), campo `reasoning_content` separado, flag de edição de mensagem.
+
+```{python}
+#| label: qwen-nums
+#| code-summary: "Números Qwen"
+
+qw = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        (SELECT COUNT(*) FROM messages WHERE source = 'qwen') as mensagens,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations WHERE source = 'qwen'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {qw['conversas']:,} conversas, {qw['mensagens']:,} mensagens ({qw['desde']} → {qw['ate']}). 9 modelos diferentes.")
+```
+
+#### Perplexity — scraper + API sem timestamps
+
+Perplexity não é um chat convencional — é uma ferramenta de busca com modos diferentes (copilot, research, concise). O export veio de um scraper Playwright customizado (baseado em simwai/perplexity-ai-export) que combina metadados da API REST com mensagens extraídas do DOM.
+
+**O que o parser resolve:**
+
+- Mensagens vêm do DOM scraping (`{role, text}`) enquanto metadados vêm da API (`uuid`, `slug`, `title`, `mode`, `display_model`, `search_focus`)
+- `last_query_datetime` é a única data disponível — propagada pra todas as mensagens do thread
+
+**Limitação crítica:** sem timestamps individuais por mensagem. Não confiar pra análise temporal por mensagem — só por thread.
+
+```{python}
+#| label: perplexity-nums
+#| code-summary: "Números Perplexity"
+
+pp = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        (SELECT COUNT(*) FROM messages WHERE source = 'perplexity') as mensagens,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations WHERE source = 'perplexity'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {pp['conversas']:,} conversas, {pp['mensagens']:,} mensagens ({pp['desde']} → {pp['ate']}). Modos: copilot, research, concise.")
+```
+
+#### Gemini — duas fontes cruzadas, sem export nativo
+
+No dia em que o projeto nasceu (26/mar), a primeira ação de coleta foi perguntar ao próprio Gemini: *"Como faço para baixar os chats das sessões aqui do Gemini?"*. A resposta confirmou: não tem botão de export. Os dados exigiram **engenharia reversa** combinando duas fontes:
+
+1. **Scraper Playwright** (`scripts/gemini-export.py`) — navega em cada conversa via DOM, extrai texto de user e model. Sem timestamps no DOM.
+2. **Google Takeout MyActivity** — HTML com timestamps exatos por prompt. Cruzamento por fuzzy match do texto do prompt.
+
+Duas contas (pessoal e trabalho), com 171 imagens de attachments copiadas manualmente.
+
+**O que o parser resolve:**
+
+- Cruzamento scraper × MyActivity: 344/349 turnos com timestamp matched (98.6%)
+- Prefixo `{account}_` nos IDs pra evitar colisão entre contas
+- 5 conversas sem nenhum timestamp (MyActivity não cobriu 100%)
+- Conversas com Deep Research têm layout diferente — conteúdo pode vir resumido
+
+**Limitações:** modelo usado não é identificável no export. Conversas muito longas podem ter truncamento por lazy-loading no DOM.
+
+```{python}
+#| label: gemini-nums
+#| code-summary: "Números Gemini"
+
+gm = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        (SELECT COUNT(*) FROM messages WHERE source = 'gemini') as mensagens,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations WHERE source = 'gemini'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {gm['conversas']:,} conversas, {gm['mensagens']:,} mensagens ({gm['desde']} → {gm['ate']}). 2 contas, 171 imagens, 98.6% timestamps matched.")
+```
+
+#### NotebookLM — o mais complexo
+
+O processo de coleta mais elaborado do dataset. O NotebookLM não é um chat convencional — é uma ferramenta de RAG onde o usuário carrega documentos e conversa com eles. Sem export nativo, a coleta exigiu engenharia reversa completa:
+
+**Etapa 1 — Inventário manual.** Navegação conta a conta (3 contas Google), copiando título, datas e sources de cada notebook pra uma tabela markdown. 149 notebooks inventariados.
+
+**Etapa 2 — Download Playwright.** Script que intercepta RPCs `batchexecute` do Google pra extrair dados internos:
+
+- `khqZz` — chat history
+- `gArtLc` — áudio (overviews, briefs)
+- `VfAZjd` — guide summaries
+- `cFji9` — notas geradas
+
+**Etapa 3 — Metadados auxiliares.** Guide summaries (resumos AI do notebook) e 1.306 nomes de sources (documentos uploadados pelo usuário).
+
+**O que o parser resolve:**
+
+- Combina inventário markdown (metadados) com downloads Playwright (conteúdo)
+- Audio briefs são prepended como mensagem de sistema (sequence=0, role=system)
+- Downloads órfãos (UUIDs sem entrada no inventário) são ignorados com log
+- 3 contas com volumes muito diferentes: 90 notebooks pessoal, 48 trabalho, 11 more-design
+
+```{python}
+#| label: notebooklm-nums
+#| code-summary: "Números NotebookLM"
+
+nlm = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        (SELECT COUNT(*) FROM messages WHERE source = 'notebooklm') as mensagens,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations WHERE source = 'notebooklm'
+""").iloc[0]
+
+guides = db.query("SELECT COUNT(*) as n FROM guides").iloc[0]['n']
+sources = db.query("SELECT COUNT(*) as n FROM sources").iloc[0]['n']
+
+Markdown(f"**Resultado:** {nlm['conversas']:,} conversas (só 17 com chat, 132 sem), {nlm['mensagens']:,} mensagens ({nlm['desde']} → {nlm['ate']}). {guides} guides, {sources:,} sources em 3 contas. 130 áudios, 23 PDFs, 21 infográficos gerados.")
+```
+
+**O que não veio:** o conteúdo original dos sources (os PDFs e URLs que o usuário carregou). Só os nomes foram preservados — mas esses nomes são sinal forte pra clusterização temática cross-plataforma.
+
+### CLIs de desenvolvimento
+
+Diferente das plataformas web, as CLIs produzem **sessões de trabalho** com uso intensivo de ferramentas — leitura de arquivos, execução de comandos, edição de código. Os dados vivem no home directory da máquina e são copiados incrementalmente pro projeto.
+
+```{mermaid}
+%%| fig-width: 7
+flowchart LR
+    HOME["~/.claude/\n~/.codex/\n~/.gemini/"]
+    COPY["scripts/copy_cli_data.py\n(incremental, nunca deleta)"]
+    RAW2["data/raw/\n*CLI Data/"]
+    HOME -->|"cópia sob demanda"| COPY --> RAW2
+```
+
+#### Claude Code — a fonte dominante
+
+A maior fonte do dataset em volume de mensagens. Cada sessão é um arquivo JSONL onde cada linha é um evento tipado (`user`, `assistant`, `system`, `progress`). Sessões organizadas por projeto (path do diretório encodado como nome de pasta).
+
+**O que torna o Claude Code único:**
+
+- **Subagents** — o Claude Code delega tarefas pra agentes secundários, cada um com seu próprio JSONL. Isso gera dois tipos de interação: humano×AI (sessões principais) e AI×AI (subagents). No dataset, subagents são a maioria das sessões.
+- **Thinking blocks** — raciocínio interno do modelo, com signature criptográfica (extraído mas signature ignorada)
+- **Token usage detalhado** — input, output, cache creation, cache read por mensagem
+- **Tool calls completos** — nome da ferramenta, input, resultado, duração
+- **Git context** — branch e working directory por mensagem
+
+**O que o parser resolve:**
+
+- Distinção humano×AI vs AI×AI via presença de subagents e `parent_session_id`
+- User messages com `content` como string direta (não lista de blocos) — bug corrigido que recuperou 10.7k mensagens
+- File history snapshots e progress events filtrados do output final
+- ~229 sessões perdidas de jan/2026 estimadas via `history.jsonl`
+
+```{python}
+#| label: cc-nums
+#| code-summary: "Números Claude Code"
+
+cc = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as sessoes,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) as human_ai,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'ai_ai' THEN conversation_id END) as ai_ai,
+        (SELECT COUNT(*) FROM messages WHERE source = 'claude_code') as mensagens,
+        (SELECT COUNT(*) FROM events WHERE source = 'claude_code') as tool_events,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations
+    WHERE source = 'claude_code'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {cc['human_ai']:,} sessões humano×AI + {cc['ai_ai']:,} subagents AI×AI = {cc['sessoes']:,} total. {cc['mensagens']:,} mensagens, {cc['tool_events']:,} tool events ({cc['desde']} → {cc['ate']}).")
+```
+
+#### Codex (OpenAI)
+
+Formato JSONL com dois canais paralelos de eventos: `event_msg` (mensagens de user e agent) e `response_item` (function calls e reasoning). O assistente pode raciocinar antes de responder (`agent_reasoning`). Tokens absolutos não disponíveis — só rate limits percentuais.
+
+```{python}
+#| label: codex-nums
+#| code-summary: "Números Codex"
+
+codex = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as sessoes,
+        (SELECT COUNT(*) FROM messages WHERE source = 'codex') as mensagens,
+        (SELECT COUNT(*) FROM events WHERE source = 'codex') as tool_events,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations WHERE source = 'codex'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {codex['sessoes']:,} sessões, {codex['mensagens']:,} mensagens, {codex['tool_events']:,} tool events ({codex['desde']} → {codex['ate']}). Modelo: gpt-5.2-codex.")
+```
+
+#### Gemini CLI (Google)
+
+O formato mais limpo dos três. JSON com array de mensagens tipadas (user, gemini, info, error). Mensagens do assistente incluem thoughts (raciocínio em plaintext), tokens detalhados e tool calls inline com status.
+
+```{python}
+#| label: gcli-nums
+#| code-summary: "Números Gemini CLI"
+
+gcli = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as sessoes,
+        (SELECT COUNT(*) FROM messages WHERE source = 'gemini_cli') as mensagens,
+        (SELECT COUNT(*) FROM events WHERE source = 'gemini_cli') as tool_events,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations WHERE source = 'gemini_cli'
+""").iloc[0]
+
+Markdown(f"**Resultado:** {gcli['sessoes']:,} sessões, {gcli['mensagens']:,} mensagens, {gcli['tool_events']:,} tool events ({gcli['desde']} → {gcli['ate']}). Modelo: gemini-3-flash-preview.")
+```
+
+### Saves manuais
+
+Conversas salvas manualmente no filesystem ao longo do tempo, recuperadas em 31/mar/2026. Três formatos diferentes, três parsers dedicados. Inventário completo em `docs/research/inventario-txt-filesystem.md` (67 arquivos analisados, 29 únicos copiados).
+
+```{python}
+#| label: manual-nums
+#| code-summary: "Números Manual Saves"
+
+# Manual saves entram no unified com o source da plataforma original
+# (clippings ChatGPT → source='chatgpt'). Contagem via parquets processed.
+manual_sources = [
+    ("Clippings Obsidian", "clippings_obsidian", "MD + YAML frontmatter", "21 arquivos"),
+    ("Copypaste Web", "copypaste_web", "TXT bruto", "5 arquivos"),
+    ("Terminal Claude Code", "terminal_claude_code", "TXT terminal", "3 arquivos"),
+]
+
+rows = []
+for nome, src, formato, arquivos in manual_sources:
+    conv_path = _project_root / f"data/processed/{src}_conversations.parquet"
+    msg_path = _project_root / f"data/processed/{src}_messages.parquet"
+    convs = len(pd.read_parquet(conv_path)) if conv_path.exists() else 0
+    msgs = len(pd.read_parquet(msg_path)) if msg_path.exists() else 0
+    rows.append({"Fonte": nome, "Formato": formato, "Arquivos raw": arquivos, "Conversas": convs, "Mensagens": msgs})
+
+(pd.DataFrame(rows).style
+    .hide(axis='index')
+    .set_caption("Conversas resgatadas do filesystem")
+)
+```
+
+- **Clippings Obsidian** — markdown com frontmatter YAML (source URL, created, author). 18 dos 20 clippings ChatGPT caem no gap mai-out/2025 da extensão Chrome — são a única cobertura desse período
+- **Copypaste web** — 5 arquivos TXT brutos de um episódio de comparative prompting em dez/2025: mesmo prompt enviado a Claude, ChatGPT, Gemini (2 contas) e Qwen. Separação de turnos por heurística (marcadores tipo "ChatGPT said:", blocos de código)
+- **Terminal Claude Code** — 3 sessões pré-pipeline (fev/2026) cujo JSONL original foi perdido. Formato renderizado do terminal, com headers de versão e blocos de tool use
+
+## O que se perdeu
+
+| Fonte | O que | Por quê |
+|---|---|---|
+| **Copilot/Bing Chat** | Histórico completo | Microsoft apaga após 90 dias de inatividade |
+| **Cursor IDE** | Sessões de desenvolvimento | Perdidas, 1 transcript sobreviveu |
+| **ChatGPT** | Conversas mai-out/2025 | Gap na extensão Chrome, compensado parcialmente |
+| **NotebookLM** | 2 notebooks | Compartilhados com acesso revogado |
+| **ChatGPT voice** | Conteúdo de voz | Parser não captura, aparece como placeholders |
+
+Copilot e Cursor são irrecuperáveis. As demais lacunas são parciais — o grosso dos dados foi preservado.
+
+## Resultado da coleta
+
+```{python}
+#| label: resumo-final
+#| code-summary: "Totais"
+
+totals = db.query("""
+    SELECT
+        COUNT(DISTINCT source) as fontes,
+        COUNT(DISTINCT conversation_id) as conversas,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) as human_ai
+    FROM conversations
+""").iloc[0]
+
+msgs = db.query("SELECT COUNT(*) as n FROM messages").iloc[0]['n']
+events = db.query("SELECT COUNT(*) as n FROM events").iloc[0]['n']
+
+periodo = db.query("""
+    SELECT MIN(created_at)::DATE as ini, MAX(created_at)::DATE as fim
+    FROM conversations WHERE created_at IS NOT NULL
+""").iloc[0]
+
+Markdown(f"""
+| Métrica | Valor |
+|---|---|
+| Fontes coletadas | {totals['fontes']} (+2 perdidas) |
+| Conversas humano×AI | {totals['human_ai']:,} |
+| Total conversas (incl. subagents) | {totals['conversas']:,} |
+| Mensagens | {msgs:,} |
+| Tool events | {events:,} |
+| Período | {periodo['ini']} → {periodo['fim']} |
+
+Esses dados brutos, em 13 formatos diferentes, precisam ser traduzidos pra uma linguagem comum antes de qualquer análise. O próximo passo é a **padronização** — como cada parser transforma o formato proprietário da sua fonte num schema unificado.
+""")
+```
+
+```{python}
+#| label: cleanup
+db.close()
+```

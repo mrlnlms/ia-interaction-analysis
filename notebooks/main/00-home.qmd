@@ -1,0 +1,157 @@
+---
+title: "AI Interaction Analysis"
+subtitle: "Estudo longitudinal N=1 de interação humano-AI"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    embed-resources: true
+    theme: cosmo
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(str(_project_root / "data" / "unified"))
+```
+
+## O que é este projeto
+
+Análise longitudinal de ~3 anos de interação com inteligências artificiais — uma única pessoa, múltiplas plataformas, ~5.000 conversas. Os dados cobrem de dezembro de 2022 (primeiros chats com ChatGPT) a março de 2026.
+
+O dataset foi construído a partir de exports oficiais, scrapers, cópias manuais e logs de CLI. Tudo é parseado, padronizado e unificado em parquet, consultável via DuckDB.
+
+```{python}
+#| label: numeros-chave
+
+totals = db.query("""
+    SELECT
+        COUNT(DISTINCT conversation_id) as conversas,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) as human_ai,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'ai_ai' THEN conversation_id END) as ai_ai
+    FROM conversations
+""")
+
+msgs = db.query("SELECT COUNT(*) as total FROM messages")
+events = db.query("SELECT COUNT(*) as total FROM events")
+
+periodo = db.query("""
+    SELECT
+        MIN(created_at)::DATE as inicio,
+        MAX(created_at)::DATE as fim
+    FROM conversations
+    WHERE created_at IS NOT NULL
+""")
+```
+
+```{python}
+#| label: display-numeros
+
+from IPython.display import Markdown
+
+t = totals.iloc[0]
+m = msgs.iloc[0]['total']
+e = events.iloc[0]['total']
+p = periodo.iloc[0]
+
+Markdown(f"""
+| Métrica | Valor |
+|---|---|
+| **Conversas (human × AI)** | {t['human_ai']:,} |
+| **Sessões AI × AI (subagents)** | {t['ai_ai']:,} |
+| **Total conversas** | {t['conversas']:,} |
+| **Mensagens** | {m:,} |
+| **Tool events** | {e:,} |
+| **Período** | {p['inicio']} → {p['fim']} |
+""")
+```
+
+## Fontes de dados
+
+```{python}
+#| label: fontes
+
+sources = db.query("""
+    SELECT
+        source,
+        COUNT(DISTINCT conversation_id) as conversas,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) as human_ai,
+        MIN(created_at)::DATE as desde,
+        MAX(created_at)::DATE as ate
+    FROM conversations
+    GROUP BY source
+    ORDER BY human_ai DESC
+""")
+
+(sources.style
+    .format({
+        'conversas': '{:,}',
+        'human_ai': '{:,}',
+    })
+    .set_caption("Conversas por fonte")
+    .hide(axis='index')
+)
+```
+
+## Estrutura do projeto
+
+```{mermaid}
+flowchart LR
+    subgraph Coleta
+        RAW["data/raw/\n13 fontes"]
+    end
+
+    subgraph Pipeline
+        PARSERS["src/parsers/\n13 parsers"]
+        MERGE["src/merge.py"]
+    end
+
+    subgraph Dados
+        PROC["data/processed/\nparquets por fonte"]
+        UNI["data/unified/\nparquets unificados"]
+        CUR["data/curated/\nenrichment manual"]
+    end
+
+    RAW --> PARSERS --> PROC --> MERGE --> UNI
+    CUR -.->|"merge na consulta"| UNI
+```
+
+## Notebooks
+
+### Série canônica (`notebooks/main/`)
+
+| # | Notebook | Conteúdo |
+|---|---|---|
+| 00 | [Gênese](00-genese.html) | Mapa de evidências — sementes, enquadramento, recursividade |
+| 01 | [Coleta e Extração](01-coleta-e-extracao.html) | Como cada fonte foi obtida — desafios, cronologia, resultados |
+
+### Outras pastas
+
+| Pasta | O que contém |
+|---|---|
+| `notebooks/data-profile/` | Profiling descritivo por fonte (18 notebooks, template padronizado) |
+| `notebooks/enrichment/` | Processo de categorização — projects, topics, entity hierarchy |
+| `notebooks/eda/` | Análises exploratórias — streamgraph, padrões, comparative prompting |
+| `notebooks/qualitizing/` | Análises qualitativas — arqueologia temática, grafos, timelines |
+| `notebooks/analysis/` | Análises quantitativas e relacionais |
+
+```{python}
+#| label: cleanup
+
+db.close()
+```

@@ -89,6 +89,18 @@ Dois tipos de enrichment com arquiteturas diferentes:
 - [ ] **Criar `data/curated/`** como diretorio protegido pra anotacoes humanas. Pipeline le de la e mergeia no unified, nunca apaga.
 - [ ] **Passo de enrichment no pipeline** — pos-merge: (1) recalcular campos algoritmicos, (2) mergear anotacoes curadas de data/curated/ no unified.
 
+## Pendente — Série canônica (notebooks/main/)
+
+Notebooks canônicos que substituirão progressivamente os docs estáticos e notebooks experimentais:
+
+- [x] **00-genese** — mapa de evidências: sementes (3 gestos precursores), enquadramento co-construído, posicionamento na literatura, insight recursivo
+- [x] **01-coleta-e-extracao** — desafio, cronologia da coleta (26-30/mar), fonte por fonte com detalhes, o que se perdeu, resultado
+- [ ] **02-padronizacao** — como cada parser transforma o formato proprietário num schema unificado (detalhes técnicos que saíram do 01)
+- [ ] **03-categorizacao** — enrichment, project_groups, topics, entity hierarchy, Sankey como método, granularidade assimétrica
+- [ ] **00-home** — índice narrativo da série (ajustar quando a série tomar forma)
+
+Draft de reestruturação: `notebooks/main/01-coleta-e-extracao-v2-draft.md` (comparação v1/v2, decisões de design).
+
 ## Pendente — EDA com dados CLI
 
 Data-profile cobre profiling descritivo de todas as fontes (incluindo CLIs). Analises interpretativas pendentes:
@@ -129,6 +141,8 @@ CLIs ja tem copia incremental (`scripts/copy_cli_data.py`). Dados ficam na maqui
 | Claude Code | copy_cli_data.py (incremental) | Snapshot preserva mesmo se deletar ~/.claude |
 | Codex | copy_cli_data.py (incremental) | Idem |
 | Gemini CLI | copy_cli_data.py (incremental) | Idem |
+
+**Oportunidade: automatizar copia CLI** — hoje `copy_cli_data.py` roda manualmente antes do pipeline. Entre runs, dados ficam desatualizados (ex: 14 dias de gap observado em abr/2026, ~3.8k sessoes live vs ~4k copiadas). Opcoes: (1) hook do Claude Code que roda o script no inicio de cada sessao, (2) cron job (ex: diario), (3) launchd/plist no macOS. Beneficio: base sempre atualizada sem intervencao manual. Risco baixo — script ja e incremental e nunca deleta.
 
 ### Fontes manuais — parsers dedicados
 

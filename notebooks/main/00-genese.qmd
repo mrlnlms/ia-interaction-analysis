@@ -1,0 +1,303 @@
+---
+title: "00 — Gênese do Projeto"
+subtitle: "Mapa de evidências — sementes, enquadramento e recursividade"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    embed-resources: true
+    theme: cosmo
+    code-fold: true
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from IPython.display import Markdown
+from src.db import DuckDBManager
+
+db = DuckDBManager(str(_project_root / "data" / "unified"))
+```
+
+## O que é este projeto
+
+Este projeto reúne ~3 anos de conversas com inteligências artificiais — uma pessoa, múltiplas plataformas, ~5.000 conversas. O que começou como curiosidade virou infraestrutura de dados, e a infraestrutura virou estudo.
+
+Este notebook é um **mapa de evidências**: datas, conversas e citações reais extraídas do dataset que documentam como o projeto nasceu. Serve de base pra uma narrativa interpretativa posterior.
+
+## As sementes — 3 gestos recorrentes antes do projeto existir
+
+O projeto não começa em 26 de março de 2026. Começa com comportamentos que aparecem nos dados meses antes e que, retroativamente, viraram dados e padrões analíticos do projeto.
+
+### Gesto 1 — Preservação
+
+Salvar chats considerados importantes no filesystem. Na época não era "coleta de dados" — era "não quero perder isso".
+
+```{python}
+#| label: gesto-preservacao
+#| code-summary: "Clippings e saves manuais"
+
+clip = pd.read_parquet(_project_root / "data/processed/clippings_obsidian_conversations.parquet")
+copy = pd.read_parquet(_project_root / "data/processed/copypaste_web_conversations.parquet")
+term = pd.read_parquet(_project_root / "data/processed/terminal_claude_code_conversations.parquet")
+
+saves = []
+for nome, df in [("Clippings Obsidian", clip), ("Copypaste Web", copy), ("Terminal Claude Code", term)]:
+    for _, row in df.iterrows():
+        saves.append({
+            "Formato": nome,
+            "Título": str(row.get('title',''))[:60],
+            "Source": row.get('source',''),
+            "Data": str(row.get('created_at',''))[:10],
+        })
+
+df_saves = pd.DataFrame(saves).sort_values('Data')
+
+Markdown(f"**{len(df_saves)} conversas salvas manualmente** entre mai/2025 e mar/2026 — antes do pipeline existir.\n")
+```
+
+```{python}
+#| label: gesto-preservacao-tabela
+#| code-summary: "Tabela de saves manuais"
+
+(df_saves.style
+    .hide(axis='index')
+    .set_caption("Conversas preservadas manualmente no filesystem")
+)
+```
+
+### Gesto 2 — Auto-representação
+
+Perguntar à AI "o que você sabe sobre mim?" e comparar entre plataformas.
+
+```{python}
+#| label: gesto-autorepresentacao
+#| code-summary: "Conversas sobre auto-representação"
+
+auto_rep = db.query("""
+    SELECT source, title, created_at::DATE as data
+    FROM conversations
+    WHERE (
+        title ILIKE '%me conhece%'
+        OR title ILIKE '%meu perfil cognitivo%'
+        OR title ILIKE '%backup%perfil%'
+        OR title ILIKE '%Te conheço pelos padrões%'
+        OR title ILIKE '%padrões de trabalho com Claude%'
+    )
+    AND created_at >= '2025-10-01'
+    ORDER BY created_at
+""")
+
+(auto_rep.style
+    .hide(axis='index')
+    .set_caption("Conversas sobre auto-representação — 'o que você sabe sobre mim?'")
+)
+```
+
+De nov/2025 a mar/2026, o gesto se intensifica: começa como curiosidade pontual no Claude.ai, passa por comparação entre plataformas (ChatGPT vs Claude.ai), e culmina em 8/mar com backup explícito do perfil em 5 plataformas simultaneamente.
+
+### Gesto 3 — Comparative prompting
+
+Mesmo input distribuído por múltiplas AIs.
+
+```{python}
+#| label: gesto-comparative
+#| code-summary: "Episódios de comparative prompting pré-projeto"
+
+# Post LinkedIn sobre /insights — 25/fev, enviado a 6 plataformas
+insights_post = db.query("""
+    SELECT source, LEFT(title, 60) as title, created_at::DATE as data
+    FROM conversations
+    WHERE created_at::DATE = '2026-02-25'
+      AND (title ILIKE '%insights%' OR title ILIKE '%Claude Code Insights%')
+    ORDER BY source
+""")
+
+Markdown(f"""### 25/fev/2026 — Post LinkedIn sobre /insights
+
+Rascunho enviado a **{len(insights_post)} plataformas** pedindo feedback sobre o texto.
+Sem saber, já era comparative prompting — o mesmo input distribuído por múltiplas AIs.
+""")
+```
+
+```{python}
+#| label: gesto-comparative-tabela
+#| code-summary: "Plataformas que receberam o post"
+
+(insights_post.style
+    .hide(axis='index')
+    .set_caption("Post LinkedIn /insights — mesmo rascunho em 6+ plataformas")
+)
+```
+
+### O catalisador — /insights do Claude Code
+
+```{python}
+#| label: catalisador
+#| code-summary: "Primeiro facet /insights"
+
+import json, datetime
+facets_dir = Path.home() / '.claude/usage-data/facets'
+if facets_dir.exists():
+    files = sorted(facets_dir.glob('*.json'), key=lambda f: f.stat().st_mtime)
+    if files:
+        primeiro = datetime.datetime.fromtimestamp(files[0].stat().st_mtime)
+        with open(files[0]) as f:
+            data = json.load(f)
+        Markdown(f"""**Primeiro facet gerado:** {primeiro.strftime('%Y-%m-%d %H:%M')}
+
+**Sessão:** {data.get('underlying_goal','-')[:100]}
+
+**Total de facets:** {len(files)}
+
+O recurso `/insights` mostrou que era possível olhar pro próprio histórico de uso e extrair padrões. A pergunta que ficou: *"se o Claude Code faz isso com o histórico dele, imagina se eu pudesse fazer pra todas as plataformas?"*
+""")
+```
+
+### A infraestrutura mental — projeto WhatsApp
+
+```{python}
+#| label: whatsapp
+#| code-summary: "Conversas do projeto WhatsApp"
+
+whatsapp = db.query("""
+    SELECT source, LEFT(title, 60) as title, created_at::DATE as data
+    FROM conversations
+    WHERE title ILIKE '%whatsapp%'
+      AND created_at BETWEEN '2025-10-01' AND '2026-01-01'
+    ORDER BY created_at
+""")
+
+Markdown(f"**{len(whatsapp)} conversas** sobre o projeto WhatsApp entre out-dez/2025 — pipeline Python + Quarto pra analisar conversas 1-a-1. Montou o repertório técnico e a ideia de que *conversa é dado analisável*.")
+```
+
+```{python}
+#| label: whatsapp-tabela
+#| code-summary: "Timeline WhatsApp"
+
+(whatsapp.style.hide(axis='index'))
+```
+
+## O projeto nasce — 26/mar/2026
+
+```{python}
+#| label: primeira-sessao
+#| code-summary: "Primeira sessão do projeto"
+
+first = db.query("""
+    SELECT title, created_at, message_count
+    FROM conversations
+    WHERE source = 'claude_code' AND interaction_type = 'human_ai'
+    ORDER BY created_at
+    LIMIT 1
+""").iloc[0]
+
+Markdown(f"""**Primeira sessão:** `{first['title']}` — {first['created_at'].strftime('%Y-%m-%d %H:%M')} — {first['message_count']} mensagens.
+
+Nessa sessão, brainstorm, spec, scaffold, schema, DuckDB, e fundamentação teórica foram construídos juntos. A primeira mensagem do pesquisador:
+
+> *"Este será um projeto de análise da interação entre eu e inteligência artificial ao longo do tempo. Quase que um estudo, **longitudinal seria correto dizer?**"*
+
+A hesitação é significativa — não havia vocabulário prévio. O Claude Code validou:
+
+> *"Um estudo longitudinal é exatamente o termo certo."*
+
+E quando perguntado sobre o objetivo:
+
+> *"O objetivo é praticar mais técnicas de data science. (...) É algo exploratório mesmo. Confesso que não conheço projetos de análise assim... tirei da minha cabeça mesmo só pelo volume de dados."*
+""")
+```
+
+## O enquadramento — co-construído em 48h
+
+### Dia 1 (26/mar) — pesquisa de fundamentação
+
+Na mesma sessão do scaffold, o Claude Code pesquisou Conversation Analysis (Sacks, Schegloff, Jefferson), Human-AI Interaction (Morris, Liao, Amershi), designs longitudinais e mixed-methods — e compilou o primeiro rascunho da fundamentação teórica.
+
+### Dia 2 (27/mar) — a formulação cristaliza
+
+```{python}
+#| label: enquadramento-dia2
+#| code-summary: "Conversa de enquadramento no Claude.ai"
+
+enq = db.query("""
+    SELECT source, title, created_at::DATE as data, message_count as msgs
+    FROM conversations
+    WHERE title ILIKE '%autoetnográfico longitudinal%'
+    ORDER BY created_at
+""")
+
+(enq.style.hide(axis='index').set_caption("Conversa dedicada ao enquadramento"))
+```
+
+Nessa conversa, o pesquisador trouxe a síntese de que o projeto era "um híbrido entre quatro coisas":
+
+> 1. **Personal informatics / Quantified Self** — instrumentar a própria vida digital
+> 2. **Autoetnografia digital** — o pesquisador é também o sujeito observado
+> 3. **Estudo longitudinal N=1** — acompanhar mudança ao longo de ~3 anos
+> 4. **Conversation Analysis** — estudo da organização de turnos e sequências
+
+O Claude.ai devolveu: *"o que você não tem é nomenclatura formalizada. A intuição teórica já está no projeto"* — e mapeou pra Gênese Instrumental (Rabardel, 1995), Autobiographical Design (Neustaedter & Sengers, 2012), autotechnography (Wakkary/Desjardins).
+
+### Dia 3 (28/mar) — a regressão infinita
+
+O pesquisador articulou explicitamente os 3 tipos de auto-estudo. O Claude Code respondeu:
+
+> *"Este projeto inteiro é simultaneamente: (1) Autobiographical Design, (2) Autotechnography, (3) Autoethnography, (4) E agora, meta-autoetnografia — você está usando AI pra reconstruir como usou AI pra construir conhecimento."*
+
+E no fechamento:
+
+> *"Conversar com AI sobre conversar com AI sobre conversar... turtles all the way down."*
+
+## Posicionamento na literatura
+
+```{python}
+#| label: posicionamento
+#| code-summary: "Contraste com estudos existentes"
+
+rows = [
+    {"Dimensão": "Design", "Literatura existente": "Experimental, controlado", "Este projeto": "Naturalístico, orgânico"},
+    {"Dimensão": "Duração", "Literatura existente": "3-4 semanas", "Este projeto": "~3.3 anos (dez/2022 — mar/2026)"},
+    {"Dimensão": "Plataformas", "Literatura existente": "Uma", "Este projeto": "13 fontes (7 web + 3 CLI + 3 manual)"},
+    {"Dimensão": "Método", "Literatura existente": "Quantitativo (surveys)", "Este projeto": "Misto (data science + autoetnografia)"},
+    {"Dimensão": "Participantes", "Literatura existente": "Dezenas/centenas", "Este projeto": "N=1 (profundidade sobre amplitude)"},
+    {"Dimensão": "Dados", "Literatura existente": "Coletados pro estudo", "Este projeto": "Pré-existentes (uso real espontâneo)"},
+    {"Dimensão": "Tipo de interação", "Literatura existente": "Chat apenas", "Este projeto": "Chat + CLI de desenvolvimento"},
+]
+
+(pd.DataFrame(rows).style
+    .hide(axis='index')
+    .set_caption("Lacuna na literatura: todos os estudos longitudinais de HAI são experimentais, curtos e mono-plataforma")
+)
+```
+
+Referências: Wang (2025), Panke (2025), HAI 2024 — pesquisadores já fazem autoetnografia com LLMs, mas nenhum com ~5.000 conversas em 13 fontes ao longo de 3 anos.
+
+Fundamentação teórica completa: `docs/research/fundamentacao-teorica.md`
+
+## O insight recursivo
+
+A frase *"estudo longitudinal N=1 de interação humano-AI"* não existia pronta — foi montada ao longo de uma semana de diálogo entre o pesquisador e múltiplas AIs.
+
+O enquadramento teórico do estudo sobre interação humano-AI foi ele próprio construído *por meio de* interação humano-AI. O objeto de estudo contém a gênese do estudo.
+
+Essa recursividade não é acidental — é constitutiva. Na etapa de categorização (abr/2026), o mesmo padrão reaparece: *"a co-ativação funcionou como memória distribuída: eu trazia memória episódica, a IA trazia memória de contexto estendido, o filesystem trazia evidência arqueológica. Nenhuma dessas três sozinha teria fechado o inventário."* O método real não foi "humano usa IA como ferramenta" — foi "humano e IA formam sistema cognitivo". Documentado em `docs/research/metodologia-categorizacao-granularidade-assimetrica.md`.
+
+```{python}
+#| label: cleanup
+db.close()
+```
