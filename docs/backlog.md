@@ -51,7 +51,7 @@ Estado em 05/abr/2026 (sessao 5 dissecacao + normalizacao). Atualizar conforme i
 - [x] `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - [x] `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - [x] `docs/research/fundamentacao-teorica.md` — CA, HAI, autoetnografia
-- [x] `docs/research/timezone-fix-historico.md` (13/abr) — correcao do TZ em todos os parsers + patch especifico gemini acc-1 (+03:00 → -03:00) + Fix 2: CC orphan subagents parser (+352 stubs human_ai, +1.723 subagents ai_ai, berço do post LinkedIn recuperado). Total dataset: 4.316 sessões CC (era 2.241). Detectado no resgate narrativo do 25/fev (post LinkedIn /insights)
+- [x] `docs/research/timezone-fix-historico.md` (13/abr) — correcao do TZ em todos os parsers + patch especifico gemini acc-1 (+03:00 → -03:00) + Fix 2: CC orphan subagents parser (+352 stubs human_ai, +1.723 subagents ai_ai, berço do post LinkedIn recuperado). Total dataset: 4.316 sessões CC (era 2.241). Identificar stubs via `title LIKE '[orphan parent%'`. Detectado no resgate narrativo do 25/fev (post LinkedIn /insights)
 
 ---
 

@@ -130,10 +130,23 @@ Stub tem:
 ### Impacto
 
 - **+352 sessoes human_ai (stubs)**: 474 → **826**
-- **+1.723 subagents (ai_ai)**: 1.767 → **3.490**
+- **+1.723 subagents (ai_ai)**: 1.767 → **3.490** (1.706 ligadas diretamente aos stubs; 17 reclassificadas via paths normais entre live+copied)
 - **+2.075 sessoes CC totais**: 2.241 → **4.316**
 - First prompts de todas as 352 orfas agora pesquisaveis (era 100% invisivel)
 - Berço do post LinkedIn (`0dab980f`) visivel no dataset com o prompt de descoberta intacto
+
+### Como identificar stubs nas queries
+
+```sql
+-- Stubs orfas (sessoes com JSONL raiz perdido)
+WHERE title LIKE '[orphan parent%'
+
+-- Sessoes CC com conteudo completo (exclui stubs)
+WHERE source='claude_code' AND interaction_type='human_ai'
+  AND (title IS NULL OR title NOT LIKE '[orphan parent%')
+```
+
+Cuidado: `message_count` do stub = total original (user+assistant do session-meta), **não** conta as msgs efetivamente no banco (que sao 0 ou 1 — so o `first_prompt`). Pra contar msgs reais: `SELECT COUNT(*) FROM messages WHERE conversation_id = ?`.
 
 ### Limitacao
 
