@@ -114,7 +114,8 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
   - **00-genese-storyline.md** — Parte I (gênese conceitual: faísca/insights → post → backup → init → enquadramento) + Parte II (viabilidade da coleta, 9 seções cronológicas 26-31/mar, plataforma por plataforma) + coda.
   - **01-padronizacao-storyline.md** — 7 blocos cronológicos (schema base, refinamentos de campos, code review + refactor + CLI, arquitetura algorítmico/curado, Fase 3 + 18 notebooks data-profile, reescrita do template 1/abr, fixes estruturais 2/10/13 abr). Fecha marcando o divisor padronização↔enrichment: gesto do 1/abr 11h47.
   - **02-categorizacao-storyline.md** — 3 blocos + coda (rodada 1 project_group, rodada 2 topic/secondary, V3→nb 13→nb 15 granularidade assimétrica). 3.268 human_ai 100% categorizadas. 4 parquets em `data/curated/`. Coda admite explicitamente que nada está conceitualmente redondo.
-  - **Próximo:** 03-análise, não iniciado. Drafts anteriores em `_backup-*` são IA-gerados e **não são autoridade** — usar dados, não vocabulário deles. Ver também seção no backlog.
+  - **03-metodologia-storyline.md** — 6 blocos: mapa de docs/memory, fundamentação teórica original (26/mar), metodologia da padronização (4 princípios), metodologia da categorização (granularidade assimétrica, Sankey como método, fadiga como variável), costura conceitual com GT Mixed Analysis (von Foerster + Latour + Knorr-Cetina + Péladeau, espelho/janela, violação dos pressupostos como informação, matriz epistemológica), 8 callouts de lacunas.
+  - **Próximo:** 04-analise, não iniciado. Antes, executar callouts 6.1 (4 métodos autoetnográficos na fundamentacao-teorica.md), 6.2 (criar docs/research/framework-analitico.md) e 6.6 (refinar pergunta-guia). Drafts anteriores em `_backup-*` são IA-gerados e **não são autoridade** — usar dados, não vocabulário deles. Ver também seção no backlog.
 
 ## Notebooks (notebooks/)
 
