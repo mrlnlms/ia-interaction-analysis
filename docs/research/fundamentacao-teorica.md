@@ -18,7 +18,11 @@ Referencia: [Overview: Cross-Sectional Studies (Wang & Cheng, 2020 - PMC)](https
 
 Este projeto combina ambos: o eixo temporal (longitudinal — evolucao ao longo de ~2 anos) e recortes comparativos entre plataformas (transversal — Claude vs ChatGPT vs Qwen num dado periodo). Na literatura metodologica, isso e referido como **mixed-design** ou design longitudinal com comparacoes transversais.
 
-### 1.4 Autoethnografia
+### 1.4 Autoethnografia e seus desdobramentos
+
+Este projeto nao opera em um unico tipo de autoetnografia. Quatro tradicoes se sobrepoem simultaneamente, cada uma capturando uma dimensao diferente do mesmo fenomeno. As quatro nao sao alternativas — sao camadas.
+
+#### 1.4.1 Autoethnography classica
 
 Metodo qualitativo onde o pesquisador estuda sua propria experiencia para explorar um fenomeno cultural ou social mais amplo. Combina autobiografia e etnografia, usando narrativas pessoais para refletir sobre fenomenos culturais. Requer reflexao sistematica e rigorosa (reflexive introspection).
 
@@ -26,10 +30,51 @@ Autoethnografias sao particularmente adequadas para estudos longitudinais de tec
 
 **Pergunta de pesquisa na autoethnografia:** nao exige hipotese formal, mas uma pergunta-guia exploratoria e recomendada para manter foco. A pergunta pode — e costuma — mudar durante o processo. Uma boa pergunta autoetnografica conecta a experiencia pessoal a um fenomeno mais amplo.
 
+Aplicacao aqui: a trajetoria do pesquisador (designer → pesquisador mixed methods → construtor de ferramenta QDA) e dado. Os ~192k mensagens distribuidas em ~3.3 anos sao registro dessa trajetoria mediada por AI.
+
 Referencias:
 - [Autoethnography (Simply Psychology)](https://www.simplypsychology.org/autoethnography.html)
 - [Autoethnography in HCI: Theory and Practice (Cunningham & Jones, 2005)](https://www.researchgate.net/publication/326012173_Autoethnography_in_Human-Computer_Interaction_Theory_and_Practice)
 - [Autoethnographies in HCI — Literature Review (CHI 2024)](https://dl.acm.org/doi/10.1145/3613904.3642355)
+
+#### 1.4.2 Autobiographical Design (Neustaedter & Sengers, 2012)
+
+Posicao do pesquisador como designer-usuario do proprio sistema em investigacao. Nao e avaliar tecnologia de terceiros — e construir, usar de verdade em contexto real, e gerar conhecimento a partir dessa dupla posicao.
+
+Aplicacao aqui: o **Qualia Coding**, plugin de analise qualitativa construido pelo pesquisador no Obsidian, e usado em pesquisa de UX profissional real (casos Sicredi, Estapar, Dasa). O plugin nao e artefato teorico — e trabalho que deu conta de projetos que pagaram conta. A posicao autobiographical design esta no fato de que o codigo do plugin e o uso dele sao produzidos pela mesma pessoa, em ciclo iterativo contaminado (o que o plugin precisa fazer e definido por quem o constroi usando).
+
+Referencia: [Autobiographical Design in HCI Research: Designing and Learning through Use-It-Yourself (Neustaedter & Sengers, 2012)](https://dl.acm.org/doi/10.1145/2317956.2318034)
+
+#### 1.4.3 Autotechnography (Gaver & Gaver, 2023)
+
+A tecnologia nao e ferramenta neutra usada pelo pesquisador — ela co-produz o conhecimento que o pesquisador acha que esta produzindo sozinho. Autotechnography reconhece explicitamente que as decisoes intelectuais tomadas durante pesquisa autoetnografica com tecnologia sao decisoes *coletivas* entre pesquisador e tecnologia, mesmo quando parecem individuais.
+
+Aplicacao aqui: as IAs (Claude.ai, ChatGPT, Qwen, Gemini, Perplexity, NotebookLM, Claude Code, Codex, Gemini CLI) moldaram o caminho intelectual documentado no corpus. O corpus categorizado em `02-categorizacao-storyline.md` documenta projetos cujas direcoes de pesquisa, taxonomias e artefatos foram co-produzidos em interacao com essas ferramentas. A distincao "o que eu pensei" vs "o que a AI sugeriu" e operacionalmente indistinguivel em muitos pontos — e essa indistincao e o dado autotechnografico.
+
+Referencia: [What Should We Expect from Research through Design? It depends on how it's done (Gaver, Krogh, Boucher & Chatting, 2022)](https://dl.acm.org/doi/10.1145/3491102.3501791) e trabalhos relacionados dos Gavers sobre research through design.
+
+#### 1.4.4 Meta-autoetnografia
+
+O termo aparece em uso recente na literatura com sentido especifico: meta-autoethnography como revisao co-construtiva descritiva e narrativa de multiplas publicacoes de multiplos autores, em "scoping review" reflexivo ([ScienceDirect 2025](https://www.sciencedirect.com/science/article/abs/pii/S0147176725000070)).
+
+Neste projeto, o termo e **adaptado** pra uma aplicacao adjacente mas distinta: *usar AI pra reconstruir como se usou AI pra construir conhecimento*. A reconstrucao narrativa dos 4 storylines canonicos (`notebooks/main/00-genese-storyline.md`, `01-padronizacao-storyline.md`, `02-categorizacao-storyline.md`, `03-metodologia-storyline.md`) e o artefato concreto dessa operacao — narrativa autoetnografica em primeira pessoa, produzida via o mesmo dataset que o metodo estuda, em co-ativacao humano-AI registrada no proprio corpus.
+
+A operacao e recursiva: cada storyline foi escrito consultando o dataset (DuckDB queries, git log, memory), identificando citacoes literais do pesquisador em sessoes anteriores, e tecendo narrativa que inclui essas citacoes como evidencia. O dataset que documenta o uso de AI foi material pra reconstruir esse uso via AI — turtles all the way down.
+
+Referencia: [Meta-autoethnography as a co-constructive descriptive and narrative methodology (ScienceDirect 2025)](https://www.sciencedirect.com/science/article/abs/pii/S0147176725000070) — uso adaptado.
+
+#### 1.4.5 Sobreposicao — quatro camadas do mesmo fenomeno
+
+As quatro tradicoes operam simultaneamente, nao sucessivamente:
+
+- **Autoethnography classica** — trajetoria pessoal como dado
+- **Autobiographical design** — Qualia Coding construido e usado pelo pesquisador
+- **Autotechnography** — IAs co-produzindo o caminho intelectual documentado no corpus
+- **Meta-autoetnografia** — AI reconstruindo como AI foi usada, via o proprio corpus
+
+Os tres fios identificados no Project Archaeologist (plugin, profissional, teorico) sao tres camadas do mesmo fenomeno, nao projetos separados. O Foundations.md e exploracao teorica, o Qualia Coding e exploracao pratica, ambos sao dados da autoetnografia — e ambos foram produzidos em co-ativacao com as ferramentas documentadas no corpus.
+
+O review de Kaltenhauser, Stefanidi & Schoning (CHI 2024, 31 papers) nao cobre essa sobreposicao de 4 camadas com dados cross-plataforma recuperados programaticamente. E onde a contribuicao original do projeto se localiza: nao e "mais uma autoetnografia de uso de AI", e autoetnografia em 4 camadas com dataset reconstruido pra estudar sua propria producao.
 
 ### 1.5 Personal Informatics / Quantified Self
 
@@ -137,10 +182,38 @@ Referencias:
 | **Dados** | Coletados pro estudo | Pre-existentes (uso real espontaneo) |
 | **Tipo de interacao** | Chat apenas | Chat + ferramenta de desenvolvimento (Claude Code) |
 
-### 4.2 Perguntas-Guia Exploratorias (candidatas)
+### 4.2 Perguntas-Guia
+
+O projeto opera com **duas perguntas-guia complementares** — uma sobre o fenômeno, outra sobre o método. As duas se sustentam mutuamente.
+
+#### Pergunta A — fenômeno
+
+> *"Como a interacao humano-AI multi-plataforma ao longo de ~3.3 anos co-produziu uma trajetoria intelectual N=1 (de designer a pesquisador mixed methods, passando por construtor de ferramenta QDA), e que padroes emergem de um dataset naturalistico reconstruido programaticamente?"*
+
+Essa e a investigacao empirica — o que o corpus revela sobre a trajetoria documentada.
+
+#### Pergunta B — metodo
+
+> *"Como a sobreposicao de 4 camadas autoetnograficas (classica, autobiographical design, autotechnography, meta-autoetnografia) opera num projeto com dataset cross-plataforma, e que contribuicao metodologica essa sobreposicao oferece a estudos longitudinais de interacao humano-AI?"*
+
+Essa e a reflexao metodologica — o que o processo de conduzir o projeto revela sobre como esse tipo de pesquisa pode ser feita.
+
+#### Relacao entre as duas
+
+O review de Kaltenhauser, Stefanidi & Schoning (CHI 2024, 31 papers) cobre questoes proximas a **A**, mas nao a **B**. A contribuicao principal do projeto se localiza em **B** — porque **A** so se torna possivel com o metodo que **B** descreve.
+
+Isso e coerente com a posicao da autoetnografia classica (secao 1.4.1): a pergunta-guia pode mudar durante o processo, e a reconstrucao narrativa dos 4 storylines canonicos (`notebooks/main/`) foi o que permitiu refinar essas formulacoes a partir das tres candidatas originais (ver historico abaixo).
+
+#### Historico — perguntas-guia originais (26/mar/2026, madrugada)
+
+As tres perguntas originais, escritas durante a sessao de gravacao da fundamentacao antes mesmo do pipeline existir:
 
 1. *"Como minha relacao com assistentes de AI evoluiu ao longo de ~3 anos de uso, e o que isso revela sobre adaptacao humana a agentes conversacionais?"*
 2. *"De que formas meu estilo de comunicacao, escolha de ferramenta e nivel de confianca mudaram ao longo do tempo?"*
 3. *"Como a transicao de chat (Claude.ai) para ferramenta de trabalho (Claude Code) transformou a natureza da interacao?"*
 
-A pergunta definitiva deve emergir do EDA — os dados revelam o que vale perguntar.
+Essas foram colocadas como candidatas com a nota: *"A pergunta definitiva deve emergir do EDA — os dados revelam o que vale perguntar"*.
+
+O que aconteceu 19 dias depois: o metodo de reconstrucao (a serie canonica 00-03 em 1a pessoa) mostrou que a #1 era reducionista (captava so "adaptacao humana" — perdia autotechnography), a #3 virou um *achado* narrativo do 00 (a transicao chat → CLI e parte da historia, nao a pergunta), e a #2 era refinamento de #1 — podiam fundir. Por outro lado, emergiram dimensoes que nao estavam em nenhuma das tres: os 4 metodos autoetnograficos sobrepostos, a genealogia intelectual (EITA → MAIN → Foundations → Qualia Coding → GT Mixed Analysis), a posicao "espelho e feature" em autoetnografia de AI, e a dimensao meta-autoetnografica.
+
+A formulacao atual (A + B) reflete o estado do projeto em 14/abr/2026. Provavelmente vai ser refinada novamente.
