@@ -199,6 +199,20 @@ A inversão funcional disso é que a hierarquia nominal está ao contrário da h
 
 Há uma lição mais larga aqui: **em pesquisa autoetnográfica, a taxonomia não deveria ser projetada antes da leitura do corpus**. O exercício de forçar hierarquia top-down (V3) falhou porque os objetos não compartilhavam forma. O que funcionou foi ler um chat, reconhecer o nome que eu já dou àquilo, e usar esse nome. Sub_sub é só um rótulo estrutural — o que está lá é o nome que o trabalho tem no idioma do trabalhador.
 
+### Leitura pela matriz epistemológica — espelho consciente
+
+A inversão pragmática descrita acima é, pela lente da taxonomia epistemológica (ver `framework-analitico.md`), uma declaração de **espelho consciente**: a categorização reflete como o pesquisador organiza o próprio mundo profissional, não uma estrutura independente descoberta nos dados.
+
+No framework original (`CONCEPTUAL-SYNTHESIS.md` do GT Mixed Analysis), espelho tende a ser tratado como ruído a minimizar — o objetivo é aproximar a análise da janela. Aqui, a posição é inversa: **espelho é feature, não bug**. O objetivo autoetnográfico é exatamente entender como o pesquisador organiza o próprio arquivo — então a coincidência entre "labels que ele já usava" e "categorias da taxonomia" é o achado, não um problema de validade.
+
+Isso alinha três coisas:
+
+1. A fundamentação teórica (secao 1.4.1): *"autoetnografia estuda a própria experiência para explorar um fenômeno cultural ou social mais amplo"* — a organização cognitiva do pesquisador **é** parte do fenômeno.
+2. A inversão pragmática operacional: sub_sub como rótulo primário, labels vernaculares.
+3. A posição epistemológica do framework analítico (`framework-analitico.md`, seção 5): *"espelho É o achado"* neste contexto autoetnográfico específico.
+
+Resultado: a categorização deste projeto **não precisa** de inter-rater agreement (o teste clássico pra distinguir espelho de janela). Outro codificador produziria outra taxonomia — e isso seria *outra* autoetnografia, não a *mesma* com mais validade. A taxonomia êmica é o dado.
+
 ## O processo como dado — cinco dias de dissecação
 
 A descrição acima é a lição limpa. Os cinco dias não foram limpos.
