@@ -1,8 +1,36 @@
 # Backlog do Projeto
 
-Estado em 05/abr/2026 (sessao 5 dissecacao + normalizacao). Atualizar conforme itens forem concluidos.
+Estado em 14/abr/2026. Serie canonica 00-04 completa (`notebooks/main/`). O **04-analise-storyline.md** e hoje o ponto de entrada unico pra revisao — tem mapa pos-hoc das 6 etapas da categorizacao (0-5) com dividas declaradas, 5 analises com gradiente de dependencia, checklist priorizado de dividas, e roteiro pra sessao futura (humano ou LLM).
 
 ---
+
+## Prioridade atual — apontada pelo 04
+
+### Etapa 5 da categorizacao NAO fechou conceitualmente
+
+Categorizacao `entity / sub / sub_sub` (nb 13-15) tem dividas que afetam analises:
+
+- [ ] **Criar `notebooks/analysis/main-04/00-base-plataforma-projeto.qmd`** — Sankey plataforma x projeto nativo isolado (sem inferencia, so export). Chao inquestionavel que serve de baseline pras analises interpretativas.
+- [ ] **Refatorar estrutura: sub_sub como topic primario** (ver item em Enrichment abaixo; duplicado aqui por prioridade)
+- [ ] **Revisar bulk do dia 4 do nb 15** que nao foi revisado (4/abr 12h14)
+- [ ] **Consolidar sub_subs genericos** produzidos sob fadiga (dias 4-5 da dissecacao)
+- [ ] **Auditoria de consistencia expandida** — alem de topic_promote, cobrir outros cenarios de bug silencioso
+- [ ] **Re-rodar P-mode e R-mode** (analises do 04) apos finalizacao — dependencia ALTA dessa camada
+
+### Atualizacao continua da base de dados
+
+Trabalho de atualizacao esta **disperso** em varias secoes abaixo. Consolidacao aqui:
+
+- **CLIs** — `copy_cli_data.py` ja incremental. Oportunidade: automatizar (hook CC / cron / launchd). Gap observado de 14 dias em abr/2026.
+- **Web chats** — reexport manual periodico. Ideais por fonte mapeados na tabela "Ingestao continua" mais abaixo.
+- **Script de ingestao por URL** pendente (Claude.ai, ChatGPT).
+- **Deteccao de novidade nos parsers** — re-parsear so novas conversas em vez de 100%.
+- **Versionamento** — nao ha timestamp de ingestao por registro nem snapshot versionado.
+
+Detalhes operacionais na secao "Infra de ingestao" mais abaixo.
+
+---
+
 
 ## Concluido
 
