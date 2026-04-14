@@ -51,7 +51,7 @@ Estado em 05/abr/2026 (sessao 5 dissecacao + normalizacao). Atualizar conforme i
 - [x] `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - [x] `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - [x] `docs/research/fundamentacao-teorica.md` — CA, HAI, autoetnografia
-- [x] `docs/research/timezone-fix-historico.md` (13/abr) — correcao do TZ em todos os parsers + patch especifico gemini acc-1 (+03:00 → -03:00). Todos timestamps agora em BRT naive. Detectado no resgate narrativo do 25/fev (post LinkedIn /insights)
+- [x] `docs/research/timezone-fix-historico.md` (13/abr) — correcao do TZ em todos os parsers + patch especifico gemini acc-1 (+03:00 → -03:00) + Fix 2: CC orphan subagents parser (+352 stubs human_ai, +1.723 subagents ai_ai, berço do post LinkedIn recuperado). Total dataset: 4.316 sessões CC (era 2.241). Detectado no resgate narrativo do 25/fev (post LinkedIn /insights)
 
 ---
 
@@ -207,6 +207,7 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 | Copilot/Bing | Dados permanentemente perdidos (retencao 90 dias) | Alto — irrecuperavel |
 | Cursor IDE | Sessoes perdidas, 1 transcript sobreviveu | Alto — irrecuperavel |
 | Gemini acc-1 | Parser scraper perdeu anexos em alguns turns 1 (caso conhecido: `pessoal_4673fe8a21201b6d` 25/fev — v5 do post LinkedIn com ~1.8k chars exportado como 39 chars) | Medio — conteudo real do prompt fica invisivel no dataset |
+| Claude Code | **Mensagens intermediarias** de 352 sessoes orfas (13/jan-28/fev/2026) perdidas — JSONL raiz sumiu upstream. So first_prompt + stats + subagents recuperados (stub parent). Marcadas com `title LIKE '[orphan parent%'` | Medio — conteudo da conversa principal invisivel, mas contexto preservado |
 
 ---
 

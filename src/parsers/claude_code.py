@@ -5,8 +5,14 @@ import json
 import logging
 from pathlib import Path
 
+import pandas as pd
+
 from src.parsers.base import BaseParser
 from src.schema.models import Conversation, Message, ToolEvent
+
+# Metadados de sessao ficam em ~/.claude/usage-data/session-meta/<uuid>.json
+# Mesmo quando o JSONL raiz some, o meta geralmente sobrevive (first_prompt, stats)
+_SESSION_META_DIR = Path.home() / ".claude" / "usage-data" / "session-meta"
 
 logger = logging.getLogger(__name__)
 
@@ -18,17 +24,25 @@ class ClaudeCodeParser(BaseParser):
         """Le sessoes JSONL de todos os projetos em input_path.
 
         input_path deve conter subdiretorios por projeto (formato: -Users-xxx-Desktop-project/).
-        Cada diretorio contem *.jsonl (sessoes principais) e opcionalmente
-        {session-uuid}/subagents/*.jsonl (subagents).
+        Cada diretorio contem:
+          - *.jsonl (sessoes principais)
+          - {session-uuid}/subagents/*.jsonl (subagents)
+
+        Sessoes orfas (subagents sem JSONL raiz) sao processadas com stub parent
+        reconstruido a partir de ~/.claude/usage-data/session-meta/<uuid>.json.
         """
+        orphan_count = 0
         for project_dir in sorted(input_path.iterdir()):
             if not project_dir.is_dir():
                 continue
+
+            # 1) JSONLs raiz + subagents dessas sessoes
+            processed_parents: set[str] = set()
             for session_file in sorted(project_dir.glob("*.jsonl")):
                 parent_id = session_file.stem
+                processed_parents.add(parent_id)
                 self._parse_session(session_file, interaction_type="human_ai")
 
-                # Subagents desta sessao
                 subagents_dir = project_dir / parent_id / "subagents"
                 if subagents_dir.is_dir():
                     for sub_file in sorted(subagents_dir.glob("*.jsonl")):
@@ -37,6 +51,88 @@ class ClaudeCodeParser(BaseParser):
                             interaction_type="ai_ai",
                             parent_session_id=parent_id,
                         )
+
+            # 2) Pastas <uuid>/subagents/ ORFAS (parent JSONL ausente)
+            for item in sorted(project_dir.iterdir()):
+                if not item.is_dir():
+                    continue
+                parent_id = item.name
+                if parent_id in processed_parents:
+                    continue
+                subagents_dir = item / "subagents"
+                if not subagents_dir.is_dir():
+                    continue
+                self._reconstruct_orphan_parent(parent_id, project_dir.name)
+                for sub_file in sorted(subagents_dir.glob("*.jsonl")):
+                    self._parse_session(
+                        sub_file,
+                        interaction_type="ai_ai",
+                        parent_session_id=parent_id,
+                    )
+                orphan_count += 1
+
+        if orphan_count:
+            logger.info(f"  Claude Code: {orphan_count} sessoes orfas (stub parent reconstruido)")
+
+    def _reconstruct_orphan_parent(self, parent_id: str, project_name: str) -> None:
+        """Cria stub parent para sessao orfa a partir do session-meta.
+
+        JSONL raiz sumiu (bug do CC pre-mar/2026) mas subagents + session-meta
+        sobreviveram. Reconstroi conversation com first_prompt + stats reais.
+        """
+        meta_path = _SESSION_META_DIR / f"{parent_id}.json"
+        meta = {}
+        if meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            except Exception as e:
+                logger.warning(f"  {parent_id}: falha ao ler session-meta: {e}")
+
+        first_prompt = meta.get("first_prompt") or ""
+        start_time = meta.get("start_time")
+        user_count = meta.get("user_message_count", 0)
+        assistant_count = meta.get("assistant_message_count", 0)
+        project_path = meta.get("project_path")
+        user_ts = meta.get("user_message_timestamps") or []
+
+        created_at = self._ts(start_time) if start_time else pd.NaT
+        updated_at = self._ts(user_ts[-1]) if user_ts else created_at
+
+        messages = []
+        if first_prompt:
+            messages.append(Message(
+                message_id=f"{parent_id}_stub_1",
+                conversation_id=parent_id,
+                source=self.source_name,
+                sequence=1,
+                role="user",
+                content=first_prompt,
+                model=None,
+                created_at=created_at,
+                account=self.account,
+                content_types="text",
+            ))
+
+        # message_count preserva a contagem real (mesmo com mensagens perdidas)
+        # Documenta lacuna via title: sessao real tinha N msgs, aqui so o first_prompt
+        total_msgs = user_count + assistant_count
+        title = f"[orphan parent — {total_msgs} msgs originais, JSONL perdido]"
+
+        self.conversations.append(Conversation(
+            conversation_id=parent_id,
+            source=self.source_name,
+            title=title,
+            created_at=created_at,
+            updated_at=updated_at,
+            message_count=total_msgs,
+            model=None,
+            account=self.account,
+            mode="cli",
+            project=project_path,
+            interaction_type="human_ai",
+        ))
+        if messages:
+            self.messages.extend(messages)
 
     def _parse_session(
         self,

@@ -86,6 +86,7 @@ Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em
 |---|---|---|
 | **Todos** | Timestamps salvos em **UTC naive** no parquet (valores sem microseg em gemini/qwen) em vez de BRT | `BaseParser._ts` normaliza ISO/epoch → `America/Sao_Paulo` naive. Usos diretos de `pd.Timestamp` nos parsers substituidos por `self._ts`. Ver `docs/research/timezone-fix-historico.md` |
 | **Gemini acc-1** (pessoal) | 45/45 conversas exportadas com offset `+03:00` (Moscou) em vez de `-03:00` (BRT) — bug do scraper Playwright em uma conta especifica | Patch em `gemini.py::_fix_tz` troca `+03:00` → `-03:00` quando `account=pessoal`. Afeta conversas de mai/2025 — mar/2026 |
+| **Claude Code** | Subagents em pastas `<uuid>/subagents/` **orfas** (parent JSONL ausente) eram **silenciosamente ignoradas** — parser so visitava a pasta se achasse o JSONL raiz primeiro. **1.713 subagents + 173 MB perdidos** em 354 sessoes. Range: **13/jan — 28/fev/2026**. Bug upstream do CC daquela epoca (corrigido por eles mar/2026) | Parser varre **todas** as pastas `<uuid>/subagents/` independente do raiz. Para parents orfas, reconstroi stub usando `~/.claude/usage-data/session-meta/<uuid>.json` (preserva `first_prompt`, timestamps, contagens). Stubs sinalizados no titulo: `[orphan parent — N msgs originais, JSONL perdido]`. Ver `docs/research/timezone-fix-historico.md` e `gemini-export-setup.md` (secao Claude Code orphan subagents) |
 
 ### Edge cases remanescentes (baixo risco)
 

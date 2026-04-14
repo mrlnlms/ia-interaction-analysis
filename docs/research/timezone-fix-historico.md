@@ -86,3 +86,55 @@ Agora a sequencia e logica: sessao longa no gemini trabalhando o texto, em paral
 - **Bug do merge acumulativo** (`src/merge.py:54`): `drop_duplicates` mantem a **primeira** ocorrencia. Com merge incremental, dados antigos prevalecem sobre novos. Teve que apagar `data/unified/` antes do rerun pra correcao pegar. Corrigir pra `keep="last"`.
 - **Parser gemini perdeu anexos no turn 1 de algumas conversas** — caso conhecido: `pessoal_4673fe8a21201b6d`, user msg 1 deveria ter rascunho v5 do post (~1.8k chars), exportou 39 chars. Investigar se acontece sempre que turn 1 tem imagem/doc, ou aleatorio.
 - **v1-v4 do post** nao estao em conversa AI nenhuma — foram criados em editor externo (Obsidian? Nota local?). A "v0" escapa do dataset por design.
+
+## Fix 2 (13/abr) — Claude Code subagents orfas
+
+Durante o mesmo resgate narrativo, descoberta segunda camada: a sessao CC `0dab980f-f0a4-4b5b-84bc-8d39604338e5` (berco do post, 24/fev 18:10 BRT, onde nasce o prompt "cara, tem uma ferramenta aqui que chama insights") tinha JSONL raiz **ausente** — so sobraram `subagents/` + `session-meta/` + `facets/`.
+
+Varredura do filesystem revelou que **nao era caso unico**: **354 sessoes CC orfas** (parent JSONL sumido), concentradas em **13/jan → 28/fev/2026**, com **1.713 subagents** (173 MB) **silenciosamente descartadas** pelo parser.
+
+### Causa
+
+1. **Upstream (Claude Code)**: bug em versao antiga do CC nao persistia o JSONL raiz quando a sessao rodava subagents. A partir de ~01/mar/2026, zero orfas novas — fix deles.
+2. **Parser (nosso)**: `claude_code.py:27-38` iterava `project_dir.glob("*.jsonl")` primeiro e so visitava `<uuid>/subagents/` se o parent existisse. Pastas sem raiz nunca eram tocadas.
+
+### Distribuicao das orfas
+
+- **observatorio-voc**: 138
+- **code-maker-v2**: 69
+- **DeepVoC**: 63
+- **Sentiment-Club**: 57
+- outros (qualia, CHURN-AUTO, home, etc): 27
+
+Exatamente os projetos ativos de cliente no pico do 5/fev (79 sessoes) e 10/fev (43 sessoes).
+
+### Fix
+
+`claude_code.py::parse()` agora faz duas passagens por projeto:
+1. JSONLs raiz (como antes) + subagents correspondentes
+2. **Pastas `<uuid>/subagents/` orfas** (sem JSONL raiz) → reconstroi stub via `_reconstruct_orphan_parent`
+
+`_reconstruct_orphan_parent` le `~/.claude/usage-data/session-meta/<uuid>.json` — que sobreviveu e contem:
+- `first_prompt` (texto completo do primeiro prompt do usuario)
+- `start_time`, `duration_minutes`, `user_message_timestamps`
+- `user_message_count`, `assistant_message_count`, `tool_counts`
+- `project_path`
+
+Stub tem:
+- `conversation_id = uuid` (sem prefixo — valido como FK pras subagents)
+- `title = "[orphan parent — N msgs originais, JSONL perdido]"` (sinaliza lacuna sem quebrar schema)
+- `message_count = user + assistant` (contagem real, mesmo que o texto nao exista)
+- 1 Message user com o `first_prompt` recuperado
+- `interaction_type = "human_ai"`
+
+### Impacto
+
+- **+352 sessoes human_ai (stubs)**: 474 → **826**
+- **+1.723 subagents (ai_ai)**: 1.767 → **3.490**
+- **+2.075 sessoes CC totais**: 2.241 → **4.316**
+- First prompts de todas as 352 orfas agora pesquisaveis (era 100% invisivel)
+- Berço do post LinkedIn (`0dab980f`) visivel no dataset com o prompt de descoberta intacto
+
+### Limitacao
+
+As **mensagens intermediarias** das sessoes orfas (entre first_prompt e conclusao) **continuam perdidas** — so o first_prompt + stats + subagents sao recuperaveis. O stub e um marcador honesto, nao um resgate completo.
