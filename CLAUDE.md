@@ -110,7 +110,7 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 - **Data profiling + enrichment:** `docs/research/data-profiling-enrichment.md` — registro de processo (title, model, account, mode)
 - **Project enrichment:** `docs/research/project-enrichment-process.md` — registro de processo (project_group, 34 groups cross-plataforma)
 - **Metodologia categorização:** `docs/research/metodologia-categorizacao-granularidade-assimetrica.md` — granularidade assimétrica, Sankey como método, dimensão autoetnográfica, inversão pragmática
-- **Série canônica (em construção):** `notebooks/main/` — notebooks que substituirão progressivamente docs estáticos. Briefing pra continuar: `notebooks/main/BRIEFING-genese-notebook.md`. Decisões de design: `notebooks/main/01-coleta-e-extracao-v2-draft.md`. Ver também seção no backlog.
+- **Série canônica (em construção):** `notebooks/main/` — notebooks que substituirão progressivamente docs estáticos. **Ponto atual (14/abr/2026):** `notebooks/main/00-genese-storyline.md` — rascunho validado frase a frase pelo Marlon em 1ª pessoa, dividido em Parte I (conceitual: faísca/insights → post → backup → init → enquadramento) e Parte II (viabilidade técnica, pendente expansão plataforma por plataforma). Drafts anteriores (`00-genese.qmd`, `BRIEFING-genese-notebook.md`, `01-coleta-e-extracao-v2-draft.md`) são IA-gerados e **não são autoridade** — usar dados, não vocabulário deles. Ver também seção no backlog.
 
 ## Notebooks (notebooks/)
 
