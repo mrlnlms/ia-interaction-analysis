@@ -110,7 +110,11 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 - **Data profiling + enrichment:** `docs/research/data-profiling-enrichment.md` — registro de processo (title, model, account, mode)
 - **Project enrichment:** `docs/research/project-enrichment-process.md` — registro de processo (project_group, 34 groups cross-plataforma)
 - **Metodologia categorização:** `docs/research/metodologia-categorizacao-granularidade-assimetrica.md` — granularidade assimétrica, Sankey como método, dimensão autoetnográfica, inversão pragmática
-- **Série canônica (em construção):** `notebooks/main/` — notebooks que substituirão progressivamente docs estáticos. **Ponto atual (14/abr/2026):** `notebooks/main/00-genese-storyline.md` — rascunho validado frase a frase pelo Marlon em 1ª pessoa, dividido em Parte I (conceitual: faísca/insights → post → backup → init → enquadramento) e Parte II (viabilidade técnica, pendente expansão plataforma por plataforma). Drafts anteriores (`00-genese.qmd`, `BRIEFING-genese-notebook.md`, `01-coleta-e-extracao-v2-draft.md`) são IA-gerados e **não são autoridade** — usar dados, não vocabulário deles. Ver também seção no backlog.
+- **Série canônica (em construção):** `notebooks/main/` — notebooks que substituirão progressivamente docs estáticos. **Ponto atual (14/abr/2026):** três notebooks canônicos completos, validados frase a frase pelo Marlon em 1ª pessoa.
+  - **00-genese-storyline.md** — Parte I (gênese conceitual: faísca/insights → post → backup → init → enquadramento) + Parte II (viabilidade da coleta, 9 seções cronológicas 26-31/mar, plataforma por plataforma) + coda.
+  - **01-padronizacao-storyline.md** — 7 blocos cronológicos (schema base, refinamentos de campos, code review + refactor + CLI, arquitetura algorítmico/curado, Fase 3 + 18 notebooks data-profile, reescrita do template 1/abr, fixes estruturais 2/10/13 abr). Fecha marcando o divisor padronização↔enrichment: gesto do 1/abr 11h47.
+  - **02-categorizacao-storyline.md** — 3 blocos + coda (rodada 1 project_group, rodada 2 topic/secondary, V3→nb 13→nb 15 granularidade assimétrica). 3.268 human_ai 100% categorizadas. 4 parquets em `data/curated/`. Coda admite explicitamente que nada está conceitualmente redondo.
+  - **Próximo:** 03-análise, não iniciado. Drafts anteriores em `_backup-*` são IA-gerados e **não são autoridade** — usar dados, não vocabulário deles. Ver também seção no backlog.
 
 ## Notebooks (notebooks/)
 
