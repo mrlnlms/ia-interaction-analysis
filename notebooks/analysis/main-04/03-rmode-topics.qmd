@@ -1,0 +1,261 @@
+---
+title: "R-mode — Estrutura semântica dos topics"
+subtitle: "Hipótese 1 do framework analítico — espelho produtivo"
+format:
+  html:
+    code-fold: true
+    toc: true
+    page-layout: full
+    theme: cosmo
+execute:
+  echo: false
+  warning: false
+---
+
+## Pergunta original e sua reformulação
+
+Pergunta original (hipótese 1 do `framework-analitico.md`):
+
+> *"'GT Mixed Analysis', 'Qualia Core', 'Obsidian Qualia Coding' formam cluster no espaço semântico dos topics? 'Sicredi' aparece geometricamente próximo de 'Statistics'?"*
+
+**Sanity check no dado bruto** (antes de rodar a análise):
+
+| Par | Coocorrência em mesma conv |
+|---|---|
+| Pre-GT Mixed Analysis × GT Mixed Analysis | 62 (todas) |
+| GT Mixed × Qualia Core | **0** |
+| GT Mixed × Obsidian Qualia Coding | 1 |
+| Qualia Core × Obsidian Qualia Coding | **0** |
+| Sicredi × Statistics | Sicredi não é topic — é project_group |
+
+O resultado exige reformulação. A estrutura `primary + secondary` que o nb 15 (`02-categorizacao-storyline.md`) construiu é quase-exclusiva: cada conv tem 1 primary + 0-1 secondary. **Não existe coocorrência densa entre topics "conceitualmente relacionados"** — porque relação conceitual não implica multi-membership formal.
+
+Isso revela uma propriedade do esquema de categorização: o que parece "mesma área" narrativamente (Qualia Coding, Qualia Core, GT Mixed Analysis) na prática é decisão exclusiva por chat — o chat pertence a um projeto ou a outro, não aos dois.
+
+**Pergunta reformulada**:
+
+> *"Que topics coocorrem de fato no dataset (multi-membership formal), e que estrutura emerge quando agrupamos topics por similaridade de perfil cross-plataforma?"*
+
+A análise a seguir produz duas lentes:
+
+1. **Coocorrência direta** (multi-membership) — par de topics atribuídos ao mesmo chat
+2. **Similaridade de perfil cross-plataforma** — topics que têm a mesma distribuição entre as 10 fontes
+
+A segunda lente é o R-mode "clássico" — topics como observações, plataformas como variáveis.
+
+## Setup
+
+```{python}
+#| label: setup
+import sys
+sys.path.insert(0, '../../../')
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from src.db import DuckDBManager
+from scipy.spatial.distance import pdist, squareform
+from scipy.cluster.hierarchy import linkage, dendrogram, fcluster
+from sklearn.manifold import MDS
+
+plt.rcParams['figure.dpi'] = 110
+plt.rcParams['font.family'] = 'sans-serif'
+
+db = DuckDBManager('../../../data/unified')
+tv = pd.read_parquet('../../../data/curated/topics_vocabulary.parquet')
+ct = pd.read_parquet('../../../data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+SELECT conversation_id, source
+FROM conversations
+WHERE (interaction_type IS NULL OR interaction_type = 'human_ai')
+  AND (title IS NULL OR title NOT LIKE '[orphan parent%')
+""")
+
+ct_merged = ct.merge(convs, on='conversation_id').merge(tv, on='topic')
+ct_unique = ct_merged[['conversation_id', 'topic', 'source']].drop_duplicates()
+
+# Top N topics pra manter legibilidade
+TOP_N = 40
+top_topics = ct_unique.groupby('topic').size().sort_values(ascending=False).head(TOP_N).index.tolist()
+```
+
+## Viz 1 — Grafo de coocorrência (multi-membership)
+
+Nodos = topics (top 40). Arestas = pares que aparecem na mesma conv (multi-membership formal). Peso = n de convs.
+
+```{python}
+#| label: viz1-coocorrence
+#| fig-width: 14
+#| fig-height: 12
+
+ct_top = ct_unique[ct_unique['topic'].isin(top_topics)]
+mat = ct_top.assign(v=1).pivot_table(
+    index='conversation_id', columns='topic', values='v', fill_value=0
+).astype(int)
+
+coo = (mat.T @ mat).astype(int)
+
+# Coletar arestas com peso > 0 (iteração i+1 já evita diagonal)
+pairs = []
+topics_list = coo.index.tolist()
+for i in range(len(topics_list)):
+    for j in range(i+1, len(topics_list)):
+        w = int(coo.iloc[i, j])
+        if w > 0:
+            pairs.append((topics_list[i], topics_list[j], w))
+
+pairs_df = pd.DataFrame(pairs, columns=['a','b','n']).sort_values('n', ascending=False)
+
+# Grafo via networkx
+import networkx as nx
+
+G = nx.Graph()
+for t in topics_list:
+    G.add_node(t, size=int(mat[t].sum()))
+for _, row in pairs_df.iterrows():
+    G.add_edge(row['a'], row['b'], weight=row['n'])
+
+fig, ax = plt.subplots(figsize=(14, 12))
+# Spring layout ponderado
+pos = nx.spring_layout(G, k=1.2, iterations=80, seed=42, weight='weight')
+
+node_sizes = [G.nodes[n]['size'] * 15 for n in G.nodes]
+nx.draw_networkx_nodes(G, pos, node_size=node_sizes,
+                        node_color='#4C72B0', edgecolors='black',
+                        linewidths=1, alpha=0.85, ax=ax)
+
+edge_widths = [G[u][v]['weight'] * 0.4 for u, v in G.edges]
+nx.draw_networkx_edges(G, pos, width=edge_widths, edge_color='#888', alpha=0.5, ax=ax)
+
+nx.draw_networkx_labels(G, pos, font_size=9, font_weight='bold', ax=ax)
+
+ax.set_title(f'Grafo de multi-membership — top {TOP_N} topics (arestas = coocorrência em conv)',
+             fontsize=13, fontweight='bold', pad=15)
+ax.axis('off')
+plt.tight_layout()
+plt.show()
+
+print(f"\nTop 15 pares coocorrentes (multi-membership explícito):")
+print(pairs_df.head(15).to_string(index=False))
+```
+
+**Leitura**: nodos isolados (sem arestas) = topics que nunca aparecem em multi-membership. Clusters conectados = projetos relacionados via multi-membership formal (ex: Pre-GT → GT Mixed Analysis).
+
+## Viz 2 — Heatmap de similaridade cross-plataforma (R-mode clássico)
+
+Cada topic tem um **perfil de distribuição entre as 10 plataformas**. Topics com perfis parecidos são "R-mode próximos" — aparecem nas mesmas ferramentas.
+
+```{python}
+#| label: viz2-heatmap-profile
+#| fig-width: 14
+#| fig-height: 12
+
+# Matriz topic × source (count)
+topic_source = ct_top.groupby(['topic', 'source']).size().unstack(fill_value=0)
+# Normaliza por topic (proporção entre fontes)
+topic_source_norm = topic_source.div(topic_source.sum(axis=1), axis=0)
+
+# Ordena topics por volume
+topic_source_norm = topic_source_norm.reindex(top_topics)
+
+fig, ax = plt.subplots(figsize=(14, 12))
+sns.heatmap(topic_source_norm, annot=True, fmt='.2f', cmap='YlGnBu',
+            cbar_kws={'label': 'Proporção de convs do topic'},
+            ax=ax, linewidths=0.3, linecolor='#eee', annot_kws={'size':8})
+ax.set_title(f'Perfil plataforma dos top {TOP_N} topics (proporção por topic)',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_xlabel('')
+ax.set_ylabel('')
+plt.xticks(rotation=30, ha='right')
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: uma célula = proporção das conversas daquele topic em uma plataforma. Linhas concentradas em 1-2 plataformas = topic especializado numa ferramenta; linhas espalhadas = topic transversal.
+
+## Viz 3 — Cluster hierárquico dos topics (R-mode)
+
+Dendrograma usando distância cosine sobre o perfil cross-plataforma.
+
+```{python}
+#| label: viz3-dendrogram
+#| fig-width: 14
+#| fig-height: 10
+
+X = topic_source_norm.values
+labels = topic_source_norm.index.tolist()
+
+dist = pdist(X, metric='cosine')
+Z = linkage(dist, method='average')
+
+fig, ax = plt.subplots(figsize=(14, 10))
+dendrogram(Z, labels=labels, leaf_rotation=0, leaf_font_size=9,
+           color_threshold=0.5, above_threshold_color='gray',
+           orientation='right')
+ax.set_title(f'Cluster hierárquico dos top {TOP_N} topics — distância cosine sobre perfil cross-plataforma',
+             fontsize=12, fontweight='bold', pad=15)
+ax.set_xlabel('Distância')
+ax.grid(axis='x', alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: topics que se unem em alturas baixas têm perfis parecidos de distribuição entre plataformas. Topics que só aparecem em Claude Code vão clusterizar juntos; topics que aparecem majoritariamente em ChatGPT/Claude.ai formam outro cluster.
+
+## Viz 4 — MDS dos topics no espaço das plataformas
+
+```{python}
+#| label: viz4-mds
+#| fig-width: 14
+#| fig-height: 11
+
+dist_matrix = squareform(pdist(X, metric='cosine'))
+mds = MDS(n_components=2, dissimilarity='precomputed', random_state=42, n_init=10)
+coords = mds.fit_transform(dist_matrix)
+
+# Cluster assignments (5 clusters)
+clusters = fcluster(Z, t=5, criterion='maxclust')
+palette = sns.color_palette("tab10", n_colors=len(set(clusters)))
+
+fig, ax = plt.subplots(figsize=(14, 11))
+vols = mat.sum(axis=0).reindex(labels).values
+sizes = 50 + (vols / vols.max()) * 800
+
+for i, name in enumerate(labels):
+    c = palette[clusters[i] - 1]
+    ax.scatter(coords[i, 0], coords[i, 1], s=sizes[i], c=[c],
+               edgecolor='black', linewidth=1.2, alpha=0.8, zorder=3)
+    ax.annotate(name, (coords[i, 0], coords[i, 1]),
+                xytext=(8, 4), textcoords='offset points',
+                fontsize=8)
+
+ax.set_title(f'MDS dos top {TOP_N} topics — tamanho = volume, cor = cluster hierárquico (5)',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_xlabel('Dimensão 1')
+ax.set_ylabel('Dimensão 2')
+ax.grid(alpha=0.3)
+ax.axhline(0, color='#ccc', linewidth=0.5)
+ax.axvline(0, color='#ccc', linewidth=0.5)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: topics próximos no plano MDS são usados nas mesmas plataformas. Cor separa os 5 clusters principais do dendrograma.
+
+## Insights preliminares
+
+- A hipótese original (GT Mixed, Qualia Core, Obsidian Qualia Coding formam cluster) não sobrevive a coocorrência direta — cada chat pertence a um só desses projetos
+- Mas a proximidade pode emergir no R-mode clássico (similaridade de perfil cross-plataforma) — topics co-existindo nas mesmas ferramentas
+- Pre-GT → GT Mixed Analysis: única coocorrência densa "esperada"; todo o resto é multi-membership disperso
+- Clusters no MDS separam provavelmente por plataforma: tudo-em-Claude-Code forma um cluster; tudo-em-ChatGPT outro; tudo-em-Claude.ai outro
+
+## Posição epistêmica
+
+Esta análise é ambígua espelho/janela:
+
+- **Espelho**: topics são categorização do pesquisador (decisão humana)
+- **Janela parcial**: a distribuição de topics entre plataformas reflete affordances (onde cada ferramenta foi usada pra quê), que é fato externo
+
+A estrutura de cluster que emerge é leitura conjunta das duas — qual ferramenta usei pra quê, combinado com como categorizei o uso.

@@ -1,0 +1,221 @@
+---
+title: "Sequential R-mode — Genealogia via transições temporais"
+subtitle: "Hipótese 4 do framework analítico — narrativa confirmada como sequência"
+format:
+  html:
+    code-fold: true
+    toc: true
+    page-layout: full
+    theme: cosmo
+execute:
+  echo: false
+  warning: false
+---
+
+## Pergunta
+
+> *"'Sicredi' → 'GT Mixed Analysis' aparece em sequência mais que o acaso? A genealogia narrativa seria confirmada como sequência temporal no dado?"*
+
+Hipótese 4 do `framework-analitico.md`. Depois da Hipótese 1 mostrar que coocorrência simples não captura genealogia (topics primary+secondary são quase-exclusivos por chat), a tese é que a relação aparece no eixo **temporal** — qual project_group vem depois de qual.
+
+Baseado em Bakeman & Gottman (1997, etologia): **sequential/lag analysis**. Conta transições conv→conv cronológicas e compara com a distribuição esperada sob aleatoriedade.
+
+## Setup
+
+```{python}
+#| label: setup
+import sys
+sys.path.insert(0, '../../../')
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import networkx as nx
+from src.db import DuckDBManager
+
+plt.rcParams['figure.dpi'] = 110
+plt.rcParams['font.family'] = 'sans-serif'
+
+db = DuckDBManager('../../../data/unified')
+ep = pd.read_parquet('../../../data/curated/enriched_projects.parquet')
+
+convs = db.query("""
+SELECT conversation_id, source, created_at
+FROM conversations
+WHERE (interaction_type IS NULL OR interaction_type = 'human_ai')
+  AND (title IS NULL OR title NOT LIKE '[orphan parent%')
+""")
+
+df = ep.merge(convs, on='conversation_id').sort_values('created_at').reset_index(drop=True)
+df['dt'] = pd.to_datetime(df['created_at'])
+df['is_multi'] = df['project_group'].str.contains(',')
+
+# Sequência single-membership (sem multi pra não poluir a matriz)
+df_single = df[~df['is_multi']].copy()
+df_single['pg_next'] = df_single['project_group'].shift(-1)
+trans = df_single.dropna(subset=['pg_next']).copy()
+trans = trans[~trans['pg_next'].str.contains(',', na=False)]
+```
+
+## Viz 1 — Heatmap de transições (lag-1)
+
+Matriz onde linha = PG origem, coluna = PG destino (conv seguinte cronológica). Cor = frequência observada.
+
+```{python}
+#| label: viz1-transitions
+#| fig-width: 16
+#| fig-height: 14
+
+TOP = 20
+top_pgs = df_single['project_group'].value_counts().head(TOP).index.tolist()
+
+trans_top = trans[trans['project_group'].isin(top_pgs) & trans['pg_next'].isin(top_pgs)]
+mat = trans_top.pivot_table(
+    index='project_group', columns='pg_next',
+    values='conversation_id', aggfunc='count', fill_value=0
+).reindex(index=top_pgs, columns=top_pgs, fill_value=0)
+
+fig, ax = plt.subplots(figsize=(16, 14))
+sns.heatmap(mat, annot=True, fmt='d', cmap='YlOrRd',
+            cbar_kws={'label': 'Transições conv→conv'},
+            ax=ax, linewidths=0.3, linecolor='#eee', annot_kws={'size':9})
+ax.set_title(f'Matriz de transições lag-1 — top {TOP} project_groups',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_xlabel('Conv seguinte (destino)')
+ax.set_ylabel('Conv atual (origem)')
+plt.xticks(rotation=30, ha='right')
+plt.yticks(rotation=0)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: diagonal = auto-loops (mesmo PG duas convs seguidas, ou seja, continuidade dentro do projeto). Fora-da-diagonal = transições entre projetos. Pares bidirecionais fortes sugerem alternância ativa.
+
+## Viz 2 — Z-scores: observado vs esperado sob aleatoriedade
+
+Se a sequência fosse aleatória, a probabilidade de transição i→j seria `P(j) = freq(j) / N`. O z-score compara observado com esperado, em desvios-padrão.
+
+Valores > 2 = transição significativamente mais frequente que o acaso. Valores < -2 = menos frequente.
+
+```{python}
+#| label: viz2-zscores
+#| fig-width: 16
+#| fig-height: 14
+
+# Marginal de destinos
+n_total = mat.values.sum()
+p_dest = mat.sum(axis=0) / n_total  # marginal das colunas
+
+# Totais por linha
+row_totals = mat.sum(axis=1)
+
+# Esperado sob aleatoriedade: E[i,j] = row_totals[i] * p_dest[j]
+expected = np.outer(row_totals.values, p_dest.values)
+# Evita divisão por zero
+expected = np.where(expected < 0.5, 0.5, expected)
+
+# Z-score aproximado: (obs - esp) / sqrt(esp)
+z = (mat.values - expected) / np.sqrt(expected)
+z_df = pd.DataFrame(z, index=mat.index, columns=mat.columns)
+
+fig, ax = plt.subplots(figsize=(16, 14))
+sns.heatmap(z_df, annot=True, fmt='.1f', cmap='RdBu_r', center=0,
+            vmin=-4, vmax=4,
+            cbar_kws={'label': 'Z-score (obs - esp) / √esp'},
+            ax=ax, linewidths=0.3, linecolor='#eee', annot_kws={'size':9})
+ax.set_title(f'Z-scores das transições — vermelho forte = mais frequente que o acaso',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_xlabel('Conv seguinte (destino)')
+ax.set_ylabel('Conv atual (origem)')
+plt.xticks(rotation=30, ha='right')
+plt.yticks(rotation=0)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: células vermelhas fortes (z > 2) são os vínculos narrativos reais — pares onde a transição aconteceu muito mais do que o acaso. Azuis fortes são evitações (transição rara). Diagonal alta = continuidade dentro do projeto. Fora-diagonal alta = genealogia narrativa.
+
+## Viz 3 — Grafo direcionado de transições frequentes
+
+Só arestas com pelo menos 8 transições (reduz ruído). Setas mostram direção. Grossura da aresta = frequência.
+
+```{python}
+#| label: viz3-digraph
+#| fig-width: 15
+#| fig-height: 13
+
+MIN_WEIGHT = 8
+G = nx.DiGraph()
+for pg in top_pgs:
+    vol = int(df_single[df_single['project_group']==pg].shape[0])
+    G.add_node(pg, size=vol)
+
+for src in mat.index:
+    for dst in mat.columns:
+        w = int(mat.loc[src, dst])
+        if w >= MIN_WEIGHT and src != dst:
+            G.add_edge(src, dst, weight=w)
+
+# Remover nodos sem arestas
+isolated = [n for n in G.nodes if G.degree(n) == 0]
+G.remove_nodes_from(isolated)
+
+fig, ax = plt.subplots(figsize=(15, 13))
+pos = nx.spring_layout(G, k=1.8, iterations=80, seed=42, weight='weight')
+
+node_sizes = [G.nodes[n]['size'] * 12 for n in G.nodes]
+nx.draw_networkx_nodes(G, pos, node_size=node_sizes,
+                        node_color='#4C72B0', edgecolors='black',
+                        linewidths=1, alpha=0.85, ax=ax)
+
+edge_widths = [G[u][v]['weight'] * 0.5 for u, v in G.edges]
+nx.draw_networkx_edges(G, pos, width=edge_widths, edge_color='#444',
+                        arrows=True, arrowsize=20, arrowstyle='-|>',
+                        connectionstyle='arc3,rad=0.15', alpha=0.7, ax=ax)
+
+labels = nx.draw_networkx_labels(G, pos, font_size=10, font_weight='bold', ax=ax)
+edge_labels = nx.get_edge_attributes(G, 'weight')
+nx.draw_networkx_edge_labels(G, pos, edge_labels=edge_labels, font_size=8, ax=ax)
+
+ax.set_title(f'Grafo direcionado de transições frequentes (>= {MIN_WEIGHT})',
+             fontsize=13, fontweight='bold', pad=15)
+ax.axis('off')
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: pares com setas em ambas direções = alternância ativa. Setas unidirecionais = sucessão (X leva a Y mas não o contrário). Nodos isolados (removidos) = PGs cujas transições ficam abaixo do threshold.
+
+## Top transições significativas (z-score > 2)
+
+```{python}
+#| label: top-zscores
+mask = z_df > 2
+pairs = []
+for i in mask.index:
+    for j in mask.columns:
+        if mask.loc[i, j] and i != j:
+            pairs.append({
+                'origem': i,
+                'destino': j,
+                'observado': int(mat.loc[i, j]),
+                'esperado': round(expected[list(mat.index).index(i), list(mat.columns).index(j)], 1),
+                'z_score': round(z_df.loc[i, j], 2)
+            })
+pairs_df = pd.DataFrame(pairs).sort_values('z_score', ascending=False)
+print(pairs_df.head(25).to_string(index=False))
+```
+
+## Insights preliminares
+
+- **Triângulo Obsidian**: Qualia Coding ↔ Mirror Plugin ↔ Qualia Core formam cluster bidirecional forte (>21 transições em vários pares) — alternância ativa entre os 3 plugins
+- **TQSA ↔ Onboarding Smiles** (11+10) confirma sucessão narrativa documentada no 02
+- **GT Mixed Analysis não aparece nas top transições** — 117 convs mas transições dispersas, significa que o projeto teórico "puxa" conversas de muitos lugares diferentes
+- Diagonal alta (auto-loops) = continuidade interna; fora-diagonal alta + z-score > 2 = vínculo narrativo confirmado quantitativamente
+
+## Posição epistêmica
+
+Esta análise opera **mais como janela que as anteriores**. A sequência temporal é fato do dado (ordem dos timestamps), e a frequência esperada vem de marginal — não envolve decisão de codificação. O que pode ser espelho: a decisão prévia de classificar cada conv em um PG (mas isso já entrou como input, é pressuposto).
+
+O z-score > 2 não é "significância estatística clássica" (a hipótese nula de aleatoriedade não é apropriada em N=1 com dependência sequencial). É **gradiente de excepcionalidade**: transições muito acima da média marginal merecem inspeção. Aplicação correta: descritivo, não inferencial.

@@ -1,0 +1,187 @@
+---
+title: "P-mode — Evolução dos topics ao longo do tempo"
+subtitle: "Hipótese 3 do framework analítico — autoetnografia quantitizada"
+format:
+  html:
+    code-fold: true
+    toc: true
+    page-layout: full
+    theme: cosmo
+execute:
+  echo: false
+  warning: false
+---
+
+## Pergunta
+
+> *"Os temas de 2023 (PKM, DataviewJS, design ethics inicial) vs 2025-26 (mixed analysis, von Foerster, Qualia Coding) — como o espaço migra? Existe continuidade ou ruptura?"*
+
+Hipótese 3 do `framework-analitico.md`. P-mode aplica-se a N=1: variáveis (topics) × ocasiões (períodos), pessoa fixa.
+
+## Setup
+
+```{python}
+#| label: setup
+import sys
+sys.path.insert(0, '../../../')
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from src.db import DuckDBManager
+
+plt.rcParams['figure.dpi'] = 110
+plt.rcParams['font.family'] = 'sans-serif'
+
+db = DuckDBManager('../../../data/unified')
+tv = pd.read_parquet('../../../data/curated/topics_vocabulary.parquet')
+ct = pd.read_parquet('../../../data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+SELECT conversation_id, source, created_at
+FROM conversations
+WHERE (interaction_type IS NULL OR interaction_type = 'human_ai')
+  AND (title IS NULL OR title NOT LIKE '[orphan parent%')
+""")
+
+df = ct[ct['role']=='primary'].merge(convs, on='conversation_id').merge(tv, on='topic')
+df['dt'] = pd.to_datetime(df['created_at'])
+df['year'] = df['dt'].dt.year
+df['quarter'] = df['dt'].dt.to_period('Q').astype(str)
+df['month'] = df['dt'].dt.to_period('M').astype(str)
+```
+
+## Viz 1 — Streamgraph de topic_type por trimestre
+
+Natureza da atividade ao longo do tempo. Cada faixa é um `topic_type`, eixo X é tempo (trimestre), eixo Y é volume de conversas.
+
+```{python}
+#| label: viz1-streamgraph
+#| fig-width: 14
+#| fig-height: 7
+
+piv = df.pivot_table(index='quarter', columns='topic_type',
+                     values='conversation_id', aggfunc='count', fill_value=0)
+
+order = piv.sum().sort_values(ascending=False).index.tolist()
+piv = piv[order]
+
+fig, ax = plt.subplots(figsize=(14, 7))
+palette = sns.color_palette("Set3", n_colors=len(order))
+ax.stackplot(range(len(piv)), piv.T.values, labels=order, colors=palette, alpha=0.85)
+ax.set_xticks(range(len(piv)))
+ax.set_xticklabels(piv.index, rotation=45, ha='right')
+ax.set_ylabel('Conversas (primary topic)')
+ax.set_title('Evolução trimestral por topic_type — 2022-Q4 a 2026-Q1',
+             fontsize=13, fontweight='bold', pad=15)
+ax.legend(loc='upper left', frameon=True, ncol=2, fontsize=9)
+ax.grid(axis='y', alpha=0.3)
+ax.set_ylim(0, None)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: volume total cresce ao longo do tempo, e a composição por `topic_type` muda. `project` domina todos os trimestres, mas outros tipos emergem em momentos específicos.
+
+## Viz 2 — Heatmap top 30 topics × ano
+
+Projetos específicos entrando e saindo de cena. Cor = número de conversas.
+
+```{python}
+#| label: viz2-heatmap
+#| fig-width: 14
+#| fig-height: 10
+
+top30 = df.groupby('topic').size().sort_values(ascending=False).head(30).index.tolist()
+heat_data = df[df['topic'].isin(top30)].pivot_table(
+    index='topic', columns='year', values='conversation_id', aggfunc='count', fill_value=0
+).reindex(top30)
+
+fig, ax = plt.subplots(figsize=(14, 10))
+sns.heatmap(heat_data, annot=True, fmt='d', cmap='YlOrRd',
+            cbar_kws={'label': 'N conversas'}, ax=ax, linewidths=0.3, linecolor='#eee')
+ax.set_title('Top 30 topics × ano — entrando e saindo de cena',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_ylabel('')
+ax.set_xlabel('Ano')
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: linhas com cor em um ano só = projeto pontual; linhas com cor em múltiplos anos = projetos persistentes; linhas vazias em anos iniciais + cor em anos finais = emergência (PKM, GT Mixed Analysis, Qualia Coding).
+
+## Viz 3 — MDS dos topics em 4 períodos anuais
+
+Fatorial real. Cada ano é tratado como uma "observação" no espaço multidimensional dos topics. Calculamos a distância entre anos (usando perfil de frequência dos topics) e projetamos em 2D.
+
+```{python}
+#| label: viz3-mds
+#| fig-width: 10
+#| fig-height: 8
+
+from sklearn.manifold import MDS
+from scipy.spatial.distance import pdist, squareform
+
+# Matriz ano × topic (frequência)
+year_topic = df.pivot_table(index='year', columns='topic',
+                             values='conversation_id', aggfunc='count', fill_value=0)
+
+# Normalização por ano (proporção, pra comparar perfis)
+year_topic_norm = year_topic.div(year_topic.sum(axis=1), axis=0)
+
+# Distância entre anos (cosine — compara perfis independente de volume)
+dist_matrix = squareform(pdist(year_topic_norm.values, metric='cosine'))
+dist_df = pd.DataFrame(dist_matrix, index=year_topic_norm.index, columns=year_topic_norm.index)
+
+# MDS
+mds = MDS(n_components=2, dissimilarity='precomputed', random_state=42, n_init=10)
+coords = mds.fit_transform(dist_matrix)
+
+fig, ax = plt.subplots(figsize=(10, 8))
+years = year_topic_norm.index.tolist()
+colors_year = sns.color_palette("viridis", n_colors=len(years))
+ax.scatter(coords[:, 0], coords[:, 1], s=300, c=colors_year, edgecolor='black', linewidth=1.5, zorder=3)
+
+for i, year in enumerate(years):
+    ax.annotate(str(year), (coords[i, 0], coords[i, 1]),
+                xytext=(10, 10), textcoords='offset points',
+                fontsize=14, fontweight='bold')
+
+# Setas entre anos sucessivos
+for i in range(len(years) - 1):
+    ax.annotate('',
+                xy=(coords[i+1, 0], coords[i+1, 1]),
+                xytext=(coords[i, 0], coords[i, 1]),
+                arrowprops=dict(arrowstyle='->', color='gray', lw=1.5, alpha=0.6))
+
+ax.set_title('MDS dos anos no espaço dos topics (distância cosine)',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_xlabel('Dimensão 1')
+ax.set_ylabel('Dimensão 2')
+ax.grid(alpha=0.3)
+ax.axhline(0, color='#ccc', linewidth=0.5)
+ax.axvline(0, color='#ccc', linewidth=0.5)
+plt.tight_layout()
+plt.show()
+
+# Tabela de distâncias
+print("\nDistâncias entre anos (cosine):")
+display = dist_df.round(3)
+print(display.to_string())
+```
+
+**Leitura**: anos geograficamente próximos no plano MDS têm perfis de topics semelhantes; anos distantes indicam descontinuidade. Setas acompanham a sequência temporal — curvas longas indicam saltos entre períodos.
+
+## Insights preliminares
+
+*(a serem consolidados no storyline canônico `04-analise-storyline.md` após validação)*
+
+- Volume cresce de forma acelerada: 2026 supera todos os anos anteriores em 3,5 meses
+- Composição por `topic_type` muda — comparar faixas dominantes ano a ano
+- Projetos persistentes vs pontuais visíveis no heatmap
+- Distâncias entre anos no MDS quantificam a migração do espaço intelectual
+
+## Posição epistêmica
+
+Esta análise opera majoritariamente como **espelho** (ver `framework-analitico.md` seção 5). Topics são categorização do pesquisador sobre conversas próprias — a evolução revelada é a do próprio observador, não de um fenômeno externo. É o achado autoetnográfico, não ruído.

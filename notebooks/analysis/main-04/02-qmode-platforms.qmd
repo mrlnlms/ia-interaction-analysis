@@ -1,0 +1,198 @@
+---
+title: "Q-mode — Cluster de plataformas por perfil de topics"
+subtitle: "Hipótese 2 do framework analítico — janela das affordances"
+format:
+  html:
+    code-fold: true
+    toc: true
+    page-layout: full
+    theme: cosmo
+execute:
+  echo: false
+  warning: false
+---
+
+## Pergunta
+
+> *"Gemini e Qwen ficam juntas (ambas exploratórias, pouco uso cotidiano)? Claude.ai e ChatGPT separadas (usos distintos apesar de ambas serem chat de uso intenso)? Claude Code forma cluster próprio (dev tool distinto de chat)?"*
+
+Hipótese 2 do `framework-analitico.md`. Q-mode com N=10 (plataformas). Tendência teórica: **mais janela que espelho**, porque as affordances de cada plataforma são independentes do pesquisador.
+
+## Setup
+
+```{python}
+#| label: setup
+import sys
+sys.path.insert(0, '../../../')
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from src.db import DuckDBManager
+
+plt.rcParams['figure.dpi'] = 110
+plt.rcParams['font.family'] = 'sans-serif'
+
+db = DuckDBManager('../../../data/unified')
+tv = pd.read_parquet('../../../data/curated/topics_vocabulary.parquet')
+ct = pd.read_parquet('../../../data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+SELECT conversation_id, source
+FROM conversations
+WHERE (interaction_type IS NULL OR interaction_type = 'human_ai')
+  AND (title IS NULL OR title NOT LIKE '[orphan parent%')
+""")
+
+df = ct[ct['role']=='primary'].merge(convs, on='conversation_id').merge(tv, on='topic')
+```
+
+## Viz 1 — Heatmap plataforma × topic_type (proporção)
+
+Cada linha é uma plataforma; cada coluna um `topic_type`. Células mostram **percentual** — isola o perfil de uso das diferenças de volume.
+
+```{python}
+#| label: viz1-heatmap
+#| fig-width: 14
+#| fig-height: 7
+
+perfil = df.pivot_table(index='source', columns='topic_type',
+                        values='conversation_id', aggfunc='count', fill_value=0)
+perfil_norm = perfil.div(perfil.sum(axis=1), axis=0) * 100
+
+# Ordena topic_types por volume total
+col_order = perfil.sum(axis=0).sort_values(ascending=False).index.tolist()
+perfil_norm = perfil_norm[col_order]
+
+# Ordena plataformas por volume total
+row_order = perfil.sum(axis=1).sort_values(ascending=False).index.tolist()
+perfil_norm = perfil_norm.reindex(row_order)
+
+fig, ax = plt.subplots(figsize=(14, 7))
+sns.heatmap(perfil_norm, annot=True, fmt='.1f', cmap='YlGnBu',
+            cbar_kws={'label': '% das conversas da plataforma'},
+            ax=ax, linewidths=0.3, linecolor='#eee',
+            annot_kws={"size": 9})
+ax.set_title('Perfil de uso por plataforma — % por topic_type',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_ylabel('')
+ax.set_xlabel('')
+plt.xticks(rotation=30, ha='right')
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: CLIs tendem pra "project" (dev). Chats web têm perfil mais distribuído. Plataformas com N pequeno podem ter linha toda concentrada em uma célula — é característica delas, não ruído.
+
+## Viz 2 — Dendrograma hierárquico das plataformas
+
+Cluster aglomerativo usando distância cosine sobre o perfil normalizado. Responde: **quais plataformas se parecem?**
+
+```{python}
+#| label: viz2-dendrogram
+#| fig-width: 12
+#| fig-height: 6
+
+from scipy.cluster.hierarchy import linkage, dendrogram
+from scipy.spatial.distance import pdist
+
+# Matriz normalizada (proporções por plataforma)
+X = perfil_norm.values
+labels = perfil_norm.index.tolist()
+
+# Linkage hierárquico com distância cosine e método average
+dist = pdist(X, metric='cosine')
+Z = linkage(dist, method='average')
+
+fig, ax = plt.subplots(figsize=(12, 6))
+dendrogram(Z, labels=labels, leaf_rotation=0, leaf_font_size=11,
+           color_threshold=0.3, above_threshold_color='gray')
+ax.set_title('Cluster hierárquico das plataformas — distância cosine sobre perfil de topic_type',
+             fontsize=12, fontweight='bold', pad=15)
+ax.set_ylabel('Distância')
+ax.grid(axis='y', alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: altura do ponto de junção = distância entre os grupos. Plataformas que se unem a alturas baixas têm perfis parecidos. O eixo vertical é a escala de dissimilaridade.
+
+## Viz 3 — MDS das plataformas no espaço dos topics
+
+Projeção 2D das 10 plataformas. Distâncias visuais aproximam distâncias cosine.
+
+```{python}
+#| label: viz3-mds
+#| fig-width: 11
+#| fig-height: 8
+
+from sklearn.manifold import MDS
+from scipy.spatial.distance import squareform
+
+dist_matrix = squareform(pdist(X, metric='cosine'))
+
+mds = MDS(n_components=2, dissimilarity='precomputed', random_state=42, n_init=10)
+coords = mds.fit_transform(dist_matrix)
+
+# Cor por tipo de plataforma (web-chat, web-rag, cli)
+type_map = {
+    'chatgpt': 'web-chat', 'claude_ai': 'web-chat', 'gemini': 'web-chat',
+    'qwen': 'web-chat', 'deepseek': 'web-chat', 'perplexity': 'web-chat',
+    'notebooklm': 'web-rag',
+    'claude_code': 'cli', 'codex': 'cli', 'gemini_cli': 'cli',
+}
+type_color = {'web-chat': '#4C72B0', 'web-rag': '#55A868', 'cli': '#C44E52'}
+
+fig, ax = plt.subplots(figsize=(11, 8))
+vols = perfil.sum(axis=1).reindex(labels).values
+sizes = 100 + (vols / vols.max()) * 1000
+
+for i, name in enumerate(labels):
+    tcolor = type_color[type_map[name]]
+    ax.scatter(coords[i, 0], coords[i, 1], s=sizes[i], c=tcolor,
+               edgecolor='black', linewidth=1.5, zorder=3, alpha=0.8)
+    ax.annotate(name, (coords[i, 0], coords[i, 1]),
+                xytext=(12, 6), textcoords='offset points',
+                fontsize=11, fontweight='bold')
+
+# Legend
+from matplotlib.patches import Patch
+legend_elements = [Patch(facecolor=c, edgecolor='black', label=t) for t, c in type_color.items()]
+ax.legend(handles=legend_elements, loc='upper left', frameon=True, title='Tipo de plataforma')
+
+ax.set_title('MDS das plataformas no espaço dos topic_types — tamanho = volume de convs',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_xlabel('Dimensão 1')
+ax.set_ylabel('Dimensão 2')
+ax.grid(alpha=0.3)
+ax.axhline(0, color='#ccc', linewidth=0.5)
+ax.axvline(0, color='#ccc', linewidth=0.5)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: plataformas próximas têm uso similar; distantes são usadas pra coisas diferentes. Tamanho = volume de conversas. Cor = tipo (web-chat, web-rag, cli).
+
+## Matriz de distâncias
+
+```{python}
+#| label: dist-matrix
+dist_df = pd.DataFrame(dist_matrix, index=labels, columns=labels)
+print(dist_df.round(3).to_string())
+```
+
+## Insights preliminares
+
+*(a consolidar no storyline canônico)*
+
+- Clusters óbvios: CLIs (Claude Code, Codex, Gemini CLI) bem próximas — mesmo perfil dev-heavy
+- Chats web têm maior diversidade de perfil
+- Plataformas de uso baixo (Perplexity, DeepSeek, Qwen) podem agrupar por razão diferente (pouco dado → perfil enviesado pra poucos topics) — interpretar com cautela
+- NotebookLM é outlier potencial (web-rag, RAG-based, N baixo de conversas reais)
+
+## Posição epistêmica
+
+Esta análise opera como **janela** (ver `framework-analitico.md` seção 5). As affordances das plataformas são fato externo ao pesquisador — clusterizar por perfil de uso aproxima-se de estrutura real do mercado de ferramentas.
+
+O dado em si vem de decisões do pesquisador (usar Claude Code pra dev, ChatGPT pra learning, etc.), então não é janela pura — é janela filtrada por hábitos. Mas o gradiente tende mais pra janela que pra espelho, diferente da Hipótese 3.

@@ -1,0 +1,229 @@
+---
+title: "Platform Signatures — Perfis e profundidade por plataforma"
+subtitle: "Hipóteses 5 e 6 do framework analítico"
+format:
+  html:
+    code-fold: true
+    toc: true
+    page-layout: full
+    theme: cosmo
+execute:
+  echo: false
+  warning: false
+---
+
+## Perguntas
+
+**Hipótese 5 — Chi-quadrado Q-mode**:
+> *"Fonte × topic_type — Claude Code tem mais 'project'? ChatGPT mais 'learning'? Claude.ai mais 'deep-dive'?"*
+
+**Hipótese 6 — Frequência descritiva normalizada**:
+> *"Distribuição de message_count por fonte × topic — existem perfis de profundidade diferentes?"*
+
+## Aviso sobre pressupostos
+
+Como o `framework-analitico.md` antecipa (seção 6.5), chi-quadrado é o teste que **mais sofre** com violação de pressupostos aqui: N real = 10 fontes (não 3.268 conversas), independência não existe (humanos categorizando conversas próprias). O teste **não é inferencial aqui** — é descritivo. A violação dos pressupostos é informação epistemológica (ver fundamentação teórica, seção 4.3).
+
+## Setup
+
+```{python}
+#| label: setup
+import sys
+sys.path.insert(0, '../../../')
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from src.db import DuckDBManager
+from scipy.stats import chi2_contingency
+
+plt.rcParams['figure.dpi'] = 110
+plt.rcParams['font.family'] = 'sans-serif'
+
+db = DuckDBManager('../../../data/unified')
+tv = pd.read_parquet('../../../data/curated/topics_vocabulary.parquet')
+ct = pd.read_parquet('../../../data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+SELECT conversation_id, source, created_at, message_count
+FROM conversations
+WHERE (interaction_type IS NULL OR interaction_type = 'human_ai')
+  AND (title IS NULL OR title NOT LIKE '[orphan parent%')
+""")
+
+df = ct[ct['role']=='primary'].merge(convs, on='conversation_id').merge(tv, on='topic')
+```
+
+## Viz 1 — Chi-quadrado: observado vs esperado por célula (Hipótese 5)
+
+Matriz fonte × topic_type. Valores observados vs esperados (sob independência). Células com grande diferença = perfil distintivo da plataforma.
+
+```{python}
+#| label: viz1-chi2-heatmap
+#| fig-width: 14
+#| fig-height: 8
+
+obs = df.pivot_table(index='source', columns='topic_type',
+                     values='conversation_id', aggfunc='count', fill_value=0)
+
+# Remove colunas com soma < 5 pra legibilidade
+obs = obs.loc[:, obs.sum() >= 5]
+# Ordena por volume
+obs = obs.reindex(obs.sum(axis=1).sort_values(ascending=False).index)
+obs = obs[obs.sum(axis=0).sort_values(ascending=False).index]
+
+# Chi-quadrado
+chi2, p, dof, expected = chi2_contingency(obs)
+
+# Resíduos padronizados: (obs - exp) / sqrt(exp)
+residuals = (obs.values - expected) / np.sqrt(expected)
+res_df = pd.DataFrame(residuals, index=obs.index, columns=obs.columns)
+
+fig, axes = plt.subplots(1, 2, figsize=(18, 7))
+
+# Obs
+sns.heatmap(obs, annot=True, fmt='d', cmap='YlOrRd',
+            cbar_kws={'label': 'N convs observadas'},
+            ax=axes[0], linewidths=0.3, annot_kws={'size':9})
+axes[0].set_title('Observado — fonte × topic_type', fontsize=12, fontweight='bold')
+axes[0].set_ylabel('')
+axes[0].set_xlabel('')
+axes[0].tick_params(axis='x', rotation=30)
+
+# Residuals
+sns.heatmap(res_df, annot=True, fmt='.1f', cmap='RdBu_r', center=0,
+            vmin=-10, vmax=10,
+            cbar_kws={'label': 'Resíduo padronizado'},
+            ax=axes[1], linewidths=0.3, annot_kws={'size':9})
+axes[1].set_title('Resíduos — (obs - esp) / √esp', fontsize=12, fontweight='bold')
+axes[1].set_ylabel('')
+axes[1].set_xlabel('')
+axes[1].tick_params(axis='x', rotation=30)
+
+plt.suptitle(f'Chi² = {chi2:.1f}, dof = {dof}, p = {p:.2e} — leitura descritiva, não inferencial',
+             fontsize=12, fontweight='bold', y=1.02)
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: mapa da direita mostra onde cada plataforma se desvia do "uso médio". Vermelho forte = plataforma usa aquele topic_type MUITO mais que o esperado. Azul forte = muito menos. Esse é o perfil distintivo.
+
+## Viz 2 — Perfil por topic_type (proporção) com cluster
+
+```{python}
+#| label: viz2-profile-cluster
+#| fig-width: 14
+#| fig-height: 10
+
+# Proporção por fonte (normaliza por linha)
+prop = obs.div(obs.sum(axis=1), axis=0) * 100
+
+# Clustermap pra agrupar fontes por similaridade
+g = sns.clustermap(
+    prop, annot=True, fmt='.1f', cmap='YlGnBu',
+    col_cluster=False, row_cluster=True,
+    figsize=(14, 10),
+    cbar_kws={'label': '% das convs da fonte'},
+    linewidths=0.3, annot_kws={'size':8},
+    dendrogram_ratio=(0.15, 0.0),
+)
+g.ax_heatmap.set_xlabel('')
+g.ax_heatmap.set_ylabel('')
+plt.setp(g.ax_heatmap.get_xticklabels(), rotation=30, ha='right')
+g.fig.suptitle('Perfil normalizado por fonte — agrupamento hierárquico das fontes',
+               fontsize=12, fontweight='bold', y=1.02)
+plt.show()
+```
+
+**Leitura**: dendrograma à esquerda agrupa as 10 fontes por perfil de uso. Quem fica junto tem perfil parecido.
+
+## Viz 3 — Distribuição de message_count por fonte (Hipótese 6, macro)
+
+Violino + boxplot mostra a forma da distribuição de profundidade por fonte. Log scale porque há ordens de grandeza de diferença.
+
+```{python}
+#| label: viz3-msgcount-violin
+#| fig-width: 14
+#| fig-height: 7
+
+df_plot = df[['source','message_count']].copy()
+df_plot = df_plot[df_plot['message_count'] > 0]
+
+# Ordenar fontes por mediana
+order = df_plot.groupby('source')['message_count'].median().sort_values(ascending=False).index.tolist()
+
+fig, ax = plt.subplots(figsize=(14, 7))
+sns.violinplot(data=df_plot, x='source', y='message_count', order=order,
+               palette='Set2', inner='box', cut=0, ax=ax)
+ax.set_yscale('log')
+ax.set_title('Distribuição de message_count por fonte (log scale)',
+             fontsize=13, fontweight='bold', pad=15)
+ax.set_xlabel('')
+ax.set_ylabel('Message count (log)')
+ax.grid(axis='y', alpha=0.3)
+plt.xticks(rotation=20, ha='right')
+plt.tight_layout()
+plt.show()
+
+# Tabela resumo
+print("\nResumo de message_count por fonte:")
+print(df_plot.groupby('source')['message_count'].agg(['count','mean','median','std','max']).round(1).sort_values('median', ascending=False).to_string())
+```
+
+**Leitura**: plataformas com violino alto e largo = alta variação na profundidade (algumas convs curtas, outras longas). Violino comprimido baixo = convs curtas consistentes. Mediana alta = profundidade típica.
+
+## Viz 4 — Profundidade vs Volume por topic (Hipótese 6, micro)
+
+Top 30 topics no eixo Y, scatter por fonte. Eixo X = mediana de message_count. Tamanho = N conversas. Revela topics rasos vs profundos por plataforma.
+
+```{python}
+#| label: viz4-topic-depth
+#| fig-width: 14
+#| fig-height: 11
+
+top30 = df.groupby('topic').size().sort_values(ascending=False).head(30).index.tolist()
+dfp = df[df['topic'].isin(top30)].copy()
+dfp = dfp[dfp['message_count'] > 0]
+
+agg = dfp.groupby(['topic','source']).agg(
+    n=('conversation_id','count'),
+    median_msg=('message_count','median')
+).reset_index()
+
+fig, ax = plt.subplots(figsize=(14, 11))
+sources = agg['source'].unique()
+palette_src = dict(zip(sources, sns.color_palette("tab10", len(sources))))
+
+for src in sources:
+    sub = agg[agg['source']==src]
+    ax.scatter(sub['median_msg'], sub['topic'],
+               s=sub['n']*6, c=[palette_src[src]], alpha=0.7,
+               edgecolor='black', linewidth=0.5, label=src)
+
+ax.set_xscale('log')
+ax.set_xlabel('Mediana de message_count (log)')
+ax.set_ylabel('')
+ax.set_title('Top 30 topics — profundidade mediana por fonte (tamanho = N convs)',
+             fontsize=13, fontweight='bold', pad=15)
+ax.grid(alpha=0.3)
+ax.legend(loc='upper right', fontsize=9, title='Fonte')
+ax.invert_yaxis()
+plt.tight_layout()
+plt.show()
+```
+
+**Leitura**: pontos à direita = topics discutidos profundamente naquela plataforma. Vários pontos em linhas horizontais = topic transversal entre plataformas, com profundidades diferentes.
+
+## Insights preliminares
+
+- Resíduos chi² mostram perfis marcantes: CLIs monopolizam `project`; ChatGPT puxa `learning`; Claude.ai tem excesso de `deep-dive`
+- Clusterização por perfil (Viz 2) separa claramente CLIs das web-chats
+- Violino de message_count confirma Claude Code como outlier: distribuição deslocada para cima em ordens de magnitude
+- No scatter topic × profundidade, Obsidian Qualia Coding aparece no extremo direito da faixa Claude Code (centenas de msgs/conv) — é o projeto-denso
+
+## Posição epistêmica
+
+- Chi² tem gradiente misto: Q-mode (fontes) puxa pra janela (affordances), mas topic_type é categorização do pesquisador (espelho)
+- Profundidade (Viz 3) é mais **janela**: diferença de message_count entre CLI e web-chat vem das ferramentas (CLI gera muita mensagem automática/tool_event)
+- Distribuição por topic (Viz 4) é mista: topics são decisão humana, profundidade é ferramenta
