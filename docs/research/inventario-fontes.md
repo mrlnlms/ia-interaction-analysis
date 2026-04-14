@@ -80,6 +80,13 @@ Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em
 | Pipeline | `conversation_projects` nunca era mergeado | Suffix separado no merge |
 | Pipeline | Delta merge mantinha `message_count` stale | Recontar apos merge + atualizar `updated_at` |
 
+### Edge cases corrigidos (13/abr)
+
+| Parser | Edge case | Fix |
+|---|---|---|
+| **Todos** | Timestamps salvos em **UTC naive** no parquet (valores sem microseg em gemini/qwen) em vez de BRT | `BaseParser._ts` normaliza ISO/epoch → `America/Sao_Paulo` naive. Usos diretos de `pd.Timestamp` nos parsers substituidos por `self._ts`. Ver `docs/research/timezone-fix-historico.md` |
+| **Gemini acc-1** (pessoal) | 45/45 conversas exportadas com offset `+03:00` (Moscou) em vez de `-03:00` (BRT) — bug do scraper Playwright em uma conta especifica | Patch em `gemini.py::_fix_tz` troca `+03:00` → `-03:00` quando `account=pessoal`. Afeta conversas de mai/2025 — mar/2026 |
+
 ### Edge cases remanescentes (baixo risco)
 
 | Parser | Edge case | Risco | Nota |
@@ -476,6 +483,8 @@ Detalhes em `docs/research/gemini-export-setup.md`.
 - Deep Research tem layout diferente, conteudo pode vir resumido
 - Imagens geradas nao sao extraidas
 - Sem distincao de modelo Gemini usado
+- **Anexos perdidos**: turns em que o usuario cola imagem ou documento no primeiro prompt ficam como string curta. Caso conhecido: conversa `pessoal_4673fe8a21201b6d` (25/fev/2026) — user turn 1 deveria ter o rascunho v5 do post LinkedIn (~1.8k chars), foi exportado como 39 chars (so o cabecalho)
+- **Timezone bug conta pessoal**: todas as 45 conversas da conta `pessoal` (hello.marlonlemes) exportam com offset `+03:00` em vez de `-03:00` BRT. Corrigido no parser via patch (`_fix_tz`). Ver historico completo em `docs/research/timezone-fix-historico.md`
 
 ---
 

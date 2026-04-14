@@ -28,8 +28,8 @@ class DeepSeekParser(BaseParser):
                 conversation_id=conv_data["id"],
                 source=self.source_name,
                 title=conv_data.get("title") or None,
-                created_at=self._to_utc(conv_data["inserted_at"]),
-                updated_at=self._to_utc(conv_data["updated_at"]),
+                created_at=self._ts(conv_data["inserted_at"]),
+                updated_at=self._ts(conv_data["updated_at"]),
                 message_count=len(messages),
                 model=model,
                 account=self.account,
@@ -69,7 +69,7 @@ class DeepSeekParser(BaseParser):
                         role="user",
                         content=parsed["user_content"],
                         model=None,
-                        created_at=self._to_utc(msg_data["inserted_at"]),
+                        created_at=self._ts(msg_data["inserted_at"]),
                         account=self.account,
                         content_types="text",
                     ))
@@ -84,7 +84,7 @@ class DeepSeekParser(BaseParser):
                         role="assistant",
                         content=parsed["assistant_content"],
                         model=msg_data.get("model"),
-                        created_at=self._to_utc(msg_data["inserted_at"]),
+                        created_at=self._ts(msg_data["inserted_at"]),
                         account=self.account,
                         content_types="text",
                         thinking=parsed.get("thinking"),
@@ -97,13 +97,6 @@ class DeepSeekParser(BaseParser):
             node_id = children[-1]
 
         return messages, has_search
-
-    def _to_utc(self, value: str) -> pd.Timestamp:
-        """Converte timestamp com timezone para UTC naive."""
-        ts = pd.Timestamp(value)
-        if ts.tzinfo is not None:
-            ts = ts.tz_convert("UTC").tz_localize(None)
-        return ts
 
     def _parse_fragments(self, fragments: list[dict]) -> dict:
         """Agrupa fragments por tipo, concatenando duplicados."""

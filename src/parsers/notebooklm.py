@@ -108,8 +108,8 @@ class NotebookLMParser(BaseParser):
     def _parse_7col(self, cells: list[str], uuid: str) -> Conversation:
         """Parse: # | Titulo | Criado | Atualizado | Sources | Fontes | Link"""
         title = cells[1]
-        created_at = pd.Timestamp(cells[2])
-        updated_at = pd.Timestamp(cells[3])
+        created_at = self._ts(cells[2])
+        updated_at = self._ts(cells[3])
 
         return Conversation(
             conversation_id=uuid,
@@ -164,7 +164,7 @@ class NotebookLMParser(BaseParser):
             if brief_content:
                 first_ts = pd.NaT
                 if chat and chat[0].get("timestamp"):
-                    first_ts = pd.Timestamp(chat[0]["timestamp"])
+                    first_ts = self._ts(chat[0]["timestamp"])
                 messages.append(Message(
                     message_id=f"{uuid}_brief",
                     conversation_id=uuid,
@@ -179,7 +179,7 @@ class NotebookLMParser(BaseParser):
                 ))
 
             for seq, msg in enumerate(chat, 1):
-                ts = pd.Timestamp(msg["timestamp"]) if msg.get("timestamp") else pd.NaT
+                ts = self._ts(msg["timestamp"]) if msg.get("timestamp") else pd.NaT
                 messages.append(Message(
                     message_id=msg.get("id", f"{uuid}_{seq}"),
                     conversation_id=uuid,
@@ -266,13 +266,14 @@ class NotebookLMParser(BaseParser):
         return "\n\n---\n\n".join(parts)
 
     def _parse_pt_date(self, text: str) -> pd.Timestamp:
-        """Parse '25 de mai. de 2025' → Timestamp."""
+        """Parse '25 de mai. de 2025' → Timestamp BRT naive."""
         parts = text.strip().split()
         # Expected: ['25', 'de', 'mai.', 'de', '2025']
         if len(parts) >= 5:
             day = int(parts[0])
             month = _PT_MONTHS.get(parts[2], 1)
             year = int(parts[4])
+            # Data local (sem hora) — interpretada como BRT, sem conversao
             return pd.Timestamp(year=year, month=month, day=day)
-        # Fallback: try direct parse
-        return pd.Timestamp(text)
+        # Fallback: parse string via _ts (assume UTC se sem TZ)
+        return self._ts(text)

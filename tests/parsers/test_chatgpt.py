@@ -86,7 +86,8 @@ def test_chatgpt_timestamps_from_float(tmp_path):
     parser = ChatGPTParser()
     parser.parse(path)
     msg = parser.messages[0]
-    assert msg.created_at == pd.Timestamp(1722502800.0, unit="s")
+    # epoch 1722502800 = 2024-08-01 09:00 UTC = 06:00 BRT
+    assert msg.created_at == pd.Timestamp("2024-08-01 06:00:00")
 
 
 def test_chatgpt_url_generated(tmp_path):

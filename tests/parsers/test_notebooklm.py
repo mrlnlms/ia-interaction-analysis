@@ -44,7 +44,8 @@ def test_notebooklm_7col(tmp_path):
     assert conv.title == "📘 Geometria do Dialogo"
     assert conv.message_count == 0
     assert conv.account == "pessoal"
-    assert conv.created_at == pd.Timestamp("2026-03-25")
+    # "2026-03-25" sem TZ → UTC → BRT = dia 24 às 21:00
+    assert conv.created_at == pd.Timestamp("2026-03-24 21:00:00")
 
 
 def test_notebooklm_5col(tmp_path):

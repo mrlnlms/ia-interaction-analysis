@@ -70,7 +70,22 @@ class BaseParser(ABC):
 
     @staticmethod
     def _ts(value) -> pd.Timestamp:
-        """Helper para criar Timestamp a partir de string. Retorna NaT se None."""
+        """Normaliza timestamp pra America/Sao_Paulo (BRT) naive.
+
+        Aceita:
+        - None / NaN → NaT
+        - int/float → epoch em segundos (UTC)
+        - str ISO com TZ → respeita o offset
+        - str ISO sem TZ → assume UTC (padrao dos exports Claude/ChatGPT)
+        """
         if value is None:
             return pd.NaT
-        return pd.Timestamp(value)
+        if isinstance(value, float) and pd.isna(value):
+            return pd.NaT
+        if isinstance(value, (int, float)):
+            ts = pd.Timestamp(value, unit="s", tz="UTC")
+        else:
+            ts = pd.Timestamp(value)
+            if ts.tz is None:
+                ts = ts.tz_localize("UTC")
+        return ts.tz_convert("America/Sao_Paulo").tz_localize(None)

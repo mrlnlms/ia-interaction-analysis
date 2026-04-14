@@ -32,8 +32,8 @@ class QwenParser(BaseParser):
                 conversation_id=conv_data["id"],
                 source=self.source_name,
                 title=conv_data.get("title") or None,
-                created_at=pd.Timestamp(conv_data["created_at"], unit="s"),
-                updated_at=pd.Timestamp(conv_data["updated_at"], unit="s"),
+                created_at=self._ts(conv_data["created_at"]),
+                updated_at=self._ts(conv_data["updated_at"]),
                 message_count=len(messages),
                 model=model,
                 account=self.account,
@@ -76,11 +76,7 @@ class QwenParser(BaseParser):
                 if has_files:
                     content_types = "text,document"
 
-                created_at = (
-                    pd.Timestamp(timestamp, unit="s")
-                    if timestamp
-                    else pd.Timestamp(conv_data["created_at"], unit="s")
-                )
+                created_at = self._ts(timestamp) if timestamp else self._ts(conv_data["created_at"])
 
                 messages.append(Message(
                     message_id=mdata["id"],

@@ -260,8 +260,8 @@ def test_deepseek_timestamps_utc(tmp_path):
     parser = DeepSeekParser()
     parser.parse(path)
     conv = parser.conversations[0]
-    # +08:00 → UTC means subtract 8 hours
-    assert conv.created_at.hour == 2  # 10:00+08:00 = 02:00 UTC
+    # 10:00+08:00 = 02:00 UTC = 23:00 BRT do dia anterior
+    assert conv.created_at.hour == 23
 
 
 def test_deepseek_duplicate_fragments_concatenated(tmp_path):

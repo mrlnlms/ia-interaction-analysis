@@ -41,7 +41,7 @@ class TerminalClaudeCodeParser(BaseParser):
         text = file_path.read_text(encoding="utf-8")
         stem = file_path.stem
         conv_id = f"manual_terminal_{stem}"
-        file_ts = pd.Timestamp.fromtimestamp(os.path.getmtime(file_path))
+        file_ts = self._ts(os.path.getmtime(file_path))
 
         # Parse turns
         turns = self._parse_turns(text)

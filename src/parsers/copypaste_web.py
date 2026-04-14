@@ -46,7 +46,7 @@ class CopypasteWebParser(BaseParser):
         stem = file_path.stem
         source = self._detect_source(stem)
         conv_id = f"manual_copypaste_{stem.lower()}"
-        file_ts = pd.Timestamp.fromtimestamp(os.path.getmtime(file_path))
+        file_ts = self._ts(os.path.getmtime(file_path))
 
         # Parse turns based on format
         turns = self._parse_turns(text, stem)

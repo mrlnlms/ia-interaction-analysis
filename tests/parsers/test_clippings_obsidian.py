@@ -76,8 +76,9 @@ def test_clippings_basic_chatgpt(tmp_path):
     assert conv.conversation_id == "abc12345-1234-5678-9abc-def012345678"
     assert conv.source == "chatgpt"
     assert conv.title == "Test Chat"
-    assert conv.created_at == pd.Timestamp("2025-07-09")
-    assert conv.updated_at == pd.Timestamp("2025-07-09")
+    # date sem hora no YAML → interpretada como UTC → BRT-3h = dia anterior 21:00
+    assert conv.created_at == pd.Timestamp("2025-07-08 21:00:00")
+    assert conv.updated_at == pd.Timestamp("2025-07-08 21:00:00")
     assert conv.message_count == 4
     assert conv.model is None
 

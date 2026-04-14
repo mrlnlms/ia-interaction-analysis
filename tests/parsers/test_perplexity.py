@@ -77,7 +77,8 @@ def test_perplexity_timestamps_fallback(tmp_path):
     parser = PerplexityParser()
     parser.parse(path)
     for msg in parser.messages[:4]:
-        assert msg.created_at == pd.Timestamp("2025-09-05T10:12:00Z")
+        # 10:12 UTC → 07:12 BRT
+        assert msg.created_at == pd.Timestamp("2025-09-05 07:12:00")
 
 
 def test_perplexity_roles(tmp_path):

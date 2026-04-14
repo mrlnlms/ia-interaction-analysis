@@ -31,8 +31,8 @@ class ChatGPTParser(BaseParser):
                 conversation_id=conv_data["id"],
                 source=self.source_name,
                 title=conv_data.get("title") or None,
-                created_at=self._parse_ts(conv_data.get("create_time")),
-                updated_at=self._parse_ts(conv_data.get("update_time")),
+                created_at=self._ts(conv_data.get("create_time")),
+                updated_at=self._ts(conv_data.get("update_time")),
                 message_count=len(messages),
                 model=conv_data.get("model"),
                 account=self.account,
@@ -70,8 +70,7 @@ class ChatGPTParser(BaseParser):
                 tool_results = pending_tool
                 pending_tool = None
 
-            ts = raw_msg.get("timestamp")
-            created_at = pd.Timestamp(ts, unit="s") if isinstance(ts, (int, float)) else self._ts(ts)
+            created_at = self._ts(raw_msg.get("timestamp"))
 
             messages.append(Message(
                 message_id=f"{conv_id}_{seq}",
@@ -195,16 +194,9 @@ class ChatGPTParser(BaseParser):
         hex_prefix = conv_id.split("-")[0]
         try:
             ts = int(hex_prefix, 16)
-            dt = pd.Timestamp(ts, unit="s")
+            dt = BaseParser._ts(ts)
             if 2020 <= dt.year <= 2026:
                 return dt
         except (ValueError, OverflowError):
             pass
         return pd.NaT
-
-    def _parse_ts(self, value) -> pd.Timestamp:
-        if value is None:
-            return pd.NaT
-        if isinstance(value, (int, float)):
-            return pd.Timestamp(value, unit="s")
-        return self._ts(value)

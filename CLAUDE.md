@@ -155,6 +155,7 @@ O pipeline (run_pipeline.py) substitui parquets em data/processed/ e data/unifie
 - data/raw/ e gitignored — dados pessoais nunca no repo
 - Idioma do codigo: ingles (nomes de variaveis, funcoes). Comentarios e docs em portugues
 - Quando o usuario pedir algo, fazer. Nao perguntar "quer que eu faca?". Nao propor alternativas quando a instrucao e clara. Entregar no formato util (links clicaveis, nao terminal output)
+- **Timestamps em BRT naive** (`America/Sao_Paulo`) — parsers normalizam tudo via `BaseParser._ts` (ISO com/sem TZ, epoch). Nunca usar `pd.Timestamp(...)` direto em parser — sempre `self._ts(...)`. Historico do fix: `docs/research/timezone-fix-historico.md`
 
 ## Gestao de docs — atualizar JUNTO com o trabalho
 

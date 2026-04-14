@@ -51,6 +51,7 @@ Estado em 05/abr/2026 (sessao 5 dissecacao + normalizacao). Atualizar conforme i
 - [x] `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - [x] `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - [x] `docs/research/fundamentacao-teorica.md` — CA, HAI, autoetnografia
+- [x] `docs/research/timezone-fix-historico.md` (13/abr) — correcao do TZ em todos os parsers + patch especifico gemini acc-1 (+03:00 → -03:00). Todos timestamps agora em BRT naive. Detectado no resgate narrativo do 25/fev (post LinkedIn /insights)
 
 ---
 
@@ -189,6 +190,7 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 - **Claude Code Insights facets como enrichment** — `/insights` gerou 471 JSONs em `~/.claude/usage-data/facets/` com avaliacao AI-gerada (goal, outcome, friction, satisfaction). NAO e fonte nova — e camada de enrichment como enriched_projects. 206 matcham com unified (de 2.241 CC), 265 sao de OUTROS projetos (Qualia, dashboards trabalho) que nao estao no dataset. Achados: (1) AI como codificador qualitativo produz taxonomia instavel (bug_fix vs bug_fixing), (2) auto-avaliacao com vies (satisfaction inferida), (3) os 265 de fora expandiriam cobertura se parseados dos JSONLs. Lugar natural: `data/curated/insights_facets.parquet`, script simples (nao parser).
 - **Cross-pollination entre plataformas** — ideia: rastrear como outputs de um chat viram inputs em outro (prompt reutilizado, resposta copiada como contexto, resultado de web que vira prompt em CLI, conteudo que entra em projects). Sinal de como o usuario "metaboliza" respostas de AI entre ferramentas. Complementa episode_id (que detecta o mesmo prompt) com a direcao do fluxo de conteudo.
 - ~~**Notebooks antigos precisam revisao**~~ — resolvido: notebooks 00-07 e 12-13 movidos pra `notebooks/archive/poc-exploration-data/`. Substituidos pelo data-profile (18 notebooks com template padronizado lendo do unified).
+- **Merge acumulativo mantem dados antigos** (`src/merge.py:54`) — `drop_duplicates` mantem a **primeira** ocorrencia. Como o unified existente e inserido na frente dos novos, **dados antigos prevalecem sobre novos** em delta merges. Precisou apagar `data/unified/` antes do rerun pro fix de TZ pegar (13/abr). Corrigir pra `keep="last"` pra semantica de "raw atual ganha".
 
 ---
 
@@ -204,10 +206,13 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 | NotebookLM | 2 notebooks inacessiveis (compartilhados) | Baixo — 147/149 ok |
 | Copilot/Bing | Dados permanentemente perdidos (retencao 90 dias) | Alto — irrecuperavel |
 | Cursor IDE | Sessoes perdidas, 1 transcript sobreviveu | Alto — irrecuperavel |
+| Gemini acc-1 | Parser scraper perdeu anexos em alguns turns 1 (caso conhecido: `pessoal_4673fe8a21201b6d` 25/fev — v5 do post LinkedIn com ~1.8k chars exportado como 39 chars) | Medio — conteudo real do prompt fica invisivel no dataset |
 
 ---
 
-## Base atual (01/abr/2026)
+## Base atual (13/abr/2026)
+
+_Reprocessada apos fix de timezone (todos parsers → BRT naive, patch gemini acc-1)._
 
 | Metrica | Valor |
 |---|---|
@@ -220,7 +225,7 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 | Total tool events | 80.627 |
 | Projetos linkados | 130 (82 Claude.ai + 48 ChatGPT) |
 | Periodo | dez/2022 - mar/2026 |
-| Testes | 153 (16 arquivos) |
+| Testes | 156 (16 arquivos) |
 | Notebooks data-profile | 18 (1 template + 18 stubs) |
 | Notebooks EDA | 3 (08, 09, 14) |
 | Notebooks qualitizing | 2 (10, 11) |

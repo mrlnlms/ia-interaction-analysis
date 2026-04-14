@@ -148,7 +148,8 @@ def test_claude_ai_timestamps(tmp_path):
     parser = ClaudeAIParser()
     parser.parse(path)
     conv = parser.conversations[0]
-    assert conv.created_at == pd.Timestamp("2025-06-20T09:00:00Z")
+    # 09:00 UTC → 06:00 BRT
+    assert conv.created_at == pd.Timestamp("2025-06-20 06:00:00")
 
 
 PROJECTS_FIXTURE = [

@@ -118,5 +118,27 @@ def test_ts_none_returns_nat():
 
 def test_ts_valid_string():
     import pandas as pd
+    # ISO sem TZ → assume UTC → converte pra BRT (-3h) naive
     result = FakeParser._ts("2026-01-01")
-    assert result == pd.Timestamp("2026-01-01")
+    assert result == pd.Timestamp("2025-12-31 21:00:00")
+
+
+def test_ts_iso_with_tz_converted_to_brt():
+    import pandas as pd
+    # 2026-02-25T09:40:43+03:00 == 06:40:43 UTC == 03:40:43 BRT
+    result = FakeParser._ts("2026-02-25T09:40:43+03:00")
+    assert result == pd.Timestamp("2026-02-25 03:40:43")
+
+
+def test_ts_iso_with_z_converted_to_brt():
+    import pandas as pd
+    # Z == UTC
+    result = FakeParser._ts("2026-02-25T12:38:27.901933Z")
+    assert result == pd.Timestamp("2026-02-25 09:38:27.901933")
+
+
+def test_ts_epoch_int_converted_to_brt():
+    import pandas as pd
+    # epoch 1772023105 (inteiro) == 2026-02-25 12:38:25 UTC == 09:38:25 BRT
+    result = FakeParser._ts(1772023105)
+    assert result == pd.Timestamp("2026-02-25 09:38:25")

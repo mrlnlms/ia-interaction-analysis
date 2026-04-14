@@ -147,7 +147,8 @@ def test_qwen_timestamps_from_unix(tmp_path):
     parser = QwenParser()
     parser.parse(path)
     conv = parser.conversations[0]
-    assert conv.created_at == pd.Timestamp(1706500000, unit="s")
+    # epoch 1706500000 = 2024-01-29 03:46:40 UTC → 00:46:40 BRT
+    assert conv.created_at == pd.Timestamp("2024-01-29 00:46:40")
 
 
 def test_qwen_files_to_attachments(tmp_path):
