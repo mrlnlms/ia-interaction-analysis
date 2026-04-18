@@ -57,3 +57,40 @@ def merge_processed(processed_dir: Path, unified_dir: Path) -> None:
                 logger.info(f"{suffix}: {dupes} duplicatas removidas")
 
         merged.to_parquet(unified_dir / f"{suffix}.parquet")
+
+
+def upsert_unified(unified_dir: Path, new_dfs: dict[str, pd.DataFrame | None]) -> None:
+    """Append/replace em tabelas do unified com escrita atomica.
+
+    Para cada (tabela, DataFrame) em new_dfs:
+      1. Le o parquet existente em unified_dir/<tabela>.parquet (se houver)
+      2. Remove linhas do existente cujo conversation_id esta em new_df
+      3. Concatena existente (filtrado) + new_df
+      4. Escreve em <tabela>.parquet.tmp e renomeia (atomic)
+
+    Tabelas tipicas: conversations, messages, events. Chave usada: conversation_id
+    (todas as tabelas CLI tem essa coluna — ver CLAUDE.md#schema).
+
+    DataFrames vazios ou None sao ignorados.
+    Parquet antigo permanece integro em caso de falha na escrita.
+    """
+    unified_dir.mkdir(parents=True, exist_ok=True)
+
+    for table, new_df in new_dfs.items():
+        if new_df is None or new_df.empty:
+            continue
+
+        target = unified_dir / f"{table}.parquet"
+        tmp = unified_dir / f"{table}.parquet.tmp"
+
+        if target.exists():
+            existing = pd.read_parquet(target)
+            if "conversation_id" in existing.columns and "conversation_id" in new_df.columns:
+                ids_to_replace = set(new_df["conversation_id"].unique())
+                existing = existing[~existing["conversation_id"].isin(ids_to_replace)]
+            merged = pd.concat([existing, new_df], ignore_index=True)
+        else:
+            merged = new_df
+
+        merged.to_parquet(tmp)
+        tmp.rename(target)
