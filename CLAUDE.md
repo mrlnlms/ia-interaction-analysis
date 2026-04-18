@@ -12,13 +12,16 @@ Estudo longitudinal N=1 de interacao humano-AI (~192k mensagens, dez/2022-mar/20
 # Setup
 python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
 
-# Tests (153 testes, 16 arquivos)
+# Tests (172 testes, 19 arquivos)
 pytest                           # todos
 pytest tests/parsers/ -v         # so parsers (10 fontes)
 pytest tests/test_db.py -v       # so DuckDB
 pytest -k "test_name" -v         # um teste especifico
 
-# Pipeline completo (Fase 1 + 2)
+# Ingestao incremental CLI (uso diario, write-once por conversation_id)
+python scripts/ingest_cli.py     # copy + parse incremental + upsert + fila pendente + resumo
+
+# Pipeline completo brute force (reconstroi unified do zero — usar apos fix de parser)
 python scripts/copy_cli_data.py  # copia incremental de dados CLI live → data/raw/
 python scripts/run_pipeline.py   # roda todos os 10 parsers + merge
 # 1. Copy:   scripts/copy_cli_data.py → data/raw/ (CLI sources)
@@ -26,6 +29,10 @@ python scripts/run_pipeline.py   # roda todos os 10 parsers + merge
 # 3. Merge:  src/merge.py            → data/unified/
 # 4. Query:  src/db.py               → DuckDB sobre parquets
 ```
+
+**Incremental vs brute force:**
+- `ingest_cli.py` = incremental. So processa arquivos CLI novos/atualizados, faz UPSERT no unified (conversations/messages/events), regenera `data/curated/pending_categorization.csv`. Nao toca fontes web. Write-once: deletar arquivo de `data/raw/` nao propaga pro `data/unified/`. **Uso diario.**
+- `run_pipeline.py` = brute force. Reparseia 100% de `data/raw/` e sobrescreve `data/unified/`. Usar apos fix de parser ou quando quiser reconstruir tudo.
 
 ## Architecture
 

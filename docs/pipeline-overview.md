@@ -90,6 +90,18 @@ Nessa etapa, duplicatas são removidas — se o mesmo identificador de conversa 
 
 O resultado final são arquivos Parquet no diretório unificado, prontos pra consulta.
 
+### Ingestão incremental (CLI)
+
+Pra uso diário, existe um atalho write-once: `scripts/ingest_cli.py`. Ele roda só pros 3 parsers CLI e em vez de reconstruir o unified do zero, faz UPSERT por `conversation_id`:
+
+1. Copy incremental (idêntico ao `copy_cli_data.py`, mas retorna lista dos arquivos afetados)
+2. Parsers CLI processam **apenas** os arquivos novos/atualizados (método `parse_files()`)
+3. UPSERT em `data/unified/`: adiciona conversas novas, substitui as retomadas, preserva todas as outras
+4. Regenera `data/curated/pending_categorization.csv` (fila de conversas CLI sem `project_group`)
+5. Imprime quadro resumo no terminal
+
+**Garantia write-once:** deletar um arquivo de `data/raw/` **não** remove a conversa correspondente de `data/unified/`. Escrita atômica (`.tmp` + rename) garante que falha no meio deixa o parquet anterior íntegro.
+
 ## Consulta
 
 A camada de consulta usa DuckDB — um banco de dados analítico que roda direto sobre os arquivos Parquet sem precisar de servidor. Cada arquivo é registrado como uma tabela virtual, permitindo consultas SQL sobre todo o dataset.

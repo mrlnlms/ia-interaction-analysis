@@ -198,7 +198,8 @@ Arquivos resgatados do filesystem em 31/mar/2026. Inventario completo em `docs/r
 
 ### Infra de ingestao
 
-- [ ] **Deteccao de novidade nos parsers web** — ao receber um export completo (ex: JSON do Qwen com tudo), o parser ou um pre-processador identifica quais conversas ja estao no unified e processa so as novas. Hoje o merge acumulativo com dedup resolve isso, mas re-parsear 100% e desperdicio.
+- [x] **Deteccao de novidade nos parsers CLI** — `scripts/ingest_cli.py` (18/abr/2026) processa so arquivos CLI novos/atualizados com UPSERT write-once. Parsers CLI ganharam `parse_files()`. `data/curated/` nao e tocado (so `pending_categorization.csv` e regenerado). Web segue brute force.
+- [ ] **Deteccao de novidade nos parsers web** — mesmo padrao de `ingest_cli.py` mas pra fontes web. Volume e frequencia menores — baixa prioridade.
 - [ ] **Script de ingestao por URL** — dado uma URL de chat (ex: claude.ai/chat/uuid), abrir navegador via Playwright, exportar a conversa, e alimentar o pipeline. Candidato pra Claude.ai e ChatGPT.
 - [ ] **Versionamento de dados** — snapshot versionado do unified. Hoje o merge acumula mas nao ha historico de quando cada dado entrou. Considerar: timestamp de ingestao por registro, git tag por run, ou DVC.
 - [ ] **Tratar conversas atualizadas entre runs** — `copy_cli_data.py` ja distingue "novos" vs "atualizados" (sessao existente que ganhou mais msgs). Hoje o re-parse traz as msgs novas pro unified, mas o registro em `data/curated/` (project_group, topic, entity_hierarchy) continua apontando pra um snapshot antigo da conversa. Risco baixo pra CLI (sessoes tendem a ser one-shot), mas existe. Pendente: (1) decidir politica — re-categorizar ou anotar "data da categorizacao" e ignorar crescimento; (2) detectar no diff (msg_count subiu? ou max(created_at) das msgs da conv e > categorized_at?). Aplicavel tambem a web (usuario continua thread ja categorizada em novo export).
