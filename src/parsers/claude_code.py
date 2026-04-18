@@ -74,6 +74,26 @@ class ClaudeCodeParser(BaseParser):
         if orphan_count:
             logger.info(f"  Claude Code: {orphan_count} sessoes orfas (stub parent reconstruido)")
 
+    def parse_files(self, files: list[Path]) -> None:
+        """Processa lista especifica de arquivos (uso incremental).
+
+        Detecta root vs subagent pelo path:
+        - Root:     <project>/<uuid>.jsonl → interaction_type=human_ai
+        - Subagent: <project>/<parent_uuid>/subagents/<sub_uuid>.jsonl → ai_ai, parent=uuid
+        """
+        for session_file in files:
+            parts = session_file.parts
+            if "subagents" in parts:
+                # .../<project>/<parent_uuid>/subagents/<sub_uuid>.jsonl
+                parent_id = session_file.parent.parent.name
+                self._parse_session(
+                    session_file,
+                    interaction_type="ai_ai",
+                    parent_session_id=parent_id,
+                )
+            else:
+                self._parse_session(session_file, interaction_type="human_ai")
+
     def _reconstruct_orphan_parent(self, parent_id: str, project_name: str) -> None:
         """Cria stub parent para sessao orfa a partir do session-meta.
 

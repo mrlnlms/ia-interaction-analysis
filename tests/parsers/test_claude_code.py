@@ -226,3 +226,37 @@ def test_main_session_interaction_type_default(tmp_path):
     parser.parse(path)
     assert parser.conversations[0].interaction_type == "human_ai"
     assert parser.conversations[0].parent_session_id is None
+
+
+def test_claude_code_parse_files_handles_root_and_subagent(tmp_path):
+    """parse_files detecta root vs subagent pelo path e gera conversas corretas."""
+    _write_session_with_subagent(tmp_path)
+    project_dir = tmp_path / "-Users-test-Desktop-test-project"
+    root_file = project_dir / "session-001.jsonl"
+    sub_file = project_dir / "session-001" / "subagents" / "agent-abc123.jsonl"
+
+    parser = ClaudeCodeParser()
+    parser.parse_files([root_file, sub_file])
+
+    convs = {c.conversation_id: c for c in parser.conversations}
+    assert "session-001" in convs
+    assert "agent-abc123" in convs
+    assert convs["session-001"].interaction_type == "human_ai"
+    assert convs["session-001"].parent_session_id is None
+    assert convs["agent-abc123"].interaction_type == "ai_ai"
+    assert convs["agent-abc123"].parent_session_id == "session-001"
+
+
+def test_claude_code_parse_files_only_root(tmp_path):
+    """parse_files com só root (sem subagent) processa só o root."""
+    _write_session_with_subagent(tmp_path)
+    project_dir = tmp_path / "-Users-test-Desktop-test-project"
+    root_file = project_dir / "session-001.jsonl"
+
+    parser = ClaudeCodeParser()
+    parser.parse_files([root_file])
+
+    # Só 1 conversa (root), subagent não processado
+    assert len(parser.conversations) == 1
+    assert parser.conversations[0].conversation_id == "session-001"
+    assert parser.conversations[0].interaction_type == "human_ai"

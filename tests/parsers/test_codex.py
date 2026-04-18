@@ -81,6 +81,29 @@ def test_codex_basic(tmp_path):
     assert conv.model == "gpt-5.2-codex"
 
 
+def test_codex_parse_files_processes_only_given_files(tmp_path):
+    """parse_files deve processar apenas a lista de arquivos passada."""
+    # Cria 2 sessões em paths diferentes
+    session_dir = tmp_path / "2026" / "03" / "02"
+    session_dir.mkdir(parents=True)
+
+    lines_1 = [dict(line) for line in FIXTURE_LINES]
+    lines_1[0] = {**lines_1[0], "payload": {**lines_1[0]["payload"], "id": "sess-aaa"}}
+    f1 = session_dir / "rollout-2026-03-02T12-34-48-sess-aaa.jsonl"
+    f1.write_text("\n".join(json.dumps(l) for l in lines_1))
+
+    lines_2 = [dict(line) for line in FIXTURE_LINES]
+    lines_2[0] = {**lines_2[0], "payload": {**lines_2[0]["payload"], "id": "sess-bbb"}}
+    f2 = session_dir / "rollout-2026-03-02T13-00-00-sess-bbb.jsonl"
+    f2.write_text("\n".join(json.dumps(l) for l in lines_2))
+
+    parser = CodexParser()
+    parser.parse_files([f1])
+
+    assert len(parser.conversations) == 1
+    assert parser.conversations[0].conversation_id == "sess-aaa"
+
+
 def test_codex_messages(tmp_path):
     path = _write_session(tmp_path)
     parser = CodexParser()

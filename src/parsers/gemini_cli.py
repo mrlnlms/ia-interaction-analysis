@@ -37,6 +37,21 @@ class GeminiCLIParser(BaseParser):
             for session_file in sorted(chats_dir.glob("session-*.json")):
                 self._parse_session(session_file, project_name)
 
+    def parse_files(self, files: list[Path]) -> None:
+        """Processa apenas a lista de arquivos especificada (uso incremental).
+
+        Infere project_name do path: <project_dir>/chats/<session>.json.
+        Se <project_dir>/.project_root existe, usa o conteúdo; senão, usa o nome do dir.
+        """
+        for session_file in files:
+            project_dir = session_file.parent.parent  # .../chats/<file>.json → .../<project_dir>
+            project_root_file = project_dir / ".project_root"
+            if project_root_file.exists():
+                project_name = project_root_file.read_text().strip()
+            else:
+                project_name = project_dir.name
+            self._parse_session(session_file, project_name)
+
     def _parse_session(self, session_file: Path, project_name: str) -> None:
         data = json.loads(session_file.read_text(encoding="utf-8"))
         messages_data = data.get("messages", [])

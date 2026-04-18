@@ -103,6 +103,27 @@ def test_gemini_cli_tool_events(tmp_path):
     assert evt.event_type == "tool_call"
 
 
+def test_gemini_cli_parse_files_processes_only_given_files(tmp_path):
+    """parse_files deve processar apenas a lista de arquivos passada, inferindo project do path."""
+    sess_a = dict(FIXTURE_SESSION)
+    sess_a["sessionId"] = "sess-aaa"
+    sess_b = dict(FIXTURE_SESSION)
+    sess_b["sessionId"] = "sess-bbb"
+
+    path = _setup_gemini_dir(tmp_path, sessions=[sess_a, sess_b], project_root="/Users/test/project")
+
+    chats_dir = path / "my-project" / "chats"
+    files = sorted(chats_dir.glob("session-*.json"))
+    assert len(files) == 2
+
+    parser = GeminiCLIParser()
+    parser.parse_files([files[0]])
+
+    assert len(parser.conversations) == 1
+    assert parser.conversations[0].conversation_id == "sess-aaa"
+    assert parser.conversations[0].project == "/Users/test/project"  # inferido via .project_root
+
+
 def test_gemini_cli_empty_session(tmp_path):
     empty = {"sessionId": "empty-1", "startTime": "2026-01-01T00:00:00Z",
              "lastUpdated": "2026-01-01T00:00:00Z", "messages": [], "kind": "main"}

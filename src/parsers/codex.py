@@ -19,6 +19,11 @@ class CodexParser(BaseParser):
         for session_file in sorted(input_path.rglob("rollout-*.jsonl")):
             self._parse_session(session_file)
 
+    def parse_files(self, files: list[Path]) -> None:
+        """Processa apenas a lista de arquivos especificada (uso incremental)."""
+        for session_file in files:
+            self._parse_session(session_file)
+
     def _parse_session(self, session_file: Path) -> None:
         lines = session_file.read_text(encoding="utf-8").strip().split("\n")
         events = [json.loads(line) for line in lines if line.strip()]
