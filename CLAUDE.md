@@ -21,6 +21,9 @@ pytest -k "test_name" -v         # um teste especifico
 # Ingestao incremental CLI (uso diario, write-once por conversation_id)
 python scripts/ingest_cli.py     # copy + parse incremental + upsert + fila pendente + resumo
 
+# Ingestao incremental web Claude.ai (quando chegar novo export)
+PYTHONPATH=. python scripts/ingest_web_claude.py "data/raw/Claude Data <pasta-nova>"
+
 # Pipeline completo brute force (reconstroi unified do zero — usar apos fix de parser)
 python scripts/copy_cli_data.py  # copia incremental de dados CLI live → data/raw/
 python scripts/run_pipeline.py   # roda todos os 10 parsers + merge
@@ -31,8 +34,9 @@ python scripts/run_pipeline.py   # roda todos os 10 parsers + merge
 ```
 
 **Incremental vs brute force:**
-- `ingest_cli.py` = incremental. So processa arquivos CLI novos/atualizados, faz UPSERT no unified (conversations/messages/events), regenera `data/curated/pending_categorization.csv`. Nao toca fontes web. Write-once: deletar arquivo de `data/raw/` nao propaga pro `data/unified/`. **Uso diario.**
-- `run_pipeline.py` = brute force. Reparseia 100% de `data/raw/` e sobrescreve `data/unified/`. Usar apos fix de parser ou quando quiser reconstruir tudo.
+- `ingest_cli.py` = incremental CLI. So processa arquivos CLI novos/atualizados, faz UPSERT no unified (conversations/messages/events), regenera `data/curated/pending_categorization.csv`. Nao toca fontes web. Write-once: deletar arquivo de `data/raw/` nao propaga pro `data/unified/`. **Uso diario.**
+- `ingest_web_claude.py` = incremental web Claude.ai. Recebe pasta de um export novo, parseia so aquele `conversations.json`, faz UPSERT no unified preservando todas as convs fora do export. Nao toca `projects.json`/`memories.json` (ficam com `run_pipeline.py`). **Uso: a cada novo export.**
+- `run_pipeline.py` = brute force. Reparseia 100% de `data/raw/` e sobrescreve `data/unified/`. Usar apos fix de parser ou quando quiser reconstruir tudo. **Guardrail:** antes de rodar, fazer backup de `data/unified/` pra nao perder estado gerado por upserts.
 
 ## Architecture
 
@@ -56,7 +60,7 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 
 | Fonte | Localizacao | Conversas | Msgs | Periodo | Status |
 |---|---|---|---|---|---|
-| Claude.ai | `data/raw/Claude Data Mar 26+30 2026/` (304MB) | 996 | 25.035 | nov/2024-mar/2026 | Parser completo + 82 projetos extraidos |
+| Claude.ai | `data/raw/Claude Data {Mar 26, Mar 30, Apr 18} 2026/` (304MB+) | 1.005 | 25.355 | nov/2024-abr/2026 | Parser completo + 82 projetos extraidos. Exports incrementais via `ingest_web_claude.py` |
 | ChatGPT | `data/raw/ChatGPT Data Mar 27 2026/` (281MB) | 1.167 | 16.918 | dez/2022-mar/2026 | Parser completo + 48 projetos nativos |
 | Qwen | `data/raw/Qwen Data March 26/` (24MB) | 108 | 1.426 | fev/2025-mar/2026 | Parser completo |
 | DeepSeek | `data/raw/DeepSeek Data Mar 27 2026/` (3MB) | 78 | 516 | jan/2025-mar/2026 | Parser completo |
@@ -107,7 +111,7 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 
 ## Key Docs
 
-- **Backlog:** `docs/backlog.md` — o que esta feito, o que falta, lacunas conhecidas. **Consultar antes de iniciar trabalho novo.**
+- **Backlog:** `docs/backlog.md` — o que esta feito, o que falta, lacunas conhecidas. **Consultar antes de iniciar trabalho novo.** A secao no topo "Mapa de ataque" tem tabela priorizada (#1-#27) consolidando tudo que esta aberto por area — ponto de entrada unico pra decidir onde atacar.
 - **Pipeline overview:** `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - **Inventario fontes:** `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - **Fundamentacao teorica:** `docs/research/fundamentacao-teorica.md`

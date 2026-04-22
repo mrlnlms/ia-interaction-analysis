@@ -4,30 +4,41 @@ Estado em 14/abr/2026. Serie canonica 00-04 completa (`notebooks/main/`). O **04
 
 ---
 
-## Prioridade atual — apontada pelo 04
+## Mapa de ataque — tabela consolidada
 
-### Etapa 5 da categorizacao NAO fechou conceitualmente
+Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Categorizacao → Analise → Ingestao continua → Serie canonica → Enrichment → EDA**. Atualizar marcando `[x]` quando concluir e mover pra "Concluido" (ou manter aqui com check pra preservar contexto recente).
 
-Categorizacao `entity / sub / sub_sub` (nb 13-15) tem dividas que afetam analises:
+| # | Status | Area | Item aberto | Esforco | Impacto | Dependencia |
+|---|---|---|---|---|---|---|
+| 1 | [ ] | **Infra/Backup** | Backup externo de `data/curated/` e `data/raw/` (Time Machine/rsync/S3) | Baixo | **Critico** — 1 rm acidental = semanas perdidas | Nenhuma |
+| 2 | [ ] | **Bugs** | ChatGPT parser: voice mode nao capturado (4+ convs conhecidas, fallback em `data/curated/chatgpt_voice_manual_content.md`) | Medio | Medio | Nenhuma |
+| 3 | [ ] | **Bugs** | `src/merge.py:54` — trocar `keep="first"` pra `keep="last"` (delta merges) | Baixo | Baixo | Nenhuma |
+| 4 | [ ] | **Categorizacao (Etapa 5)** | Refatorar sub_sub como topic primario (inversao pragmatica) | Medio | Alto — bloqueia rodada 3 | Nenhuma |
+| 5 | [ ] | **Categorizacao (Etapa 5)** | Revisar bulk do dia 4 do nb 15 (4/abr 12h14) | Medio | Alto — possiveis erros contaminam 04 | Nenhuma |
+| 6 | [ ] | **Categorizacao (Etapa 5)** | Consolidar sub_subs genericos produzidos sob fadiga (dias 4-5) | Medio | Medio | #4 (pode fazer junto) |
+| 7 | [ ] | **Categorizacao (Etapa 5)** | Auditoria de consistencia expandida (alem de topic_promote) | Baixo | Medio — preventivo | Nenhuma |
+| 8 | [ ] | **Categorizacao (Etapa 5)** | Limpar leaks de multi-membership (Estapar/Eduzz/DataLab/Sicredi) | Baixo | Medio — Sankeys limpos | Nenhuma |
+| 9 | [ ] | **Analise** | `notebooks/analysis/main-04/00-base-plataforma-projeto.qmd` — Sankey baseline sem inferencia | Baixo | Alto — chao inquestionavel | Nenhuma |
+| 10 | [ ] | **Analise** | Re-rodar P-mode e R-mode do 04 apos finalizacao da categorizacao | Baixo | Alto | #4, #5, #6 |
+| 11 | [ ] | **Ingestao continua** | Estender incremental web pras outras fontes (ChatGPT, Gemini, Qwen, DeepSeek, Perplexity, NotebookLM) | Alto | Alto | Nenhuma |
+| 12 | [ ] | **Ingestao continua** | Automatizar `copy_cli_data.py` (hook CC / cron / launchd) — gap de 14 dias em abr/2026 | Baixo | Medio | Nenhuma |
+| 13 | [ ] | **Ingestao continua** | Tratar `projects.json` + `memories.json` no fluxo incremental | Medio | Medio | Nenhuma |
+| 14 | [ ] | **Ingestao continua** | Refatorar hardcode Mar 26 + Mar 30 no `run_pipeline.py:97-122` | Baixo | Baixo | #11 |
+| 15 | [ ] | **Ingestao continua** | Politica pra conversas atualizadas entre runs (snapshot curated antigo) | Medio | Medio | Nenhuma |
+| 16 | [ ] | **Ingestao continua** | Script de ingestao por URL (Playwright pra Claude.ai/ChatGPT) | Alto | Baixo | Nenhuma |
+| 17 | [ ] | **Infra** | Criar `data/curated/` como diretorio protegido + passo de enrichment pos-merge no pipeline | Medio | Medio | Nenhuma |
+| 18 | [ ] | **Infra** | Versionamento de dados (timestamp de ingestao por registro, git tag por run, DVC) | Alto | Medio | Nenhuma |
+| 19 | [ ] | **Serie canonica** | `notebooks/main/02-padronizacao` storyline | Medio | Medio | Nenhuma |
+| 20 | [ ] | **Serie canonica** | `notebooks/main/03-categorizacao` storyline | Medio | Medio | #4 (ideal esperar refatoracao) |
+| 21 | [ ] | **Serie canonica** | `notebooks/main/00-home` — indice narrativo | Baixo | Baixo | #19, #20 |
+| 22 | [ ] | **Enrichment algoritmico** | Calibrar threshold episode_id + rodar `validate_episode_window.py` + integrar no pipeline | Medio | Medio | Nenhuma |
+| 23 | [ ] | **Enrichment curado** | topic_id — continuacao de chat por fragmentacao de contexto (comparar pre/pos Claude Code 1M) | Alto | Medio | Nenhuma |
+| 24 | [ ] | **Enrichment curado** | Consolidar modelo V3 (reclassificar 152 topics como domains) — alternativa ao modelo atual | Alto | Baixo | #4 |
+| 25 | [ ] | **EDA / Analise** | Subagents: padroes de delegacao AI-AI, modelos (opus/haiku/sonnet), nesting, trabalho delegado | Medio | Medio — lente de agentividade | Nenhuma |
+| 26 | [ ] | **EDA / Analise** | Comparative prompting expandido (incluir CLIs na deteccao) | Medio | Baixo | Nenhuma |
+| 27 | [ ] | **EDA / Analise** | Cruzamento temporal Archaeologist (2003-2022, 21 anos) + AI (2022-2026) + Qualia (612 commits) | Alto | Alto — achado historico | Nenhuma |
 
-- [ ] **Criar `notebooks/analysis/main-04/00-base-plataforma-projeto.qmd`** — Sankey plataforma x projeto nativo isolado (sem inferencia, so export). Chao inquestionavel que serve de baseline pras analises interpretativas.
-- [ ] **Refatorar estrutura: sub_sub como topic primario** (ver item em Enrichment abaixo; duplicado aqui por prioridade)
-- [ ] **Revisar bulk do dia 4 do nb 15** que nao foi revisado (4/abr 12h14)
-- [ ] **Consolidar sub_subs genericos** produzidos sob fadiga (dias 4-5 da dissecacao)
-- [ ] **Auditoria de consistencia expandida** — alem de topic_promote, cobrir outros cenarios de bug silencioso
-- [ ] **Re-rodar P-mode e R-mode** (analises do 04) apos finalizacao — dependencia ALTA dessa camada
-
-### Atualizacao continua da base de dados
-
-Trabalho de atualizacao esta **disperso** em varias secoes abaixo. Consolidacao aqui:
-
-- **CLIs** — `copy_cli_data.py` ja incremental. Oportunidade: automatizar (hook CC / cron / launchd). Gap observado de 14 dias em abr/2026.
-- **Web chats** — reexport manual periodico. Ideais por fonte mapeados na tabela "Ingestao continua" mais abaixo.
-- **Script de ingestao por URL** pendente (Claude.ai, ChatGPT).
-- **Deteccao de novidade nos parsers** — re-parsear so novas conversas em vez de 100%.
-- **Versionamento** — nao ha timestamp de ingestao por registro nem snapshot versionado.
-
-Detalhes operacionais na secao "Infra de ingestao" mais abaixo.
+**Como atualizar:** ao concluir, marcar `[x]` na tabela E mover o detalhe pra secao "Concluido" mais abaixo. Ao descobrir novo item, adicionar no final com `#<proximo numero>` preservando o agrupamento por area.
 
 ---
 
@@ -199,7 +210,10 @@ Arquivos resgatados do filesystem em 31/mar/2026. Inventario completo em `docs/r
 ### Infra de ingestao
 
 - [x] **Deteccao de novidade nos parsers CLI** — `scripts/ingest_cli.py` (18/abr/2026) processa so arquivos CLI novos/atualizados com UPSERT write-once. Parsers CLI ganharam `parse_files()`. `data/curated/` nao e tocado (so `pending_categorization.csv` e regenerado). Web segue brute force.
-- [ ] **Deteccao de novidade nos parsers web** — mesmo padrao de `ingest_cli.py` mas pra fontes web. Volume e frequencia menores — baixa prioridade.
+- [x] **Deteccao de novidade nos parsers web (Claude.ai)** — `scripts/ingest_web_claude.py` (18/abr/2026). `ClaudeAIParser` ganhou `parse_files()`. Padrao igual ao CLI: parse so do export passado + `upsert_unified` por conversation_id. Primeira execucao: Batch 0000 (997 → 1.005 convs, +8 novas, 7 updated_at reescritos, 990 convs fora do batch intactas). Pasta renomeada pra `data/raw/Claude Data Apr 18 2026/`.
+- [ ] **Estender incremental web pra outras fontes** — mesmo padrao de `ingest_web_claude.py` pra ChatGPT, Gemini, Qwen, DeepSeek, Perplexity, NotebookLM. Cada uma tem formato proprio de export — pode virar script por fonte ou um generico com adapters.
+- [ ] **Tratar projects.json + memories.json no fluxo incremental** — `ingest_web_claude.py` hoje so toca `conversations/messages`. `projects.json` e `memories.json` ainda dependem do `run_pipeline.py` brute force. Decidir estrategia de upsert pra `claude_ai_project_metadata.parquet` e inventar tabela pra memories (nao existe ainda no schema).
+- [ ] **Refatorar claude_ai no `run_pipeline.py`** — hoje tem hardcode das pastas Mar 26 + Mar 30 (`scripts/run_pipeline.py:97-122`). Generalizar pra iterar sobre todas as `data/raw/Claude Data */` em ordem cronologica, senao cada novo export exige edicao manual. Prioridade baixa se o fluxo padrao for sempre `ingest_web_claude.py` (brute force vira so fallback).
 - [ ] **Script de ingestao por URL** — dado uma URL de chat (ex: claude.ai/chat/uuid), abrir navegador via Playwright, exportar a conversa, e alimentar o pipeline. Candidato pra Claude.ai e ChatGPT.
 - [ ] **Versionamento de dados** — snapshot versionado do unified. Hoje o merge acumula mas nao ha historico de quando cada dado entrou. Considerar: timestamp de ingestao por registro, git tag por run, ou DVC.
 - [ ] **Tratar conversas atualizadas entre runs** — `copy_cli_data.py` ja distingue "novos" vs "atualizados" (sessao existente que ganhou mais msgs). Hoje o re-parse traz as msgs novas pro unified, mas o registro em `data/curated/` (project_group, topic, entity_hierarchy) continua apontando pra um snapshot antigo da conversa. Risco baixo pra CLI (sessoes tendem a ser one-shot), mas existe. Pendente: (1) decidir politica — re-categorizar ou anotar "data da categorizacao" e ignorar crescimento; (2) detectar no diff (msg_count subiu? ou max(created_at) das msgs da conv e > categorized_at?). Aplicavel tambem a web (usuario continua thread ja categorizada em novo export).
