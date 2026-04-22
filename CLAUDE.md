@@ -118,6 +118,7 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 
 - **Backlog:** `docs/backlog.md` — o que esta feito, o que falta, lacunas conhecidas. **Consultar antes de iniciar trabalho novo.** A secao no topo "Mapa de ataque" tem tabela priorizada (#1-#28) consolidando tudo que esta aberto por area — ponto de entrada unico pra decidir onde atacar.
 - **DVC runbook:** `docs/dvc-runbook.md` — comandos DVC, recuperacao de credenciais, troubleshooting OAuth. Data backup + versionamento no Google Drive.
+- **DVC setup manual:** `docs/dvc-setup-manual.md` — passo-a-passo pra montar o esquema DVC+Drive do zero (Google Cloud, OAuth, primeiro push). Use se precisar refazer em outra maquina.
 - **Pipeline overview:** `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - **Inventario fontes:** `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - **Fundamentacao teorica:** `docs/research/fundamentacao-teorica.md`
