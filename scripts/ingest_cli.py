@@ -158,3 +158,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+    # Backup DVC + push pro Google Drive (docs/dvc-runbook.md)
+    import subprocess
+    subprocess.run(["bash", str(Path(__file__).parent / "backup_to_dvc.sh")], check=False)

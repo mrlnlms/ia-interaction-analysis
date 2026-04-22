@@ -10,7 +10,7 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 
 | # | Status | Area | Item aberto | Esforco | Impacto | Dependencia |
 |---|---|---|---|---|---|---|
-| 1 | [ ] | **Infra/Backup** | Backup externo de `data/curated/` e `data/raw/` (Time Machine/rsync/S3) | Baixo | **Critico** — 1 rm acidental = semanas perdidas | Nenhuma |
+| 1 | [~] | **Infra/Backup** | DVC + Google Drive configurado (OAuth client proprio em `ai-interaction-dvc`). `curated`, `processed`, `unified` sincronizados. `raw/` pendente — ver #28. Runbook: `docs/dvc-runbook.md` | Baixo | **Critico** — parcialmente resolvido | — |
 | 2 | [ ] | **Bugs** | ChatGPT parser: voice mode nao capturado (4+ convs conhecidas, fallback em `data/curated/chatgpt_voice_manual_content.md`) | Medio | Medio | Nenhuma |
 | 3 | [ ] | **Bugs** | `src/merge.py:54` — trocar `keep="first"` pra `keep="last"` (delta merges) | Baixo | Baixo | Nenhuma |
 | 4 | [ ] | **Categorizacao (Etapa 5)** | Refatorar sub_sub como topic primario (inversao pragmatica) | Medio | Alto — bloqueia rodada 3 | Nenhuma |
@@ -37,6 +37,7 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 | 25 | [ ] | **EDA / Analise** | Subagents: padroes de delegacao AI-AI, modelos (opus/haiku/sonnet), nesting, trabalho delegado | Medio | Medio — lente de agentividade | Nenhuma |
 | 26 | [ ] | **EDA / Analise** | Comparative prompting expandido (incluir CLIs na deteccao) | Medio | Baixo | Nenhuma |
 | 27 | [ ] | **EDA / Analise** | Cruzamento temporal Archaeologist (2003-2022, 21 anos) + AI (2022-2026) + Qualia (612 commits) | Alto | Alto — achado historico | Nenhuma |
+| 28 | [ ] | **Infra/Backup** | **URGENTE** — Subir `data/raw/` (7.5GB, inclui 4.7GB NotebookLM binarios) pro DVC apos decidir como NotebookLM entra no pipeline. Comando: `dvc add data/raw && dvc push`. Enquanto isso, raw esta sem backup externo — 1 rm acidental perde tudo | Baixo | **Critico** — raw e irrecuperavel (scrape NotebookLM nao e reproduzivel) | Decisao sobre tratamento NotebookLM no pipeline |
 
 **Como atualizar:** ao concluir, marcar `[x]` na tabela E mover o detalhe pra secao "Concluido" mais abaixo. Ao descobrir novo item, adicionar no final com `#<proximo numero>` preservando o agrupamento por area.
 

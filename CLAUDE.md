@@ -19,14 +19,19 @@ pytest tests/test_db.py -v       # so DuckDB
 pytest -k "test_name" -v         # um teste especifico
 
 # Ingestao incremental CLI (uso diario, write-once por conversation_id)
-python scripts/ingest_cli.py     # copy + parse incremental + upsert + fila pendente + resumo
+python scripts/ingest_cli.py     # copy + parse incremental + upsert + fila pendente + resumo (+ backup DVC auto)
 
 # Ingestao incremental web Claude.ai (quando chegar novo export)
-PYTHONPATH=. python scripts/ingest_web_claude.py "data/raw/Claude Data <pasta-nova>"
+PYTHONPATH=. python scripts/ingest_web_claude.py "data/raw/Claude Data <pasta-nova>"  # (+ backup DVC auto)
 
 # Pipeline completo brute force (reconstroi unified do zero — usar apos fix de parser)
 python scripts/copy_cli_data.py  # copia incremental de dados CLI live → data/raw/
-python scripts/run_pipeline.py   # roda todos os 10 parsers + merge
+python scripts/run_pipeline.py   # roda todos os 10 parsers + merge (+ backup DVC auto)
+
+# DVC — backup + versionamento no Google Drive (docs/dvc-runbook.md)
+dvc push                         # upload deltas pro Drive (chamado automatico pelos scripts acima)
+dvc pull                         # download do Drive (outra maquina / novo clone)
+dvc status --cloud               # diff local vs cloud
 # 1. Copy:   scripts/copy_cli_data.py → data/raw/ (CLI sources)
 # 2. Parser: src/parsers/<fonte>.py   → data/processed/
 # 3. Merge:  src/merge.py            → data/unified/
@@ -111,7 +116,8 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 
 ## Key Docs
 
-- **Backlog:** `docs/backlog.md` — o que esta feito, o que falta, lacunas conhecidas. **Consultar antes de iniciar trabalho novo.** A secao no topo "Mapa de ataque" tem tabela priorizada (#1-#27) consolidando tudo que esta aberto por area — ponto de entrada unico pra decidir onde atacar.
+- **Backlog:** `docs/backlog.md` — o que esta feito, o que falta, lacunas conhecidas. **Consultar antes de iniciar trabalho novo.** A secao no topo "Mapa de ataque" tem tabela priorizada (#1-#28) consolidando tudo que esta aberto por area — ponto de entrada unico pra decidir onde atacar.
+- **DVC runbook:** `docs/dvc-runbook.md` — comandos DVC, recuperacao de credenciais, troubleshooting OAuth. Data backup + versionamento no Google Drive.
 - **Pipeline overview:** `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - **Inventario fontes:** `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - **Fundamentacao teorica:** `docs/research/fundamentacao-teorica.md`
