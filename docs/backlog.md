@@ -11,7 +11,7 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 | # | Status | Area | Item aberto | Esforco | Impacto | Dependencia |
 |---|---|---|---|---|---|---|
 | 1 | [~] | **Infra/Backup** | DVC + Google Drive configurado (OAuth client proprio em `ai-interaction-dvc`). `curated`, `processed`, `unified` sincronizados. `raw/` pendente — ver #28. Runbook: `docs/dvc-runbook.md` | Baixo | **Critico** — parcialmente resolvido | — |
-| 2 | [ ] | **Bugs** | ChatGPT parser: voice mode nao capturado (4+ convs conhecidas, fallback em `data/curated/chatgpt_voice_manual_content.md`) | Medio | Medio | Nenhuma |
+| 2 | [~] | **Bugs (reclassificado: lacuna do export)** | Voice mode **nao esta no export** (chrome-extension captura DOM que renderiza voice como imagem). Nao e bug do parser. Nb 17 audita+classifica (100 candidatos, 4 full_voice, 2 mostly_voice). 5/6 ja transcritos em `chatgpt_voice_manual_content.md`. Apenas 1 full_voice pendente (`67be9dbe` Psicoterapeuta virtual). Integracao manual-content ao parser = follow-up opcional | Baixo | Baixo — casos reais quase todos cobertos | — |
 | 3 | [x] | **Bugs** | `src/merge.py:54` — trocar `keep="first"` pra `keep="last"` + fix scope do `before` (pre-existente). Fix de parser agora propaga sem apagar unified/. Teste novo em `tests/test_merge.py::test_merge_processed_novo_ganha_sobre_unified_antigo` | Baixo | Baixo | — |
 | 4 | [ ] | **Categorizacao (Etapa 5)** | Refatorar sub_sub como topic primario (inversao pragmatica) | Medio | Alto — bloqueia rodada 3 | Nenhuma |
 | 5 | [ ] | **Categorizacao (Etapa 5)** | Revisar bulk do dia 4 do nb 15 (4/abr 12h14) | Medio | Alto — possiveis erros contaminam 04 | Nenhuma |

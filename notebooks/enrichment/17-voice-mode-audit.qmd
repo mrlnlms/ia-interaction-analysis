@@ -1,0 +1,254 @@
+---
+title: "Voice Mode ChatGPT — auditoria e classificação"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+## Por que este notebook existe
+
+O parser do ChatGPT recebe conversas do export da chrome-extension. Pras conversas em **voice mode**, a extension captura o DOM — que renderiza voice como imagem, não texto. Resultado: cada mensagem vira `{"content": "[🖼 image]", ...}` no JSON raw.
+
+**O dado simplesmente não está no export.** Não é bug do parser — é lacuna do export oficial da OpenAI (que não inclui conversas) combinado com limite do DOM scraping.
+
+Fallback existente: `data/curated/chatgpt_voice_manual_content.md` — transcrições digitadas manualmente pelo Marlon pras convs que importam. Hoje tem 4 transcritas.
+
+Este notebook:
+
+1. **Identifica** todas as convs ChatGPT com sinais de voice mode (proporção de `[🖼 image]`)
+2. **Classifica** em 4 níveis de certeza
+3. **Cruza** com o manual content existente
+4. **Gera** `data/curated/chatgpt_voice_candidates.parquet` — lista priorizável com URL clicável
+5. Permite decisão humana: quais vale transcrever, quais descartar
+
+Nada no parser é modificado. Nada no unified muda. Trabalho puramente de classificação curada.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys, re
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+```
+
+## 1. Detecção
+
+Query que conta placeholders `[🖼 image]` por conversa ChatGPT + total de msgs + msgs curtas:
+
+```{python}
+#| label: detect
+
+candidates = db.query("""
+    SELECT c.conversation_id, c.title, c.created_at, c.url, c.message_count,
+           COUNT(m.message_id) as msg_count,
+           SUM(CASE WHEN m.content LIKE '%🖼%' THEN 1 ELSE 0 END) as placeholders,
+           SUM(CASE WHEN LENGTH(m.content) < 20 THEN 1 ELSE 0 END) as short_msgs
+    FROM conversations c
+    JOIN messages m USING(conversation_id)
+    WHERE c.source = 'chatgpt'
+    GROUP BY c.conversation_id, c.title, c.created_at, c.url, c.message_count
+    HAVING placeholders >= 1
+    ORDER BY placeholders DESC
+""")
+
+# Score: proporção de placeholders (0 a 1)
+candidates['voice_score'] = candidates['placeholders'] / candidates['msg_count']
+
+# Classificação em 4 níveis
+def classify(score):
+    if score >= 1.0:   return 'full_voice'
+    if score >= 0.7:   return 'mostly_voice'
+    if score >= 0.3:   return 'mixed'
+    return 'occasional'
+
+candidates['classification'] = candidates['voice_score'].apply(classify)
+
+summary = candidates['classification'].value_counts().reset_index()
+summary.columns = ['Classificação', 'Convs']
+summary.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+Leitura:
+- **full_voice** — 100% das msgs são placeholders. Provavelmente voice mode puro.
+- **mostly_voice** — 70-99%. Maior parte voice, algumas msgs texto.
+- **mixed** — 30-69%. Meio a meio — voice + print/screenshot genuíno.
+- **occasional** — < 30%. Conv normal com alguns screenshots; **não** é voice mode.
+
+## 2. Cruza com manual content existente
+
+```{python}
+#| label: merge-manual
+
+manual_md = (curated_dir / "chatgpt_voice_manual_content.md").read_text()
+manual_cids = set(re.findall(r'^##\s+([0-9a-f]{8}-[0-9a-f-]+)', manual_md, re.MULTILINE))
+
+candidates['has_manual'] = candidates['conversation_id'].isin(manual_cids)
+
+coverage = pd.DataFrame({
+    'Classificação': ['full_voice', 'mostly_voice', 'mixed', 'occasional'],
+    'Total': [
+        (candidates['classification'] == c).sum() for c in ['full_voice', 'mostly_voice', 'mixed', 'occasional']
+    ],
+    'Já transcritos': [
+        ((candidates['classification'] == c) & candidates['has_manual']).sum() for c in ['full_voice', 'mostly_voice', 'mixed', 'occasional']
+    ],
+})
+coverage['% transcrito'] = (100 * coverage['Já transcritos'] / coverage['Total']).round(1).astype(str) + '%'
+coverage.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+## 3. Candidatos `full_voice` — prioridade máxima
+
+Estas são as convs que **certamente** são voice mode. Se há valor no conteúdo, merece transcrição manual.
+
+```{python}
+#| label: full-voice-table
+
+fv = candidates[candidates['classification'] == 'full_voice'].sort_values('created_at', ascending=False).copy()
+fv['url_link'] = fv['url'].apply(lambda u: f'<a href="{u}" target="_blank">abrir</a>' if pd.notna(u) else '—')
+fv['status'] = fv['has_manual'].map({True: '✓ transcrito', False: 'pendente'})
+fv['created_at_short'] = pd.to_datetime(fv['created_at']).dt.strftime('%Y-%m-%d')
+
+fv_display = fv[['conversation_id', 'created_at_short', 'title', 'msg_count', 'status', 'url_link']].copy()
+fv_display.columns = ['conversation_id', 'data', 'title', 'msgs', 'status', 'link']
+
+def status_row_style(row):
+    if '✓' in str(row['status']):
+        return ['background-color: #e8f5e9;'] * len(row)
+    return ['background-color: #fff3e0;'] * len(row)
+
+(
+    fv_display.style
+    .hide(axis='index')
+    .apply(status_row_style, axis=1)
+    .set_properties(**{'text-align': 'left', 'font-size': '12px', 'color': '#222'})
+    .set_table_styles([
+        {'selector': 'thead th', 'props': 'background-color: #2a2a2a; color: #fff; padding: 6px 8px; text-align: left;'},
+        {'selector': 'tbody tr:hover', 'props': 'background-color: #bbdefb; color: #000;'},
+        {'selector': 'td', 'props': 'padding: 4px 8px; vertical-align: top;'},
+    ])
+    .format({'link': lambda x: x}, escape=None)
+)
+```
+
+## 4. Candidatos `mostly_voice` — verificação visual recomendada
+
+Convs majoritariamente voice com alguma msg de texto — provavelmente voice com 1-2 prints reais no meio. Abrir URL e decidir.
+
+```{python}
+#| label: mostly-voice-table
+
+mv = candidates[candidates['classification'] == 'mostly_voice'].sort_values('voice_score', ascending=False).copy()
+mv['url_link'] = mv['url'].apply(lambda u: f'<a href="{u}" target="_blank">abrir</a>' if pd.notna(u) else '—')
+mv['status'] = mv['has_manual'].map({True: '✓ transcrito', False: 'pendente'})
+mv['created_at_short'] = pd.to_datetime(mv['created_at']).dt.strftime('%Y-%m-%d')
+mv['score_pct'] = (mv['voice_score'] * 100).round(0).astype(int).astype(str) + '%'
+
+mv_display = mv[['conversation_id', 'created_at_short', 'title', 'msg_count', 'score_pct', 'status', 'url_link']].copy()
+mv_display.columns = ['conversation_id', 'data', 'title', 'msgs', 'voice %', 'status', 'link']
+
+(
+    mv_display.style
+    .hide(axis='index')
+    .apply(status_row_style, axis=1)
+    .set_properties(**{'text-align': 'left', 'font-size': '12px', 'color': '#222'})
+    .set_table_styles([
+        {'selector': 'thead th', 'props': 'background-color: #2a2a2a; color: #fff; padding: 6px 8px; text-align: left;'},
+        {'selector': 'tbody tr:hover', 'props': 'background-color: #bbdefb; color: #000;'},
+        {'selector': 'td', 'props': 'padding: 4px 8px; vertical-align: top;'},
+    ])
+    .format({'link': lambda x: x}, escape=None)
+)
+```
+
+## 5. Candidatos `mixed` e `occasional` (resumo)
+
+Essas provavelmente **não são voice mode** — são convs normais com screenshots. Inclui aqui só pra auditoria, sem detalhe.
+
+```{python}
+#| label: lower-tier-summary
+
+lower = candidates[candidates['classification'].isin(['mixed', 'occasional'])].copy()
+by_class = lower.groupby('classification').agg(
+    total=('conversation_id', 'count'),
+    msgs_medio=('msg_count', 'mean'),
+    placeholders_medio=('placeholders', 'mean'),
+).round(1).reset_index()
+by_class.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+Se quiser auditar essa faixa (ex: pra confirmar que não há voice mode escondido ali), descomente abaixo:
+
+```{python}
+#| label: lower-tier-detail
+#| eval: false
+
+low_display = lower.sort_values('voice_score', ascending=False)[
+    ['conversation_id', 'title', 'msg_count', 'placeholders', 'voice_score', 'url']
+]
+low_display
+```
+
+## 6. Persistir `chatgpt_voice_candidates.parquet`
+
+Novo parquet curado. **Não sobrescreve** nada existente. Campos:
+
+- `conversation_id`
+- `title`
+- `created_at`
+- `url`
+- `msg_count`
+- `placeholders` (count absoluto)
+- `voice_score` (0-1)
+- `classification` (full_voice / mostly_voice / mixed / occasional)
+- `has_manual` (boolean — se já existe transcrição em manual_content.md)
+
+```{python}
+#| label: save-parquet
+
+out_cols = ['conversation_id', 'title', 'created_at', 'url', 'msg_count',
+            'placeholders', 'voice_score', 'classification', 'has_manual']
+out = candidates[out_cols].copy()
+out_path = curated_dir / "chatgpt_voice_candidates.parquet"
+out.to_parquet(out_path, index=False)
+
+summary_final = pd.DataFrame({
+    'Arquivo gerado': [str(out_path.relative_to(_project_root))],
+    'Rows': [f'{len(out)}'],
+    'full_voice': [f'{(out["classification"]=="full_voice").sum()}'],
+    'mostly_voice': [f'{(out["classification"]=="mostly_voice").sum()}'],
+    'mixed': [f'{(out["classification"]=="mixed").sum()}'],
+    'occasional': [f'{(out["classification"]=="occasional").sum()}'],
+    'has_manual': [f'{out["has_manual"].sum()}'],
+})
+summary_final.T.style.set_properties(**{'text-align': 'left'})
+```
+
+## 7. Próximos passos
+
+1. **Agora**: você abre as URLs dos candidatos `full_voice` pendentes (na seção 3) e decide quais valem transcrever. Cola o conteúdo em `chatgpt_voice_manual_content.md` no mesmo formato existente.
+2. **Quando decidir**: atualizar o `has_manual` re-rodando este notebook (leva segundos).
+3. **Futuro (opcional)**: integrar o manual content ao parser ChatGPT pra que o pipeline, ao processar esses conv_ids, use o conteúdo transcrito em vez dos placeholders. Trabalho de 1-2h, mas só vale quando a massa de transcritos for relevante.
+
+Este notebook é re-executável — toda vez que o manual content crescer, re-rodar atualiza o parquet.

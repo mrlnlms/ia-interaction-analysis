@@ -242,6 +242,7 @@ Notebook: `notebooks/enrichment/15-estrategia-orfas.qmd`. Estado: **938/938 clas
 | `conversation_topics.parquet` | conversation_id, topic, role | Rodada 2 — 3.535 registros (primary + secondary) |
 | `entity_hierarchy.parquet` | conversation_id, source, project_group, entity, sub_entity, sub_sub_entity | Hierarquia 4 niveis — 3.292 rows, 3.067 convs, 16 entities, 123 subs, 187 sub_subs. **Multi-membership preservado** (convs transversais aparecem 2x) |
 | `entity_hierarchy_consolidated.parquet` | idem | Versao **single-PG** do entity_hierarchy (1 row por conv). Gerado pelo nb 16. Usar pra contagens matematicas (Sankeys, P/Q/R-mode). Usar o original pra leitura etnografica |
+| `chatgpt_voice_candidates.parquet` | conversation_id, title, created_at, url, msg_count, placeholders, voice_score, classification, has_manual | Classificacao de convs ChatGPT suspeitas de voice mode. 4 niveis (full_voice/mostly_voice/mixed/occasional). `has_manual` indica se ha transcricao em `chatgpt_voice_manual_content.md`. Gerado pelo nb 17 |
 
 - `enriched_projects`: project_group e valor exato (ex: "DataLab GAS, Estapar, Eduzz NPS", nao "multi-membership"). Multi-memberships usam virgula no nome — filtrar com `==` exato, nao `LIKE`
 - `conversation_topics`: role e "primary" ou "secondary". Para ver TUDO de um topic: `topics[topics['topic'] == 'MCA']` (sem filtrar role). Topics e secondaries usam o mesmo vocabulario controlado.
