@@ -183,3 +183,42 @@ def test_merge_acumulativo_dedup(tmp_path):
 
     df = pd.read_parquet(unified / "conversations.parquet")
     assert len(df) == 1  # dedup, nao duplicou
+
+
+def test_merge_processed_novo_ganha_sobre_unified_antigo(tmp_path):
+    """Fix de parser: quando processed tem mesma conversation_id do unified existente,
+    a versao NOVA (processed) deve prevalecer. Caso contrario, fix de parser nao propaga."""
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    unified = tmp_path / "unified"
+
+    # Rodada 1: dado com titulo ANTIGO
+    pd.DataFrame({
+        "conversation_id": ["conv_1"],
+        "source": ["claude_ai"],
+        "title": ["Titulo ANTIGO"],
+        "created_at": pd.to_datetime(["2026-01-01"]),
+        "updated_at": pd.to_datetime(["2026-01-01"]),
+        "message_count": [3],
+        "model": [None],
+    }).to_parquet(processed / "claude_ai_conversations.parquet")
+
+    merge_processed(processed, unified)
+
+    # Rodada 2: mesmo conversation_id, titulo NOVO (simula fix de parser)
+    pd.DataFrame({
+        "conversation_id": ["conv_1"],
+        "source": ["claude_ai"],
+        "title": ["Titulo NOVO"],
+        "created_at": pd.to_datetime(["2026-01-01"]),
+        "updated_at": pd.to_datetime(["2026-01-01"]),
+        "message_count": [3],
+        "model": [None],
+    }).to_parquet(processed / "claude_ai_conversations.parquet")
+
+    merge_processed(processed, unified)
+
+    df = pd.read_parquet(unified / "conversations.parquet")
+    assert len(df) == 1
+    assert df.iloc[0]["title"] == "Titulo NOVO", \
+        "Processed novo deve ganhar sobre unified antigo (keep='last')"

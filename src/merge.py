@@ -45,16 +45,19 @@ def merge_processed(processed_dir: Path, unified_dir: Path) -> None:
 
         merged = pd.concat(dfs, ignore_index=True)
 
-        # Dedup por chave primaria quando aplicavel
+        # Dedup por chave primaria quando aplicavel.
+        # keep='last': dados NOVOS (processed) ganham sobre unified existente.
+        # Ordem do concat e: [unified_antigo, processed_novos...] — ultimo vence.
+        # Isso garante que fix de parser propague sem precisar apagar unified/.
         dedup_key = DEDUP_KEYS.get(suffix)
         if dedup_key:
             subset = [dedup_key] if isinstance(dedup_key, str) else dedup_key
             if all(k in merged.columns for k in subset):
                 before = len(merged)
-                merged = merged.drop_duplicates(subset=subset)
-            dupes = before - len(merged)
-            if dupes:
-                logger.info(f"{suffix}: {dupes} duplicatas removidas")
+                merged = merged.drop_duplicates(subset=subset, keep="last")
+                dupes = before - len(merged)
+                if dupes:
+                    logger.info(f"{suffix}: {dupes} duplicatas removidas")
 
         merged.to_parquet(unified_dir / f"{suffix}.parquet")
 

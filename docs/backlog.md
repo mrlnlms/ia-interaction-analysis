@@ -12,7 +12,7 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 |---|---|---|---|---|---|---|
 | 1 | [~] | **Infra/Backup** | DVC + Google Drive configurado (OAuth client proprio em `ai-interaction-dvc`). `curated`, `processed`, `unified` sincronizados. `raw/` pendente — ver #28. Runbook: `docs/dvc-runbook.md` | Baixo | **Critico** — parcialmente resolvido | — |
 | 2 | [ ] | **Bugs** | ChatGPT parser: voice mode nao capturado (4+ convs conhecidas, fallback em `data/curated/chatgpt_voice_manual_content.md`) | Medio | Medio | Nenhuma |
-| 3 | [ ] | **Bugs** | `src/merge.py:54` — trocar `keep="first"` pra `keep="last"` (delta merges) | Baixo | Baixo | Nenhuma |
+| 3 | [x] | **Bugs** | `src/merge.py:54` — trocar `keep="first"` pra `keep="last"` + fix scope do `before` (pre-existente). Fix de parser agora propaga sem apagar unified/. Teste novo em `tests/test_merge.py::test_merge_processed_novo_ganha_sobre_unified_antigo` | Baixo | Baixo | — |
 | 4 | [ ] | **Categorizacao (Etapa 5)** | Refatorar sub_sub como topic primario (inversao pragmatica) | Medio | Alto — bloqueia rodada 3 | Nenhuma |
 | 5 | [ ] | **Categorizacao (Etapa 5)** | Revisar bulk do dia 4 do nb 15 (4/abr 12h14) | Medio | Alto — possiveis erros contaminam 04 | Nenhuma |
 | 6 | [ ] | **Categorizacao (Etapa 5)** | Consolidar sub_subs genericos produzidos sob fadiga (dias 4-5) | Medio | Medio | #4 (pode fazer junto) |
@@ -240,7 +240,7 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 - **Claude Code Insights facets como enrichment** — `/insights` gerou 471 JSONs em `~/.claude/usage-data/facets/` com avaliacao AI-gerada (goal, outcome, friction, satisfaction). NAO e fonte nova — e camada de enrichment como enriched_projects. 206 matcham com unified (de 2.241 CC), 265 sao de OUTROS projetos (Qualia, dashboards trabalho) que nao estao no dataset. Achados: (1) AI como codificador qualitativo produz taxonomia instavel (bug_fix vs bug_fixing), (2) auto-avaliacao com vies (satisfaction inferida), (3) os 265 de fora expandiriam cobertura se parseados dos JSONLs. Lugar natural: `data/curated/insights_facets.parquet`, script simples (nao parser).
 - **Cross-pollination entre plataformas** — ideia: rastrear como outputs de um chat viram inputs em outro (prompt reutilizado, resposta copiada como contexto, resultado de web que vira prompt em CLI, conteudo que entra em projects). Sinal de como o usuario "metaboliza" respostas de AI entre ferramentas. Complementa episode_id (que detecta o mesmo prompt) com a direcao do fluxo de conteudo.
 - ~~**Notebooks antigos precisam revisao**~~ — resolvido: notebooks 00-07 e 12-13 movidos pra `notebooks/archive/poc-exploration-data/`. Substituidos pelo data-profile (18 notebooks com template padronizado lendo do unified).
-- **Merge acumulativo mantem dados antigos** (`src/merge.py:54`) — `drop_duplicates` mantem a **primeira** ocorrencia. Como o unified existente e inserido na frente dos novos, **dados antigos prevalecem sobre novos** em delta merges. Precisou apagar `data/unified/` antes do rerun pro fix de TZ pegar (13/abr). Corrigir pra `keep="last"` pra semantica de "raw atual ganha".
+- ~~**Merge acumulativo mantem dados antigos**~~ — resolvido em 22/abr (mapa de ataque #3). `keep="last"` + fix de scope do `before`. Fix de parser propaga automaticamente, sem precisar apagar `data/unified/` manualmente.
 
 ---
 
