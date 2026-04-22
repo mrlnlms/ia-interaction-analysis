@@ -343,3 +343,32 @@ A inversão do diagrama (PG na esquerda, entidade na direita — granularidade c
 ---
 
 *Anotação de 10/abr/2026, durante review dos notebooks.*
+
+### Camada consolidada — leitura matemática honesta sem perder a qualitativa
+
+Adição de 22/abr/2026. Ao auditar os Sankeys do nb 13/15, encontramos 225 conversas ainda com multi-membership ativo:
+
+- 224 sessões Claude Code classificadas como `Obsidian Qualia Coding, Obsidian Mirror Plugin` — leak bulk que escapou da passada caso a caso no `conv_pg_override` do nb 15
+- 1 conv ChatGPT (`Avaliação crítica EITA.md`) genuinamente transversal (framework Sicredi + metodologia GT Mixed)
+
+Essas 225 convs aparecem com 2 rows no `entity_hierarchy.parquet`, inflando contagens — a entity `Open Source Projects`, por exemplo, mostrava 965 rows quando tinha 741 convs únicas (30% de inflação por duplo-count).
+
+A tensão é metodológica: multi-membership tem **valor etnográfico** (conv transversal entre projetos é informação, não ruído), mas quebra contagens matemáticas. Em vez de escolher um lado, criamos **duas leituras** do mesmo dado:
+
+| Camada | Arquivo | Quando usar |
+|---|---|---|
+| Multi (original) | `data/curated/entity_hierarchy.parquet` | Leitura etnográfica — quais convs são transversais, genealogia de conteúdo, codificação qualitativa futura |
+| Single (consolidada) | `data/curated/entity_hierarchy_consolidated.parquet` | Contagens honestas — Sankeys, P/Q/R-mode, correlações, qualquer análise que dependa de unicidade |
+
+O notebook 16 (`16-consolidacao-single-pg.qmd`) deriva a camada consolidada a partir da original. Não sobrescreve nada. As decisões de primário:
+
+- 224 Qualia+Mirror → primário `Obsidian Qualia Coding` (evidência: todas têm `sub_entity = "Obsidian Qualia Coding"` nas 2 rows — o modelo do nb 15 já decidiu qualitativamente)
+- 1 EITA.md → primário `GT Mixed Analysis` (a metodologia define a conv, o artefato Sicredi é o objeto sendo avaliado)
+
+A rodada 2 do nb 05 (que gerou o multi original via topic matching) **não foi desperdiçada**. Ela permanece como sinal latente pra quando a codificação qualitativa rigorosa for retomada. A camada consolidada só dá uma leitura alternativa quando a matemática precisa de unicidade.
+
+O princípio geral: **quando a informação tem duas dimensões incompatíveis num modelo flat, prefira duas representações do mesmo dado em vez de comprometer uma pelas duas**. O custo é manutenção (dois arquivos a regenerar); o ganho é honestidade em ambas as leituras.
+
+---
+
+*Anotação de 22/abr/2026, após fix dos 225 leaks remanescentes no nb 16.*

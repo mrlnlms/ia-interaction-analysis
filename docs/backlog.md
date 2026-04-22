@@ -17,7 +17,7 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 | 5 | [ ] | **Categorizacao (Etapa 5)** | Revisar bulk do dia 4 do nb 15 (4/abr 12h14) | Medio | Alto — possiveis erros contaminam 04 | Nenhuma |
 | 6 | [ ] | **Categorizacao (Etapa 5)** | Consolidar sub_subs genericos produzidos sob fadiga (dias 4-5) | Medio | Medio | #4 (pode fazer junto) |
 | 7 | [ ] | **Categorizacao (Etapa 5)** | Auditoria de consistencia expandida (alem de topic_promote) | Baixo | Medio — preventivo | Nenhuma |
-| 8 | [ ] | **Categorizacao (Etapa 5)** | Limpar leaks de multi-membership (Estapar/Eduzz/DataLab/Sicredi) | Baixo | Medio — Sankeys limpos | Nenhuma |
+| 8 | [x] | **Categorizacao (Etapa 5)** | ~~Limpar leaks multi-membership~~. Resolvido via **camada complementar**: nb 16 (`16-consolidacao-single-pg.qmd`) gera `entity_hierarchy_consolidated.parquet` (single-PG, 1 row/conv). Original preservado. Fix adicional: 1 conv `b84524fe` (Social Sciences Academic Guide) saiu de Studies→Deep Dive pra Studies→Areas de Interesse→Filosofia | Baixo | Medio | — |
 | 9 | [ ] | **Analise** | `notebooks/analysis/main-04/00-base-plataforma-projeto.qmd` — Sankey baseline sem inferencia | Baixo | Alto — chao inquestionavel | Nenhuma |
 | 10 | [ ] | **Analise** | Re-rodar P-mode e R-mode do 04 apos finalizacao da categorizacao | Baixo | Alto | #4, #5, #6 |
 | 11 | [ ] | **Ingestao continua** | Estender incremental web pras outras fontes (ChatGPT, Gemini, Qwen, DeepSeek, Perplexity, NotebookLM) | Alto | Alto | Nenhuma |

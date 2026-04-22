@@ -1,0 +1,500 @@
+---
+title: "Consolidação single-PG — versão complementar ao nb 15"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+## Por que este notebook existe
+
+O nb 15 é o **single source of truth** da categorização. Ele preserva 225 convs em multi-membership (conv aparece em 2 `project_group` diferentes, gerando 2 rows no `entity_hierarchy.parquet`). Isso é intencional — tem valor etnográfico: mostra convs **transversais** entre projetos.
+
+Mas pras análises **matemáticas** (Sankeys, P-mode, contagens), uma conv contar 2x infla os números. O `entity` `Open Source Projects`, por exemplo, aparece com 965 rows quando na verdade tem 741 convs únicas (30% de inflação por duplo-count).
+
+Este notebook **não substitui** o nb 15. Ele cria uma **camada paralela**, em novo parquet, onde cada conv tem exatamente 1 `project_group`. Os dados originais continuam intocados — duas leituras coexistem:
+
+| Camada | Para que serve | Onde vive |
+|---|---|---|
+| **Multi (original)** | Leitura etnográfica, genealogia, codificação qualitativa futura | `entity_hierarchy.parquet` (nb 15, intocado) |
+| **Single (consolidada)** | Contagens matemáticas, Sankeys limpos, P/Q/R-mode | `entity_hierarchy_consolidated.parquet` (este notebook) |
+
+A rodada 2 (multi-membership via topic matching) não foi desperdiçada. Ela permanece como sinal latente. Este notebook só dá a ela uma leitura alternativa quando a matemática precisa de unicidade.
+
+```{python}
+#| label: setup
+#| code-summary: "Setup"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+# Carregar bases originais — nao modificadas neste notebook
+ep = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+eh = pd.read_parquet(curated_dir / "entity_hierarchy.parquet")
+gen_titles = pd.read_parquet(curated_dir / "generated_titles.parquet")
+convs = db.query("""
+    SELECT conversation_id, source, title, created_at, message_count, interaction_type
+    FROM conversations
+""")
+
+# Enriquecer convs com generated_title como fallback quando title e None
+convs = convs.merge(
+    gen_titles[['conversation_id', 'generated_title', 'method']],
+    on='conversation_id', how='left'
+)
+convs['effective_title'] = convs['title'].fillna(convs['generated_title'])
+```
+
+## 1. Auditoria do estado atual
+
+Quantos convs aparecem como multi (2+ rows) no `entity_hierarchy.parquet` hoje:
+
+```{python}
+#| label: audit
+
+# Convs com rows duplicadas no hierarchy (multi-membership ativo)
+row_counts = eh.groupby('conversation_id').size()
+multi_cids = row_counts[row_counts > 1].index.tolist()
+
+# Breakdown: quantas rows extras e em que fontes
+audit = eh[eh['conversation_id'].isin(multi_cids)].merge(
+    convs[['conversation_id', 'source', 'title']], on='conversation_id', suffixes=('', '_c')
+)
+
+summary = pd.DataFrame({
+    'Métrica': [
+        'Convs multi-membership (2+ rows)',
+        'Rows extras (duplo-count total)',
+        'Total de rows no hierarchy',
+        'Convs únicas no hierarchy',
+        'Inflação do dataset',
+    ],
+    'Valor': [
+        f'{len(multi_cids)}',
+        f'{len(audit) - len(multi_cids)}',
+        f'{len(eh)}',
+        f'{eh["conversation_id"].nunique()}',
+        f'{100*(len(eh) - eh["conversation_id"].nunique())/eh["conversation_id"].nunique():.1f}%',
+    ],
+})
+summary.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+```{python}
+#| label: breakdown-by-source
+
+breakdown = audit.drop_duplicates('conversation_id').groupby('source_c').size().reset_index(name='convs_multi')
+breakdown.columns = ['Fonte', 'Convs multi']
+breakdown = breakdown.sort_values('Convs multi', ascending=False)
+breakdown.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+```{python}
+#| label: breakdown-by-pg-combo
+
+# Qual a combinação de project_groups em cada caso multi?
+pg_combos = (
+    audit.groupby('conversation_id')['project_group']
+    .apply(lambda x: ' + '.join(sorted(set(x))))
+    .reset_index(name='combo')
+)
+combo_counts = pg_combos['combo'].value_counts().reset_index()
+combo_counts.columns = ['Combinação de project_groups', 'Convs']
+combo_counts.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+Dois casos distintos:
+
+1. **224 convs claude_code — Obsidian Qualia Coding + Obsidian Mirror Plugin.** Leak bulk não tratado no nb 15.
+2. **1 conv chatgpt — Sicredi + GT Mixed Analysis** (`Avaliação crítica EITA.md`). Ambígua genuína.
+
+As duas situações precisam de tratamento diferente.
+
+## 2. Caso Sicredi + GT Mixed Analysis (EITA.md)
+
+A única conv multi fora do claude_code. Vou abrir o conteúdo pra decidir qual o primário.
+
+```{python}
+#| label: eita-metadata
+
+eita_cid = '683cddda-b634-800c-9fca-53fcdbe27993'
+eita_meta = db.query(f"""
+    SELECT conversation_id, source, title, created_at, message_count, model
+    FROM conversations WHERE conversation_id = '{eita_cid}'
+""")
+eita_meta.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+```{python}
+#| label: eita-rows-hierarchy
+eh_eita = eh[eh['conversation_id'] == eita_cid][['source', 'project_group', 'entity', 'sub_entity', 'sub_sub_entity']].copy()
+eh_eita.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+```{python}
+#| label: eita-content
+eita_msgs = db.query(f"""
+    SELECT role, sequence, LENGTH(content) as len,
+           LEFT(COALESCE(content,''), 600) as preview
+    FROM messages WHERE conversation_id = '{eita_cid}' ORDER BY sequence
+""")
+eita_msgs.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+**Leitura:** conv curta (2 msgs, 1/jun/2025). Usuário pergunta "qual sua avaliação crítica de `EITA.md` diante dos resultados dos Territórios". GPT responde analisando coerência conceitual com os 4 Territórios de Experiência.
+
+"Territórios de Experiência" é um framework de **Sicredi** (projeto/cliente). A avaliação crítica é feita com o mindset **GT Mixed Analysis** (metodologia). A conv é genuinamente transversal.
+
+**Proposta:** primário = `"Sicredi"` (projeto concreto > metodologia). GT Mixed fica preservado no nb 15 original como secundário via o `entity_hierarchy.parquet` que não vamos tocar.
+
+Você concorda com `Sicredi` como primário, ou prefere `GT Mixed Analysis`?
+
+## 3. Caso 224 Qualia+Mirror — panorama
+
+Antes de decidir bulk, vou dimensionar o conjunto — estatísticas + amostra pra scan.
+
+```{python}
+#| label: qm-stats
+
+# Os 224 CC com multi Qualia+Mirror
+qm_cids = [c for c in multi_cids
+           if eh[eh['conversation_id']==c]['source'].iloc[0] == 'claude_code']
+
+# Buscar detalhes: title, created_at, first_prompt
+qm_ids_str = ','.join([f"'{c}'" for c in qm_cids])
+qm_raw = db.query(f"""
+    SELECT c.conversation_id, c.title, c.created_at, c.message_count,
+           m.content as first_prompt
+    FROM conversations c
+    LEFT JOIN (
+        SELECT conversation_id, content
+        FROM messages
+        WHERE role = 'user' AND sequence = 1
+    ) m ON c.conversation_id = m.conversation_id
+    WHERE c.conversation_id IN ({qm_ids_str})
+    ORDER BY c.created_at
+""")
+# Juntar generated_title
+qm_details = qm_raw.merge(
+    gen_titles[['conversation_id', 'generated_title', 'method']],
+    on='conversation_id', how='left'
+)
+qm_details['effective_title'] = qm_details['title'].fillna(qm_details['generated_title'])
+
+stats = pd.DataFrame({
+    'Métrica': [
+        'Total de convs',
+        'Período (min)',
+        'Período (max)',
+        '% com title nativo',
+        '% com generated_title (fallback)',
+        '% SEM título algum',
+        'Média msgs por conv',
+        'Média chars first_prompt',
+    ],
+    'Valor': [
+        f'{len(qm_details)}',
+        f'{qm_details["created_at"].min()}',
+        f'{qm_details["created_at"].max()}',
+        f'{100*qm_details["title"].notna().mean():.1f}%',
+        f'{100*(qm_details["title"].isna() & qm_details["generated_title"].notna()).mean():.1f}%',
+        f'{100*qm_details["effective_title"].isna().mean():.1f}%',
+        f'{qm_details["message_count"].mean():.1f}',
+        f'{qm_details["first_prompt"].dropna().str.len().mean():.0f}',
+    ],
+})
+stats.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+```{python}
+#| label: qm-evidence-uniform
+
+# Evidência-chave: em QUANTAS das 224, sub_entity é uniformemente "Obsidian Qualia Coding" nas 2 rows?
+sub_per_cid = eh[eh['conversation_id'].isin(qm_cids)].groupby('conversation_id')['sub_entity'].apply(
+    lambda x: sorted(set(x.dropna()))
+)
+sub_breakdown = sub_per_cid.apply(tuple).value_counts().reset_index()
+sub_breakdown.columns = ['sub_entities nas 2 rows', 'Convs']
+sub_breakdown.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+A evidência é forte: **todas as 224** têm `sub_entity = "Obsidian Qualia Coding"` nas duas rows. O modelo do nb 15 já decidiu implicitamente que essas convs "são" Qualia. Só falta colapsar a vírgula no `project_group`.
+
+## 4. Amostra dos 224 pra scan visual
+
+Pra você validar antes do bulk, aqui estão os 224 ordenados por data, com título (quase sempre None em CC) e primeiro prompt truncado. Olha se algum foge do padrão "sessão de dev Qualia" — se achar, me avisa os conversation_ids e eles viram overrides manuais em vez de entrar no bulk.
+
+```{python}
+#| label: qm-sample-table
+
+# Exibir todos os 224, truncando first_prompt + usar effective_title (gerado quando nativo é None)
+qm_display = qm_details.copy()
+qm_display['first_prompt_truncated'] = qm_display['first_prompt'].fillna('').str.replace(
+    r'<local-command-caveat>.*?</local-command-caveat>', '[CC cmd]', regex=True
+).str[:200]
+qm_display['created_at_short'] = pd.to_datetime(qm_display['created_at']).dt.strftime('%Y-%m-%d %H:%M')
+qm_display['title_shown'] = qm_display['effective_title'].fillna('[sem título]')
+qm_display = qm_display[['conversation_id', 'created_at_short', 'title_shown', 'message_count', 'first_prompt_truncated']]
+qm_display.columns = ['conversation_id', 'created_at', 'title', 'msgs', 'first_prompt (200 chars)']
+
+# Tabela com hover legível (fundo claro, texto preservado)
+(
+    qm_display.style
+    .hide(axis='index')
+    .set_properties(**{'text-align': 'left', 'font-size': '11px', 'color': '#222'})
+    .set_table_styles([
+        {'selector': 'thead th', 'props': 'font-size: 12px; background-color: #2a2a2a; color: #fff; padding: 6px 8px; text-align: left;'},
+        {'selector': 'tbody tr', 'props': 'background-color: #ffffff;'},
+        {'selector': 'tbody tr:nth-child(even)', 'props': 'background-color: #f5f5f5;'},
+        {'selector': 'tbody tr:hover', 'props': 'background-color: #e3f2fd; color: #000;'},
+        {'selector': 'tbody tr:hover td', 'props': 'color: #000;'},
+        {'selector': 'td', 'props': 'padding: 3px 8px; vertical-align: top; max-width: 600px;'},
+    ])
+)
+```
+
+## 5. Simulação — aplicar os overrides em memória (não persiste)
+
+Abaixo aplico os overrides propostos em uma **cópia em memória** do `entity_hierarchy.parquet`. Nenhum arquivo é alterado. Propósito: gerar os Sankeys "antes" (estado atual) e "depois projetado" pra comparação visual.
+
+Overrides a aplicar:
+
+1. **224 CC Qualia+Mirror:** manter apenas a row com `project_group = "Obsidian Qualia Coding"`, descartar a row do Mirror.
+2. **1 chatgpt Sicredi+GT (EITA.md):** manter apenas a row com `project_group = "GT Mixed Analysis"`, descartar a row do Sicredi. Decisão: a conv é uma avaliação metodológica aplicada a um artefato Sicredi — a metodologia é o que a define.
+
+```{python}
+#| label: simulate-overrides
+
+eh_projected = eh.copy()
+
+# Override 1: 224 CC Qualia+Mirror
+qm_cids_set = set(qm_cids)
+drop_mask_qm = (
+    eh_projected['conversation_id'].isin(qm_cids_set)
+    & (eh_projected['project_group'] == 'Obsidian Mirror Plugin')
+)
+
+# Override 2: EITA.md Sicredi+GT — mantém GT Mixed, descarta Sicredi
+drop_mask_eita = (
+    (eh_projected['conversation_id'] == eita_cid)
+    & (eh_projected['project_group'] == 'Sicredi')
+)
+
+eh_projected = eh_projected[~(drop_mask_qm | drop_mask_eita)].copy()
+
+impact = pd.DataFrame({
+    'Métrica': [
+        'Rows originais',
+        'Rows removidas (overrides)',
+        'Rows projetadas',
+        'Convs únicas (inalterado)',
+        'Inflação original (%)',
+        'Inflação projetada (%)',
+    ],
+    'Valor': [
+        f'{len(eh)}',
+        f'{len(eh) - len(eh_projected)}',
+        f'{len(eh_projected)}',
+        f'{eh_projected["conversation_id"].nunique()}',
+        f'{100*(len(eh) - eh["conversation_id"].nunique())/eh["conversation_id"].nunique():.1f}%',
+        f'{100*(len(eh_projected) - eh_projected["conversation_id"].nunique())/eh_projected["conversation_id"].nunique():.2f}%',
+    ],
+})
+impact.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+## 6. Comparação por entity
+
+Contagem de convs (rows) por `entity`, antes e depois:
+
+```{python}
+#| label: entity-comparison
+
+before = eh.groupby('entity').size().to_frame('rows_antes')
+after = eh_projected.groupby('entity').size().to_frame('rows_depois')
+comp = before.join(after, how='outer').fillna(0).astype(int)
+comp['delta'] = comp['rows_depois'] - comp['rows_antes']
+comp['convs_unicas'] = eh.groupby('entity')['conversation_id'].nunique()
+comp['inflacao_antes'] = comp['rows_antes'] - comp['convs_unicas']
+
+# Marcar onde tem mudança
+comp = comp.sort_values('delta')
+comp_display = comp.reset_index()
+
+def color_delta(val):
+    if val < 0:
+        return 'background-color: #ffebee; color: #c62828;'
+    elif val > 0:
+        return 'background-color: #e8f5e9; color: #2e7d32;'
+    return ''
+
+(
+    comp_display.style
+    .hide(axis='index')
+    .map(color_delta, subset=['delta'])
+    .set_properties(**{'text-align': 'left'})
+    .set_table_styles([
+        {'selector': 'thead th', 'props': 'background-color: #2a2a2a; color: #fff; padding: 6px 8px;'},
+        {'selector': 'tbody tr:hover', 'props': 'background-color: #e3f2fd; color: #000;'},
+        {'selector': 'td', 'props': 'padding: 4px 8px;'},
+    ])
+)
+```
+
+Destaque: `Open Source Projects` perde 224 rows (eram as duplicatas Qualia+Mirror). `Deep Dive` perde 1 (a row duplicada da EITA.md em GT Mixed).
+
+## 7. Sankey — estado atual (com leaks)
+
+Sankey simplificado 2-col: `project_group → entity`. Largura de cada faixa = número de rows. Onde há leak, a faixa está inflada.
+
+```{python}
+#| label: sankey-before
+#| fig-height: 12
+
+import plotly.graph_objects as go
+
+def build_sankey_2col(df, title_text):
+    agg = df.groupby(['project_group', 'entity']).size().reset_index(name='value')
+    agg = agg.dropna(subset=['project_group', 'entity'])
+
+    pgs = sorted(agg['project_group'].unique(),
+                 key=lambda p: -agg[agg['project_group']==p]['value'].sum())
+    ents = sorted(agg['entity'].unique(),
+                  key=lambda e: -agg[agg['entity']==e]['value'].sum())
+
+    pg_idx = {p: i for i, p in enumerate(pgs)}
+    ent_idx = {e: len(pgs) + i for i, e in enumerate(ents)}
+
+    labels = [f"[PG] {p}" for p in pgs] + [f"◆ {e}" for e in ents]
+    node_x = [0.001] * len(pgs) + [0.999] * len(ents)
+
+    # Cor especial pra Obsidian Mirror Plugin e GT Mixed Analysis (os que vão sumir)
+    pg_colors = []
+    for p in pgs:
+        if p in ('Obsidian Mirror Plugin',):
+            pg_colors.append('rgba(255, 112, 67, 0.75)')  # vermelho claro
+        elif p == 'GT Mixed Analysis':
+            pg_colors.append('rgba(255, 167, 38, 0.75)')  # laranja
+        else:
+            pg_colors.append('rgba(66, 165, 245, 0.55)')  # azul padrão
+    ent_colors = ['rgba(129, 199, 132, 0.55)'] * len(ents)
+
+    sources = [pg_idx[r['project_group']] for _, r in agg.iterrows()]
+    targets = [ent_idx[r['entity']] for _, r in agg.iterrows()]
+    values = [r['value'] for _, r in agg.iterrows()]
+
+    # Cor dos links: destaca os que vêm do Mirror (vermelho) e GT (laranja)
+    link_colors = []
+    for _, r in agg.iterrows():
+        if r['project_group'] == 'Obsidian Mirror Plugin':
+            link_colors.append('rgba(255, 112, 67, 0.5)')
+        elif r['project_group'] == 'GT Mixed Analysis':
+            link_colors.append('rgba(255, 167, 38, 0.45)')
+        else:
+            link_colors.append('rgba(165, 214, 167, 0.35)')
+
+    fig = go.Figure(go.Sankey(
+        arrangement='snap',
+        node=dict(pad=8, thickness=14, line=dict(color='white', width=0.5),
+                  label=labels, color=pg_colors + ent_colors, x=node_x),
+        link=dict(source=sources, target=targets, value=values, color=link_colors),
+    ))
+    fig.update_layout(
+        title_text=title_text,
+        font_size=10, height=1400, margin=dict(l=10, r=10, t=40, b=10),
+    )
+    return fig
+
+build_sankey_2col(eh, 'ANTES — estado atual do entity_hierarchy.parquet (com leaks)').show()
+```
+
+## 8. Sankey — estado projetado (após overrides, em memória)
+
+```{python}
+#| label: sankey-after
+#| fig-height: 12
+
+build_sankey_2col(eh_projected, 'DEPOIS — estado projetado (overrides em memória, nada salvo)').show()
+```
+
+## 9. O que muda, em 1 minuto
+
+**Antes:** 3292 rows, 3067 convs únicas → 225 rows duplicadas inflando contagens.
+**Depois:** 3067 rows, 3067 convs únicas → 1 row por conv, contagens batem.
+
+**Quem some:**
+- 224 rows de `Obsidian Mirror Plugin` (que eram duplicatas dos 224 CC Qualia+Mirror)
+- 1 row de `Sicredi` (a duplicata da EITA.md)
+
+**Quem ganha:** ninguém — os PGs primários já estavam contando, agora só ficam sem competidor.
+
+**O que o arquivo novo oferece:**
+
+| Pergunta analítica | Antes (eh original) | Depois (eh_consolidated) |
+|---|---|---|
+| "Quantas convs tem em Open Source Projects?" | 965 (errado, inflado) | 741 (correto) |
+| "Mostra todas as convs transversais entre Qualia e Mirror" | `entity_hierarchy.parquet` ainda responde (preservado) | — (não é essa a pergunta deste parquet) |
+| Sankey visualmente proporcional | faixas mentem | faixas = realidade |
+| P/Q/R-mode do nb 04 | cada conv conta 2x | cada conv conta 1x |
+
+Nenhum dado é perdido. O parquet original continua lá, com a informação qualitativa (convs transversais) preservada. O parquet novo serve pra quando a matemática precisa ser honesta.
+
+## 10. Persistir `entity_hierarchy_consolidated.parquet`
+
+Agora que o estado projetado foi validado, salvo o parquet novo. **Não sobrescreve** o original — é arquivo complementar.
+
+```{python}
+#| label: save-consolidated
+
+out_path = curated_dir / "entity_hierarchy_consolidated.parquet"
+eh_projected.to_parquet(out_path, index=False)
+
+summary_final = pd.DataFrame({
+    'Arquivo': [
+        'entity_hierarchy.parquet (original, multi)',
+        'entity_hierarchy_consolidated.parquet (novo, single)',
+    ],
+    'Rows': [
+        f'{len(eh)}',
+        f'{len(eh_projected)}',
+    ],
+    'Convs únicas': [
+        f'{eh["conversation_id"].nunique()}',
+        f'{eh_projected["conversation_id"].nunique()}',
+    ],
+    'Para quê': [
+        'Leitura etnográfica, multi-membership preservado',
+        'Contagens matemáticas honestas, Sankeys limpos',
+    ],
+})
+summary_final.style.hide(axis='index').set_properties(**{'text-align': 'left'})
+```
+
+Arquivo salvo. A partir de agora, análises que precisem de **contagem única por conv** devem ler `entity_hierarchy_consolidated.parquet`. Análises que precisem da camada qualitativa continuam lendo `entity_hierarchy.parquet`.
+
+## 11. Fecho
+
+- Original (`entity_hierarchy.parquet`) intocado.
+- Novo (`entity_hierarchy_consolidated.parquet`) criado.
+- Nb 15 continua sendo o **single source of truth** da categorização — o nb 16 só derivou uma leitura complementar.
+- Pra regenerar o consolidado (quando o nb 15 mudar), re-render deste notebook.

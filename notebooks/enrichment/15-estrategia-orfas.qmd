@@ -613,6 +613,8 @@ topic_promote_subsub = {
     "Comunicação Operacional": ("Freela", "Ernesto", "Comunicação Operacional"),
     "Quarto Reveal.js Slides": ("More_Smiles", "Observatorio VOC", "Quarto Reveal.js Slides"),
     "Semiotica": ("Design", "Semiotica", "Semiotica"),
+    # nb 16: fix do leak Studies → Deep Dive (conv b84524fe panorama de teoria social)
+    "Social Sciences Academic Guide": ("Areas de Interesse", "Filosofia", "Social Sciences Academic Guide"),
 }
 
 # Forca uma cadeia hierarquica completa pra um PG inteiro.
@@ -1409,7 +1411,7 @@ conv_topic_override = {
     "321814eb-1f3a-47dc-93ce-2270a72f8ae7": "Designerly Way of Knowing",
     # nb 15: Q2/2025 final batch
     "2e949f1b-2971-4665-bfc4-ea038e6bcf70": "Farmacologia",
-    "b84524fe-449e-432d-8fb7-2dc3a3ca12b6": "Pre-GT Mixed Analysis",
+    "b84524fe-449e-432d-8fb7-2dc3a3ca12b6": "Social Sciences Academic Guide",
     "54ab435c-c1df-4bbb-8285-edf315a6bb98": "UX Leading Indicators",
     "9c6a57e3-8990-4051-ac2b-3f37f227b922": "Math for Statistics",
     "2f69580e-b95e-4737-b8d6-495e917bedce": "Leitura Ativa",
