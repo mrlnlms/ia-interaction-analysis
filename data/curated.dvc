@@ -1,0 +1,6 @@
+outs:
+- md5: a840afe1854ad6780c4c8dc0db2b4852.dir
+  size: 1007573
+  nfiles: 10
+  hash: md5
+  path: curated
