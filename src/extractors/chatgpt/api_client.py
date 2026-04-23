@@ -185,12 +185,18 @@ class ChatGPTAPIClient:
     async def list_shared(
         self, offset: int = 0, limit: int = 100
     ) -> list[ConversationMeta]:
-        """Lista convs compartilhadas publicamente pelo usuario."""
+        """Lista convs compartilhadas publicamente pelo usuario.
+
+        Cada item tem dois IDs: `id` (share_id, UUID do link publico) e
+        `conversation_id` (conversation real). Usamos `conversation_id` pra
+        dedup correto contra main/archived/projects — se usar `id`, fetch
+        single dele retorna 404 e a conv vira duplicata fantasma.
+        """
         url = f"{BASE_URL}/shared_conversations"
         data = await self._request_with_retry(
             "GET", url, params={"offset": offset, "limit": limit}
         )
-        return [_meta_from_api_item(item) for item in data.get("items", [])]
+        return [_meta_from_shared_item(item) for item in data.get("items", [])]
 
     async def fetch_memories(self) -> str:
         """Retorna memories como markdown. API retorna JSON, convertemos pra .md."""
@@ -285,6 +291,24 @@ def _meta_from_api_item(item: dict) -> ConversationMeta:
     """Converte um item da listagem em ConversationMeta."""
     return ConversationMeta(
         id=item["id"],
+        title=item.get("title"),
+        create_time=item.get("create_time", 0.0),
+        update_time=item.get("update_time", 0.0),
+        project_id=item.get("gizmo_id"),
+        archived=item.get("is_archived", False),
+    )
+
+
+def _meta_from_shared_item(item: dict) -> ConversationMeta:
+    """Converte item de /shared_conversations usando o conversation_id real.
+
+    O `id` do item e o share_id (UUID do link publico) e nao resolve em
+    /conversation/{id}. O `conversation_id` e o ID da conv real — esse sim
+    bate com main/archived/projects.
+    """
+    real_id = item.get("conversation_id") or item["id"]
+    return ConversationMeta(
+        id=real_id,
         title=item.get("title"),
         create_time=item.get("create_time", 0.0),
         update_time=item.get("update_time", 0.0),

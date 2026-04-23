@@ -57,6 +57,19 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
         metas = await discover_all(client, page=page)
         report.discovery_counts = {"total": len(metas)}
 
+        # Salva IDs da discovery (permite diff contra fetched pra achar falhas)
+        discovery_path = output_dir / "discovery_ids.json"
+        with open(discovery_path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "captured_at": started_at.isoformat(),
+                    "total": len(metas),
+                    "ids": [m.id for m in metas],
+                },
+                f, ensure_ascii=False, indent=2,
+            )
+        logger.info(f"Discovery IDs salvos em {discovery_path}")
+
         if options.dry_run:
             logger.info(f"DRY RUN — descoberta retornou {len(metas)} convs. Abortando.")
             _finalize_report(report, started_at)
