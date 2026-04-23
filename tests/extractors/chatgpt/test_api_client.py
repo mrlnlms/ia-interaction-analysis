@@ -1,0 +1,51 @@
+"""Testes do ChatGPTAPIClient."""
+
+import pytest
+
+from src.extractors.chatgpt.api_client import ChatGPTAPIClient
+from tests.extractors.chatgpt.conftest import load_fixture
+
+
+async def test_request_simple_get_200(mock_request_context, mock_api_response):
+    mock_request_context.get.return_value = mock_api_response(
+        status=200, json_data={"ok": True}
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    result = await client._request_with_retry("GET", "https://example.com/foo")
+    assert result == {"ok": True}
+    mock_request_context.get.assert_called_once()
+
+
+async def test_request_429_retries_with_wait(mock_request_context, mock_api_response, mocker):
+    """Apos 429, aguarda RATE_LIMIT_WAIT_SECONDS e retry."""
+    # Primeiro call: 429. Segundo call: 200.
+    mock_request_context.get.side_effect = [
+        mock_api_response(status=429),
+        mock_api_response(status=200, json_data={"ok": True}),
+    ]
+    mock_sleep = mocker.patch("src.extractors.chatgpt.api_client.asyncio.sleep", new_callable=mocker.AsyncMock)
+
+    client = ChatGPTAPIClient(mock_request_context)
+    result = await client._request_with_retry("GET", "https://example.com/foo")
+
+    assert result == {"ok": True}
+    assert mock_request_context.get.call_count == 2
+    mock_sleep.assert_called_once_with(30)  # RATE_LIMIT_WAIT_SECONDS
+
+
+async def test_request_401_raises_session_expired(mock_request_context, mock_api_response):
+    """401 levanta RuntimeError instruindo re-login."""
+    mock_request_context.get.return_value = mock_api_response(status=401, ok=False)
+    client = ChatGPTAPIClient(mock_request_context)
+    with pytest.raises(RuntimeError, match="Sessao ChatGPT expirou"):
+        await client._request_with_retry("GET", "https://example.com/foo")
+
+
+async def test_request_429_gives_up_after_max_retries(mock_request_context, mock_api_response, mocker):
+    """Apos MAX_RETRIES_429, raise."""
+    mock_request_context.get.return_value = mock_api_response(status=429, ok=False)
+    mocker.patch("src.extractors.chatgpt.api_client.asyncio.sleep", new_callable=mocker.AsyncMock)
+
+    client = ChatGPTAPIClient(mock_request_context)
+    with pytest.raises(RuntimeError, match="Rate limit persistente"):
+        await client._request_with_retry("GET", "https://example.com/foo")
