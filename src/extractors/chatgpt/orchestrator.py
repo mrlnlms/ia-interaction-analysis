@@ -75,20 +75,24 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
             _finalize_report(report, started_at)
             return report
 
-        # Decide fetch targets — brute force ou incremental
+        # Decide fetch targets:
+        # - --full: brute force (fetcha tudo)
+        # - senao, tenta achar captura anterior: se acha, incremental; se nao, brute force
         prev_raw: dict[str, dict] = {}
-        if options.since:
-            cutoff = _resolve_since(options.since, output_dir.parent)
-            if cutoff is None:
-                logger.warning(
-                    f"--since={options.since!r} nao resolveu cutoff — caindo pra brute force"
-                )
+        if options.full:
+            logger.info("Modo: completo (--full) — fetcha todas as convs")
+            ids_to_fetch = [m.id for m in metas]
+        else:
+            last = _find_last_capture(output_dir.parent)
+            if last is None:
+                logger.info("Nenhuma captura anterior — modo completo (primeira run)")
                 ids_to_fetch = [m.id for m in metas]
             else:
-                prev_raw_path, cutoff_dt = cutoff
+                prev_dir, cutoff_dt = last
+                prev_raw_path = prev_dir / "chatgpt_raw.json"
                 logger.info(
-                    f"Modo incremental: cutoff={cutoff_dt.isoformat()} "
-                    f"(base: {prev_raw_path.name})"
+                    f"Modo incremental: base={prev_dir.name}, "
+                    f"cutoff={cutoff_dt.isoformat()}"
                 )
                 prev_raw = _load_previous_raw(prev_raw_path)
                 ids_to_fetch = _filter_incremental_targets(
@@ -98,8 +102,6 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
                     f"Incremental: {len(ids_to_fetch)} convs a fetchar "
                     f"(de {len(metas)} na discovery)"
                 )
-        else:
-            ids_to_fetch = [m.id for m in metas]
 
         # Fetch
         logger.info(f"Fetch de {len(ids_to_fetch)} convs...")
@@ -292,28 +294,6 @@ def _find_last_capture(raw_root: Path) -> tuple[Path, datetime] | None:
         return None
     ts, path = max(candidates, key=lambda x: x[0])
     return path, ts
-
-
-def _resolve_since(value: str, raw_root: Path) -> tuple[Path, datetime] | None:
-    """Resolve --since='last' (auto) ou --since='ISO DATETIME' (manual)."""
-    if value.strip().lower() == "last":
-        found = _find_last_capture(raw_root)
-        if not found:
-            return None
-        path, cutoff = found
-        return path / "chatgpt_raw.json", cutoff
-    # ISO explícito — ainda precisa saber qual raw usar como base (o mais recente)
-    try:
-        cutoff = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except Exception as exc:
-        logger.warning(f"--since={value!r} nao é ISO: {exc}")
-        return None
-    found = _find_last_capture(raw_root)
-    if not found:
-        logger.warning("--since manual mas nao tem raw anterior pra base")
-        return None
-    path, _ = found
-    return path / "chatgpt_raw.json", cutoff
 
 
 def _load_previous_raw(path: Path) -> dict[str, dict]:
