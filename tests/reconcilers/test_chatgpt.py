@@ -66,6 +66,39 @@ def test_build_plan_missing_from_server_preserved():
     assert plan.missing_from_server == ["b"]
 
 
+def test_build_plan_enrichment_changed_goes_to_current():
+    """Mesmo update_time, mas raw atual tem _project_name que previous nao tem → to_use.
+
+    Enrichment local (_project_name, _project_id, _archived, _last_seen_in_server) e
+    injetado pelo orchestrator sem alterar update_time. Sem esse branch, o reconciler
+    copiaria do previous perdendo o enrichment novo.
+    """
+    prev_conv = _conv("a", 10.0)
+    curr_conv = _conv("a", 10.0)  # mesmo update_time
+    curr_conv["_project_name"] = "Studies"
+    curr_conv["_project_id"] = "proj-123"
+    previous = _raw_dict([prev_conv])
+    current = _raw_dict([curr_conv])
+    plan = build_plan(current, previous)
+    assert plan.to_use_from_current == ["a"]
+    assert plan.to_copy_from_previous == []
+
+
+def test_build_plan_enrichment_unchanged_goes_to_copy():
+    """Mesmo update_time E mesmos campos _* → to_copy (sem trabalho redundante)."""
+    prev_conv = _conv("a", 10.0)
+    prev_conv["_project_name"] = "Studies"
+    prev_conv["_last_seen_in_server"] = "2026-04-20"
+    curr_conv = _conv("a", 10.0)
+    curr_conv["_project_name"] = "Studies"
+    curr_conv["_last_seen_in_server"] = "2026-04-20"
+    previous = _raw_dict([prev_conv])
+    current = _raw_dict([curr_conv])
+    plan = build_plan(current, previous)
+    assert plan.to_copy_from_previous == ["a"]
+    assert plan.to_use_from_current == []
+
+
 def test_build_plan_mixed():
     previous = _raw_dict([
         _conv("a", 10.0),  # unchanged

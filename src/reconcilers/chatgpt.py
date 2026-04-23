@@ -32,13 +32,20 @@ def build_plan(current_raw: dict, previous_merged: dict | None) -> Plan:
     for cid in current_ids:
         if cid not in previous_ids:
             to_use.append(cid)  # novo
+            continue
+        curr = current_convs[cid]
+        prev = previous_convs[cid]
+        curr_ut = curr.get("update_time", 0.0)
+        prev_ut = prev.get("update_time", 0.0)
+        # Enrichment local (_project_name, _project_id, _archived, _last_seen_in_server)
+        # eh injetado pelo orchestrator sem alterar update_time do servidor. Comparar
+        # campos _* garante idempotencia do reconcile sob mudancas de enrichment.
+        curr_enrich = {k: v for k, v in curr.items() if k.startswith("_")}
+        prev_enrich = {k: v for k, v in prev.items() if k.startswith("_")}
+        if curr_ut > prev_ut or curr_enrich != prev_enrich:
+            to_use.append(cid)  # updated (ou enrichment mudou)
         else:
-            curr_ut = current_convs[cid].get("update_time", 0.0)
-            prev_ut = previous_convs[cid].get("update_time", 0.0)
-            if curr_ut > prev_ut:
-                to_use.append(cid)  # updated
-            else:
-                to_copy.append(cid)  # unchanged
+            to_copy.append(cid)  # unchanged
 
     missing = sorted(previous_ids - current_ids)
     to_copy.extend(missing)  # missing sao copiados tambem (preservacao)
