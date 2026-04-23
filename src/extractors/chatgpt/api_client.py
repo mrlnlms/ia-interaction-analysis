@@ -96,6 +96,15 @@ class ChatGPTAPIClient:
         items = data.get("items", [])
         return [_meta_from_api_item(item) for item in items]
 
+    async def fetch_conversation(self, conv_id: str) -> dict:
+        """Fetch single — retorna raw completo com mapping tree intacta.
+
+        Nao descarta nada: tether_quote, dalle, image_asset_pointer, metadata,
+        tudo preservado exatamente como a API retorna.
+        """
+        url = f"{BASE_URL}/conversation/{conv_id}"
+        return await self._request_with_retry("GET", url)
+
 
 def _meta_from_api_item(item: dict) -> ConversationMeta:
     """Converte um item da listagem em ConversationMeta."""

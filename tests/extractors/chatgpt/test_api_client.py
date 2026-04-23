@@ -66,3 +66,21 @@ async def test_list_conversations_returns_metas(mock_request_context, mock_api_r
     assert metas[0].archived is False
     assert metas[0].project_id is None
     assert metas[1].project_id == "g-p-xyz"
+
+
+async def test_fetch_conversation_returns_full_raw(mock_request_context, mock_api_response):
+    """fetch_conversation retorna dict cru com mapping tree completa."""
+    fixture = load_fixture("conversation_simple")
+    mock_request_context.get.return_value = mock_api_response(
+        status=200, json_data=fixture
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    raw = await client.fetch_conversation("conv-simple-id")
+
+    assert "mapping" in raw
+    assert len(raw["mapping"]) == 3  # root + 2 msgs
+    assert raw["title"] == "Test conv"
+    mock_request_context.get.assert_called_with(
+        "https://chatgpt.com/backend-api/conversation/conv-simple-id",
+        params=None,
+    )
