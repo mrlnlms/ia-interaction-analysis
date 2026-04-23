@@ -118,17 +118,16 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
         discovery_ids = {m.id for m in metas}
 
         if prev_raw:
-            # Copia unchanged: convs que estão na discovery mas não foram fetchadas
+            # Copia unchanged: convs que estao na discovery mas nao foram fetchadas.
+            # Convs que sumiram da discovery (deletadas no servidor) NAO vao pro raw
+            # novo — o reconciler detecta via previous_ids - current_ids e preserva no
+            # merged (contrato: raw reflete o servidor, merged preserva historico).
             unchanged_count = 0
             for cid, conv in prev_raw.items():
                 if cid in discovery_ids and cid not in raws:
                     final_raws[cid] = conv
                     final_raws[cid]["_last_seen_in_server"] = today
                     unchanged_count += 1
-                elif cid not in discovery_ids:
-                    # Preserva no raw final mas NÃO atualiza _last_seen — reconciler
-                    # detecta deletadas comparando _last_seen com captured_at
-                    final_raws[cid] = conv
             logger.info(f"Incremental: {unchanged_count} convs copiadas do raw anterior sem fetch")
 
         # Sobrescreve com fetched (sejam novos ou atualizados) + enriquece metadata
