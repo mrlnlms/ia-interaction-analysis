@@ -75,28 +75,78 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
             _finalize_report(report, started_at)
             return report
 
-        # Fetch
-        logger.info(f"Fetch de {len(metas)} convs...")
-        ids = [m.id for m in metas]
-        raws = await fetch_all(client, ids, on_progress=_log_progress)
-        report.fetch_counts = {"attempted": len(ids), "succeeded": len(raws)}
+        # Decide fetch targets — brute force ou incremental
+        prev_raw: dict[str, dict] = {}
+        if options.since:
+            cutoff = _resolve_since(options.since, output_dir.parent)
+            if cutoff is None:
+                logger.warning(
+                    f"--since={options.since!r} nao resolveu cutoff — caindo pra brute force"
+                )
+                ids_to_fetch = [m.id for m in metas]
+            else:
+                prev_raw_path, cutoff_dt = cutoff
+                logger.info(
+                    f"Modo incremental: cutoff={cutoff_dt.isoformat()} "
+                    f"(base: {prev_raw_path.name})"
+                )
+                prev_raw = _load_previous_raw(prev_raw_path)
+                ids_to_fetch = _filter_incremental_targets(
+                    metas, prev_raw, cutoff_dt
+                )
+                logger.info(
+                    f"Incremental: {len(ids_to_fetch)} convs a fetchar "
+                    f"(de {len(metas)} na discovery)"
+                )
+        else:
+            ids_to_fetch = [m.id for m in metas]
 
-        # Enrich raws com meta (archived, project_id, _last_seen_in_server)
+        # Fetch
+        logger.info(f"Fetch de {len(ids_to_fetch)} convs...")
+        raws = await fetch_all(client, ids_to_fetch, on_progress=_log_progress)
+        report.fetch_counts = {
+            "attempted": len(ids_to_fetch),
+            "succeeded": len(raws),
+            "total_discovered": len(metas),
+        }
+
+        # Monta raw final: unchanged do prev_raw (se incremental) + fetched novos
         today = started_at.strftime("%Y-%m-%d")
+        final_raws: dict[str, dict] = {}
+        discovery_ids = {m.id for m in metas}
+
+        if prev_raw:
+            # Copia unchanged: convs que estão na discovery mas não foram fetchadas
+            unchanged_count = 0
+            for cid, conv in prev_raw.items():
+                if cid in discovery_ids and cid not in raws:
+                    final_raws[cid] = conv
+                    final_raws[cid]["_last_seen_in_server"] = today
+                    unchanged_count += 1
+                elif cid not in discovery_ids:
+                    # Preserva no raw final mas NÃO atualiza _last_seen — reconciler
+                    # detecta deletadas comparando _last_seen com captured_at
+                    final_raws[cid] = conv
+            logger.info(f"Incremental: {unchanged_count} convs copiadas do raw anterior sem fetch")
+
+        # Sobrescreve com fetched (sejam novos ou atualizados) + enriquece metadata
         for meta in metas:
             if meta.id in raws:
                 raws[meta.id]["_archived"] = meta.archived
                 raws[meta.id]["_project_id"] = meta.project_id
                 raws[meta.id]["_last_seen_in_server"] = today
+                final_raws[meta.id] = raws[meta.id]
 
         # Salva raw
         raw_path = output_dir / "chatgpt_raw.json"
         with open(raw_path, "w", encoding="utf-8") as f:
             json.dump(
-                {"captured_at": started_at.isoformat(), "conversations": raws},
+                {"captured_at": started_at.isoformat(), "conversations": final_raws},
                 f, ensure_ascii=False, indent=2,
             )
-        logger.info(f"Raw salvo em {raw_path}")
+        logger.info(f"Raw salvo em {raw_path} ({len(final_raws)} convs)")
+        # raws usado abaixo (voice pass) deve conter conteúdo útil — usa final_raws
+        raws = final_raws
 
         # Voice pass (se nao skipado)
         if not options.skip_voice:
@@ -194,3 +244,96 @@ def _finalize_report(report: CaptureReport, started_at: datetime) -> None:
 def _log_progress(fetched: int, total: int) -> None:
     pct = (fetched / total * 100) if total else 0
     logger.info(f"  Fetched {fetched}/{total} ({pct:.0f}%)")
+
+
+def _parse_ts(v) -> float:
+    """Normaliza timestamp (ISO string, float epoch, None) pra epoch."""
+    if v is None or v == 0 or v == 0.0:
+        return 0.0
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        try:
+            return float(v)
+        except ValueError:
+            try:
+                return datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
+            except Exception:
+                return 0.0
+    return 0.0
+
+
+def _find_last_capture(raw_root: Path) -> tuple[Path, datetime] | None:
+    """Acha o ultimo ChatGPT Data */ com chatgpt_raw.json + capture_log.json.
+
+    Retorna (path_do_dir, run_started_at) do mais recente por run_started_at.
+    """
+    if not raw_root.exists():
+        return None
+    candidates: list[tuple[datetime, Path]] = []
+    for d in raw_root.iterdir():
+        if not d.is_dir() or not d.name.startswith("ChatGPT Data"):
+            continue
+        log = d / "capture_log.json"
+        raw = d / "chatgpt_raw.json"
+        if not log.exists() or not raw.exists():
+            continue
+        try:
+            with open(log) as f:
+                data = json.load(f)
+            started = data.get("run_started_at")
+            if not started:
+                continue
+            ts = datetime.fromisoformat(started.replace("Z", "+00:00"))
+            candidates.append((ts, d))
+        except Exception as exc:
+            logger.warning(f"Skip {d.name}: {exc}")
+    if not candidates:
+        return None
+    ts, path = max(candidates, key=lambda x: x[0])
+    return path, ts
+
+
+def _resolve_since(value: str, raw_root: Path) -> tuple[Path, datetime] | None:
+    """Resolve --since='last' (auto) ou --since='ISO DATETIME' (manual)."""
+    if value.strip().lower() == "last":
+        found = _find_last_capture(raw_root)
+        if not found:
+            return None
+        path, cutoff = found
+        return path / "chatgpt_raw.json", cutoff
+    # ISO explícito — ainda precisa saber qual raw usar como base (o mais recente)
+    try:
+        cutoff = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except Exception as exc:
+        logger.warning(f"--since={value!r} nao é ISO: {exc}")
+        return None
+    found = _find_last_capture(raw_root)
+    if not found:
+        logger.warning("--since manual mas nao tem raw anterior pra base")
+        return None
+    path, _ = found
+    return path / "chatgpt_raw.json", cutoff
+
+
+def _load_previous_raw(path: Path) -> dict[str, dict]:
+    """Carrega chatgpt_raw.json retornando {id: conv}."""
+    with open(path) as f:
+        data = json.load(f)
+    return data.get("conversations", {})
+
+
+def _filter_incremental_targets(
+    metas: list, prev_raw: dict[str, dict], cutoff: datetime
+) -> list[str]:
+    """Retorna IDs pra fetchar: novos (nao estao em prev_raw) + update_time > cutoff."""
+    cutoff_epoch = cutoff.timestamp()
+    targets: list[str] = []
+    for m in metas:
+        if m.id not in prev_raw:
+            targets.append(m.id)
+            continue
+        meta_ut = _parse_ts(m.update_time)
+        if meta_ut > cutoff_epoch:
+            targets.append(m.id)
+    return targets

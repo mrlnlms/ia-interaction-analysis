@@ -2,6 +2,13 @@
 
 Uso:
     python scripts/chatgpt-export.py [--output-dir PATH] [--no-voice-pass] [--dry-run]
+                                     [--since last|ISO_DATETIME]
+
+Modos:
+    (sem --since)       Brute force: fetcha todas as convs (default, ~30min pra ~1200 convs)
+    --since last        Incremental: cutoff = run_started_at da última captura. So fetcha
+                        convs novas ou com update_time > cutoff. (~3min, dominado pela discovery)
+    --since ISO         Incremental com cutoff manual (ex: --since 2026-04-23T00:00:00)
 
 Requer login previo via:
     python scripts/chatgpt-login.py
@@ -27,6 +34,13 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--no-voice-pass", action="store_true", help="Pula DOM voice pass")
     parser.add_argument("--dry-run", action="store_true", help="So descoberta, nao baixa")
+    parser.add_argument(
+        "--since",
+        type=str,
+        default=None,
+        help="Modo incremental: 'last' (cutoff = ultima captura) ou ISO datetime "
+             "(ex: 2026-04-23T00:00:00). So fetcha convs novas ou com update_time > cutoff.",
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
@@ -37,6 +51,7 @@ def main():
     options = CaptureOptions(
         skip_voice=args.no_voice_pass,
         dry_run=args.dry_run,
+        since=args.since,
     )
 
     report = asyncio.run(run_capture(output_dir, options))

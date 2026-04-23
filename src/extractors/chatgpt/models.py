@@ -52,6 +52,7 @@ class CaptureOptions:
     """Flags CLI do chatgpt-export.py."""
     skip_voice: bool = False
     dry_run: bool = False
+    since: str | None = None  # ISO datetime ou "last" — se dado, modo incremental
     # NOTE: checkpoint/resume e funcionalidade declarada no spec mas NAO
     # implementada neste plano — fica pra plano futuro.
 
