@@ -171,3 +171,37 @@ async def test_fetch_instructions(mock_request_context, mock_api_response):
     client = ChatGPTAPIClient(mock_request_context)
     instructions = await client.fetch_instructions()
     assert instructions["about_user_message"] == "I'm a researcher"
+
+
+async def test_list_projects_via_api_success(mock_request_context, mock_api_response):
+    """Se /projects retornar 200, usa esse resultado direto."""
+    mock_request_context.get.return_value = mock_api_response(
+        status=200,
+        json_data={"projects": [{"id": "g-p-1", "name": "Studies"}]}
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    projects = await client.list_projects()
+    assert len(projects) == 1
+    assert projects[0].id == "g-p-1"
+    assert projects[0].discovered_via == "projects_api"
+
+
+async def test_list_projects_404_fallback_to_gizmos(mock_request_context, mock_api_response):
+    """Se /projects 404, tenta /gizmos/discovery/mine."""
+    mock_request_context.get.side_effect = [
+        mock_api_response(status=404, ok=False),  # /projects
+        mock_api_response(status=200, json_data={"items": [{"resource": {"gizmo": {"id": "g-p-2", "display": {"name": "Work"}}}}]}),  # /gizmos/discovery/mine
+    ]
+    client = ChatGPTAPIClient(mock_request_context)
+    projects = await client.list_projects()
+    assert len(projects) == 1
+    assert projects[0].id == "g-p-2"
+    assert projects[0].discovered_via == "gizmos_discovery"
+
+
+async def test_list_projects_both_404_returns_empty(mock_request_context, mock_api_response):
+    """Se /projects E /gizmos 404, retorna lista vazia (caller faz DOM fallback)."""
+    mock_request_context.get.return_value = mock_api_response(status=404, ok=False)
+    client = ChatGPTAPIClient(mock_request_context)
+    projects = await client.list_projects()
+    assert projects == []

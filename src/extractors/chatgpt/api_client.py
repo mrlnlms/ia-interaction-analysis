@@ -8,7 +8,7 @@ import asyncio
 import logging
 from typing import Any
 
-from src.extractors.chatgpt.models import ConversationMeta
+from src.extractors.chatgpt.models import ConversationMeta, ProjectMeta
 
 logger = logging.getLogger(__name__)
 
@@ -177,6 +177,48 @@ class ChatGPTAPIClient:
         """
         url = f"{BASE_URL}/user_system_messages"
         return await self._request_with_retry("GET", url)
+
+
+    async def list_projects(self) -> list[ProjectMeta]:
+        """Lista projetos via API endpoints. DOM e NEXT_DATA fallback vivem em discovery.py.
+
+        Tenta:
+          1. /backend-api/projects
+          2. /backend-api/gizmos/discovery/mine
+        Retorna [] se ambos falham — caller (discovery.py) faz cascade com DOM.
+        """
+        # Tentativa 1: /projects
+        try:
+            data = await self._request_with_retry("GET", f"{BASE_URL}/projects")
+            return [
+                ProjectMeta(id=p["id"], name=p["name"], discovered_via="projects_api")
+                for p in data.get("projects", [])
+            ]
+        except RuntimeError as exc:
+            if "HTTP 404" not in str(exc):
+                raise
+            logger.info("/projects retornou 404, fallback pra /gizmos/discovery/mine")
+
+        # Tentativa 2: /gizmos/discovery/mine
+        try:
+            data = await self._request_with_retry(
+                "GET", f"{BASE_URL}/gizmos/discovery/mine"
+            )
+            return [
+                ProjectMeta(
+                    id=item["resource"]["gizmo"]["id"],
+                    name=item["resource"]["gizmo"]["display"]["name"],
+                    discovered_via="gizmos_discovery",
+                )
+                for item in data.get("items", [])
+                if item.get("resource", {}).get("gizmo", {}).get("id", "").startswith("g-p-")
+            ]
+        except RuntimeError as exc:
+            if "HTTP 404" not in str(exc):
+                raise
+            logger.info("/gizmos/discovery/mine retornou 404 — caller faz DOM fallback")
+
+        return []
 
     @staticmethod
     def _is_truncated(conv: dict) -> bool:
