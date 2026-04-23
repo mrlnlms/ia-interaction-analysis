@@ -46,6 +46,8 @@ dvc status --cloud               # diff local vs cloud
 ## Architecture
 
 ```
+Captura (src/extractors/)  → Raw API (data/raw/<source> Data <date>/)
+                           → Reconcile (src/reconcilers/) → Merged (data/merged/<source>/<date>/)
 Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
                                               → Merge (src/merge.py) → Unified Parquet (data/unified/)
                                               → DuckDB (src/db.py) → SQL queries
@@ -53,6 +55,8 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 ```
 
 - **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ToolEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity, gemini, notebooklm, codex, gemini_cli
+- **Extractors:** `src/extractors/<source>/` — captura via APIs internas + DOM scrape seletivo, substitui bookmarklets JS frágeis. Atual: `src/extractors/chatgpt/` (auth + api_client + discovery + fetcher + dom_voice + orchestrator). Saída em `data/raw/<Source> Data <date>/`. Scripts CLI: `scripts/chatgpt-login.py`, `scripts/chatgpt-export.py`.
+- **Reconcilers:** `src/reconcilers/<source>.py` — merge entre raws de datas diferentes preservando histórico (convs deletadas no servidor ficam marcadas `preserved_missing`, unchanged copiadas, updated via `update_time`). Saída em `data/merged/<Source>/<date>/`. Script: `scripts/chatgpt-reconcile.py`.
 - **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 (7 parsers web) + Fase 2 (3 parsers CLI) + Fase 3 (3 parsers manual) = 13 parsers
 - **DuckDB:** `src/db.py` (DuckDBManager) registra parquets como views, queries retornam DataFrames
 - **Merge:** `src/merge.py` concatena parquets de `data/processed/` em `data/unified/`
@@ -121,6 +125,7 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 - **DVC setup manual:** `docs/dvc-setup-manual.md` — passo-a-passo pra montar o esquema DVC+Drive do zero (Google Cloud, OAuth, primeiro push). Use se precisar refazer em outra maquina.
 - **Pipeline overview:** `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - **Inventario fontes:** `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
+- **Filesystem chat-inputs registry:** `docs/research/filesystem-chat-inputs-registry.md` — registro contínuo (rolling) de arquivos achados no filesystem que são conversas AI completas ou inputs usados em chats. Complementa `inventario-txt-filesystem.md` (que foi pontual, 31/mar/2026). **Quando achar novo arquivo desse tipo, registrar aqui antes de esquecer.**
 - **Fundamentacao teorica:** `docs/research/fundamentacao-teorica.md`
 - **Specs:** `docs/superpowers/specs/` — design docs, gitignored
 - **NotebookLM setup:** `docs/research/notebooklm-setup.md`

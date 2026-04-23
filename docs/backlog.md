@@ -11,7 +11,7 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 | # | Status | Area | Item aberto | Esforco | Impacto | Dependencia |
 |---|---|---|---|---|---|---|
 | 1 | [~] | **Infra/Backup** | DVC + Google Drive configurado (OAuth client proprio em `ai-interaction-dvc`). `curated`, `processed`, `unified` sincronizados. `raw/` pendente — ver #28. Runbook: `docs/dvc-runbook.md` | Baixo | **Critico** — parcialmente resolvido | — |
-| 2 | [~] | **Bugs (reclassificado: lacuna do export)** | Voice mode **nao esta no export** (chrome-extension captura DOM que renderiza voice como imagem). Nao e bug do parser. Nb 17 audita+classifica (100 candidatos, 4 full_voice, 2 mostly_voice). 5/6 ja transcritos em `chatgpt_voice_manual_content.md`. Apenas 1 full_voice pendente (`67be9dbe` Psicoterapeuta virtual). Integracao manual-content ao parser = follow-up opcional | Baixo | Baixo — casos reais quase todos cobertos | — |
+| 2 | [x] | **Bugs (premissa invertida em 23/abr/2026)** | ~~Voice mode não está no export~~. Errado — API interna do ChatGPT (`/backend-api/conversation/{id}`) retorna `audio_transcription` completo (user + assistant) via dicts em `parts`. Captura Python (`src/extractors/chatgpt/`) confirmou: 131 transcripts em 9 convs. Parser atual ignora (trata `parts` como string). Fix real → #29 (parser rewrite). Memory `project_chatgpt_voice_not_bug.md` atualizada | — | — | Substituído por #29 |
 | 3 | [x] | **Bugs** | `src/merge.py:54` — trocar `keep="first"` pra `keep="last"` + fix scope do `before` (pre-existente). Fix de parser agora propaga sem apagar unified/. Teste novo em `tests/test_merge.py::test_merge_processed_novo_ganha_sobre_unified_antigo` | Baixo | Baixo | — |
 | 4 | [ ] | **Categorizacao (Etapa 5)** | Refatorar sub_sub como topic primario (inversao pragmatica) | Medio | Alto — bloqueia rodada 3 | Nenhuma |
 | 5 | [ ] | **Categorizacao (Etapa 5)** | Revisar bulk do dia 4 do nb 15 (4/abr 12h14) | Medio | Alto — possiveis erros contaminam 04 | Nenhuma |
@@ -20,7 +20,7 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 | 8 | [x] | **Categorizacao (Etapa 5)** | ~~Limpar leaks multi-membership~~. Resolvido via **camada complementar**: nb 16 (`16-consolidacao-single-pg.qmd`) gera `entity_hierarchy_consolidated.parquet` (single-PG, 1 row/conv). Original preservado. Fix adicional: 1 conv `b84524fe` (Social Sciences Academic Guide) saiu de Studies→Deep Dive pra Studies→Areas de Interesse→Filosofia | Baixo | Medio | — |
 | 9 | [ ] | **Analise** | `notebooks/analysis/main-04/00-base-plataforma-projeto.qmd` — Sankey baseline sem inferencia | Baixo | Alto — chao inquestionavel | Nenhuma |
 | 10 | [ ] | **Analise** | Re-rodar P-mode e R-mode do 04 apos finalizacao da categorizacao | Baixo | Alto | #4, #5, #6 |
-| 11 | [ ] | **Ingestao continua** | Estender incremental web pras outras fontes (ChatGPT, Gemini, Qwen, DeepSeek, Perplexity, NotebookLM) | Alto | Alto | Nenhuma |
+| 11 | [~] | **Ingestao continua** | Estender incremental web. **ChatGPT concluído** em 23/abr/2026 via `src/extractors/chatgpt/` + reconciler (1161 convs capturadas, 113MB raw). Pendente: Gemini, Qwen, DeepSeek, Perplexity, NotebookLM | Alto | Alto | Nenhuma |
 | 12 | [ ] | **Ingestao continua** | Automatizar `copy_cli_data.py` (hook CC / cron / launchd) — gap de 14 dias em abr/2026 | Baixo | Medio | Nenhuma |
 | 13 | [ ] | **Ingestao continua** | Tratar `projects.json` + `memories.json` no fluxo incremental | Medio | Medio | Nenhuma |
 | 14 | [ ] | **Ingestao continua** | Refatorar hardcode Mar 26 + Mar 30 no `run_pipeline.py:97-122` | Baixo | Baixo | #11 |
@@ -38,6 +38,12 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 | 26 | [ ] | **EDA / Analise** | Comparative prompting expandido (incluir CLIs na deteccao) | Medio | Baixo | Nenhuma |
 | 27 | [ ] | **EDA / Analise** | Cruzamento temporal Archaeologist (2003-2022, 21 anos) + AI (2022-2026) + Qualia (612 commits) | Alto | Alto — achado historico | Nenhuma |
 | 28 | [ ] | **Infra/Backup** | **URGENTE** — Subir `data/raw/` (7.5GB, inclui 4.7GB NotebookLM binarios) pro DVC apos decidir como NotebookLM entra no pipeline. Comando: `dvc add data/raw && dvc push`. Enquanto isso, raw esta sem backup externo — 1 rm acidental perde tudo | Baixo | **Critico** — raw e irrecuperavel (scrape NotebookLM nao e reproduzivel) | Decisao sobre tratamento NotebookLM no pipeline |
+| 29 | [ ] | **ChatGPT capture follow-up** | **Parser rewrite** (novo spec) — atualizar `src/parsers/chatgpt.py` pra consumir raw novo de `data/merged/ChatGPT/<date>/`: reconhecer `audio_transcription`, preservar branches do mapping, usar `tether_quote` estruturado, absorver DALL-E metadata, `context_scopes_v2`, `blocked_urls`. Raw atual tem 131 transcripts voice ignorados | Alto | Alto — destrava conteúdo voice + branches + tether_quote | — |
+| 30 | [ ] | **ChatGPT capture follow-up** | Teste vivo do reconciler — criar 1 chat novo + atualizar 1 antigo, rodar captura #2, validar `added=1, updated=1, copied≈1160, preserved_missing=0`. Gate pra começar deletes | Baixo | Alto — valida ciclo capture→delete→reuso | — |
+| 31 | [ ] | **ChatGPT capture follow-up** | Deletar chats antigos no servidor (gradual) após #30 validado. Próxima captura deve mostrar deletados em `preserved_missing` | Baixo | Alto — libera bloat do servidor | #30 |
+| 32 | [ ] | **ChatGPT capture follow-up** | Investigar 14 convs não-fetched (1.2%) da captura de 23/abr/2026 — diff discovery (1175) vs fetched (1161), classificar como ghost IDs ou erro transiente | Baixo | Baixo | — |
+| 33 | [ ] | **ChatGPT capture follow-up** | Integração pipeline (novo spec) — schema/unified/DuckDB hoje lê `data/raw/ChatGPT Data Mar 27 2026/` (bookmarklet JS antigo). Decidir: substituir source, rodar em paralelo via novo parquet, ou migrar incremental | Alto | Alto — substitui fonte ChatGPT no banco | #29 |
+| 34 | [ ] | **ChatGPT capture follow-up** | Voice DOM pass: decidir se `dom_voice.py::capture_voice_dom` vira código morto (redundante — transcript já vem no raw) ou fica como fallback teórico. `detect_voice_candidates` (heurística) permanece | Baixo | Baixo | — |
 
 **Como atualizar:** ao concluir, marcar `[x]` na tabela E mover o detalhe pra secao "Concluido" mais abaixo. Ao descobrir novo item, adicionar no final com `#<proximo numero>` preservando o agrupamento por area.
 
@@ -77,6 +83,19 @@ Indice priorizado de tudo que esta aberto. Ordem: **Infra/Backup → Bugs → Ca
 - [x] Grafo genealogico conceitual (11)
 - [x] Inventarios por fonte originais movidos pra `notebooks/archive/poc-exploration-data/eda/` (liam JSON raw, substituidos pelo data-profile)
 - [x] Feature engineering episode-id movido pra `notebooks/archive/poc-exploration-data/feature-engineering/`
+
+### ChatGPT Python capture (23/abr/2026) — suite ETL completa
+
+- [x] Port Python do bookmarklet `Siamsnus/GPT2Claude-Migration-Kit` — entregue em `src/extractors/chatgpt/`
+- [x] Módulos: `auth.py`, `api_client.py`, `discovery.py`, `fetcher.py`, `dom_voice.py`, `orchestrator.py`, `models.py`
+- [x] Reconciler (`src/reconcilers/chatgpt.py`) com `build_plan` + `run_reconciliation` + validação anti-drop
+- [x] 3 scripts CLI: `chatgpt-login.py`, `chatgpt-export.py`, `chatgpt-reconcile.py`
+- [x] 44 testes (api_client 16 + discovery 2 + dom_voice 6 + fetcher 3 + models 6 + orchestrator 1 + reconciler 10)
+- [x] Captura real em 23/abr/2026: 1161/1175 convs (98.8%), 113MB raw completo, 30min
+- [x] 4 gaps de produção descobertos + fixados ao vivo: Bearer token via `/api/auth/session`, Cloudflare `--disable-blink-features=AutomationControlled`, More dropdown Radix via `locator().click()`, batch endpoint retorna list direto
+- [x] Bonus: raw contém `audio_transcription` completo (131 parts em 9 convs voice) — parser atual descarta, memory atualizada
+- [x] Saída: `data/raw/ChatGPT Data 2026-04-23/` (raw + memories + instructions) e `data/merged/ChatGPT/2026-04-23/` (pós reconcile, added=1161)
+- [x] Follow-ups registrados em `docs/superpowers/plans/2026-04-23-chatgpt-python-capture-followups.md`
 
 ### Data-profile (notebooks/data-profile/)
 
@@ -166,7 +185,7 @@ Cada plataforma web tem um mecanismo diferente de coleta. O ideal e ter um scrip
 | Fonte | Mecanismo atual | Ideal futuro |
 |---|---|---|
 | Claude.ai | Export manual por data range (testado, funciona) | Script que recebe data range, baixa JSON, roda parser |
-| ChatGPT | Extensao Chrome (export total) | Script que recebe URLs de chats especificos |
+| ChatGPT | **Suite Python ETL (23/abr/2026)** — `scripts/chatgpt-export.py` captura completa via API interna + DOM; `scripts/chatgpt-reconcile.py` merge entre runs | ✅ Entregue. Padrão replicável pra outras fontes web |
 | Qwen | Export manual JSON | Parser detecta quais conversas sao novas vs existentes |
 | DeepSeek | Export manual JSON | Idem |
 | Perplexity | Export manual JSON | Idem |
@@ -212,7 +231,15 @@ Arquivos resgatados do filesystem em 31/mar/2026. Inventario completo em `docs/r
 
 - [x] **Deteccao de novidade nos parsers CLI** — `scripts/ingest_cli.py` (18/abr/2026) processa so arquivos CLI novos/atualizados com UPSERT write-once. Parsers CLI ganharam `parse_files()`. `data/curated/` nao e tocado (so `pending_categorization.csv` e regenerado). Web segue brute force.
 - [x] **Deteccao de novidade nos parsers web (Claude.ai)** — `scripts/ingest_web_claude.py` (18/abr/2026). `ClaudeAIParser` ganhou `parse_files()`. Padrao igual ao CLI: parse so do export passado + `upsert_unified` por conversation_id. Primeira execucao: Batch 0000 (997 → 1.005 convs, +8 novas, 7 updated_at reescritos, 990 convs fora do batch intactas). Pasta renomeada pra `data/raw/Claude Data Apr 18 2026/`.
-- [ ] **Estender incremental web pra outras fontes** — mesmo padrao de `ingest_web_claude.py` pra ChatGPT, Gemini, Qwen, DeepSeek, Perplexity, NotebookLM. Cada uma tem formato proprio de export — pode virar script por fonte ou um generico com adapters.
+- [ ] **Estender incremental web pra outras fontes** — mesmo padrao de `ingest_web_claude.py` pra Gemini, Qwen, DeepSeek, Perplexity, NotebookLM. Cada uma tem formato proprio de export — pode virar script por fonte ou um generico com adapters. **ChatGPT já tem caminho próprio via `src/extractors/chatgpt/` + reconciler (23/abr/2026).**
+
+- [ ] **Follow-ups do ChatGPT Python capture** — ver `docs/superpowers/plans/2026-04-23-chatgpt-python-capture-followups.md`. Em ordem:
+  1. Teste vivo do reconciler — criar 1 chat novo + atualizar 1 chat antigo, rodar captura #2, validar `added=1, updated=1, copied≈1160, preserved_missing=0`. Gate pra começar deletes.
+  2. Deletar no servidor gradual após validar (1) — captura seguinte deve mostrar IDs em `preserved_missing`
+  3. Investigar os 14 convs não-fetched (1.2%): diff discovery vs fetched, tentar fetch single, classificar como ghost IDs ou erro transiente
+  4. **Parser rewrite** (novo spec) — atualizar `src/parsers/chatgpt.py` pra absorver `audio_transcription` (parts como dicts, não string), branches do mapping, `tether_quote` estruturado, DALL-E metadata, `context_scopes_v2`, `blocked_urls`
+  5. **Integração pipeline** (novo spec) — schema/unified/DuckDB hoje lê `data/raw/ChatGPT Data Mar 27 2026/` (bookmarklet JS antigo). Decidir substituir source ou rodar em paralelo
+  6. Voice DOM pass: decidir se `dom_voice.py::capture_voice_dom` vira código morto (redundante — transcript já vem no raw) ou fica como fallback. `detect_voice_candidates` continua útil como heurística
 - [ ] **Tratar projects.json + memories.json no fluxo incremental** — `ingest_web_claude.py` hoje so toca `conversations/messages`. `projects.json` e `memories.json` ainda dependem do `run_pipeline.py` brute force. Decidir estrategia de upsert pra `claude_ai_project_metadata.parquet` e inventar tabela pra memories (nao existe ainda no schema).
 - [ ] **Refatorar claude_ai no `run_pipeline.py`** — hoje tem hardcode das pastas Mar 26 + Mar 30 (`scripts/run_pipeline.py:97-122`). Generalizar pra iterar sobre todas as `data/raw/Claude Data */` em ordem cronologica, senao cada novo export exige edicao manual. Prioridade baixa se o fluxo padrao for sempre `ingest_web_claude.py` (brute force vira so fallback).
 - [ ] **Script de ingestao por URL** — dado uma URL de chat (ex: claude.ai/chat/uuid), abrir navegador via Playwright, exportar a conversa, e alimentar o pipeline. Candidato pra Claude.ai e ChatGPT.
