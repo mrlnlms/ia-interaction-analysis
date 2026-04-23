@@ -84,3 +84,51 @@ async def test_fetch_conversation_returns_full_raw(mock_request_context, mock_ap
         "https://chatgpt.com/backend-api/conversation/conv-simple-id",
         params=None,
     )
+
+
+async def test_batch_truncation_triggers_single_refetch(mock_request_context, mock_api_response):
+    """Batch retorna conv com node_count>0 mas 0 msgs. Re-fetch via single."""
+    batch_response = load_fixture("batch_truncated")
+    single_response = load_fixture("batch_complete")
+
+    mock_request_context.post.return_value = mock_api_response(
+        status=200, json_data=batch_response
+    )
+    mock_request_context.get.return_value = mock_api_response(
+        status=200, json_data=single_response
+    )
+
+    client = ChatGPTAPIClient(mock_request_context)
+    raws = await client.fetch_conversations_batch(["conv-truncated"])
+
+    assert len(raws) == 1
+    # A que voltou foi a single (completa), nao a truncada
+    assert len(raws[0]["mapping"]) == 2  # agora tem root+m1, nao so root
+    assert raws[0].get("_truncation_recovered") is True
+
+
+async def test_batch_healthy_no_refetch(mock_request_context, mock_api_response):
+    """Batch saudavel — nao chama single endpoint."""
+    batch_healthy = {
+        "conversations": [
+            {
+                "id": "conv-ok",
+                "title": "Ok",
+                "_mapping_node_count": 3,
+                "mapping": {
+                    "root": {"id": "root", "parent": None, "children": ["m1"]},
+                    "m1": {"id": "m1", "parent": "root", "children": ["m2"], "message": {"id": "m1"}},
+                    "m2": {"id": "m2", "parent": "m1", "children": [], "message": {"id": "m2"}},
+                },
+            }
+        ]
+    }
+    mock_request_context.post.return_value = mock_api_response(
+        status=200, json_data=batch_healthy
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    raws = await client.fetch_conversations_batch(["conv-ok"])
+
+    assert len(raws) == 1
+    assert raws[0]["_truncation_recovered"] is False
+    mock_request_context.get.assert_not_called()

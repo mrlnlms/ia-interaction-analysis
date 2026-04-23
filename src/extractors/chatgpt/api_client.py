@@ -105,6 +105,86 @@ class ChatGPTAPIClient:
         url = f"{BASE_URL}/conversation/{conv_id}"
         return await self._request_with_retry("GET", url)
 
+    async def fetch_conversations_batch(self, conv_ids: list[str]) -> list[dict]:
+        """Batch fetch com truncation detection (fix v2.7).
+
+        Se alguma conv vier com _mapping_node_count > 0 mas 0 msgs extraidas,
+        re-fetch via single endpoint e substitui no resultado.
+        """
+        url = f"{BASE_URL}/conversations/batch"
+        data = await self._request_with_retry(
+            "POST", url, json={"conversation_ids": conv_ids}
+        )
+        convs = data.get("conversations", [])
+
+        result = []
+        for conv in convs:
+            if self._is_truncated(conv):
+                logger.warning(
+                    f"Batch truncation detected em conv {conv.get('id')}, re-fetching via single"
+                )
+                try:
+                    full = await self.fetch_conversation(conv["id"])
+                    full["_truncation_recovered"] = True
+                    result.append(full)
+                except Exception as exc:
+                    logger.error(f"Re-fetch falhou pra {conv.get('id')}: {exc}")
+                    conv["_truncation_recovered"] = False
+                    result.append(conv)
+            else:
+                conv["_truncation_recovered"] = False
+                result.append(conv)
+        return result
+
+    async def list_archived(
+        self, offset: int = 0, limit: int = 100
+    ) -> list[ConversationMeta]:
+        """Lista convs arquivadas."""
+        url = f"{BASE_URL}/conversations"
+        data = await self._request_with_retry(
+            "GET", url,
+            params={"offset": offset, "limit": limit, "is_archived": "true"},
+        )
+        return [_meta_from_api_item(item) for item in data.get("items", [])]
+
+    async def list_shared(
+        self, offset: int = 0, limit: int = 100
+    ) -> list[ConversationMeta]:
+        """Lista convs compartilhadas publicamente pelo usuario."""
+        url = f"{BASE_URL}/shared_conversations"
+        data = await self._request_with_retry(
+            "GET", url, params={"offset": offset, "limit": limit}
+        )
+        return [_meta_from_api_item(item) for item in data.get("items", [])]
+
+    async def fetch_memories(self) -> str:
+        """Retorna memories como markdown. API retorna JSON, convertemos pra .md."""
+        url = f"{BASE_URL}/memories"
+        data = await self._request_with_retry(
+            "GET", url, params={"include_memory_entries": "true"}
+        )
+        entries = data.get("memories") or data.get("memory_entries") or []
+        lines = ["# ChatGPT Memories\n"]
+        for entry in entries:
+            content = entry.get("content", "")
+            lines.append(f"- {content}")
+        return "\n".join(lines)
+
+    async def fetch_instructions(self) -> dict:
+        """Retorna custom instructions + account settings.
+
+        Endpoint confirmado no Chunk 0 Task 0.1 Step 1: /backend-api/user_system_messages.
+        """
+        url = f"{BASE_URL}/user_system_messages"
+        return await self._request_with_retry("GET", url)
+
+    @staticmethod
+    def _is_truncated(conv: dict) -> bool:
+        """Heuristica v2.7: node_count > 0 mas mapping tem 0-1 nodes."""
+        node_count = conv.get("_mapping_node_count", 0)
+        mapping_size = len(conv.get("mapping") or {})
+        return node_count > 5 and mapping_size <= 1
+
 
 def _meta_from_api_item(item: dict) -> ConversationMeta:
     """Converte um item da listagem em ConversationMeta."""
