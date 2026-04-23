@@ -13,6 +13,7 @@ from src.extractors.chatgpt.models import ConversationMeta, ProjectMeta
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://chatgpt.com/backend-api"
+TOKEN_URL = "https://chatgpt.com/api/auth/session"
 
 # Rate limit config (conservador, ajustar empiricamente)
 RATE_LIMIT_WAIT_SECONDS = 30
@@ -30,6 +31,31 @@ class ChatGPTAPIClient:
                              (geralmente vem de browser_context.request).
         """
         self._ctx = request_context
+        self._cached_token: str | None = None
+
+    async def _get_token(self) -> str:
+        """Busca accessToken via /api/auth/session (cacheado).
+
+        Replica getToken() do migrate.js (linhas 285-300). Cookies do profile
+        logado sao enviados automaticamente pelo APIRequestContext.
+        """
+        if self._cached_token:
+            return self._cached_token
+        response = await self._ctx.get(TOKEN_URL)
+        if not response.ok:
+            raise RuntimeError(
+                f"Falha autenticacao em {TOKEN_URL} (HTTP {response.status}). "
+                "Rode 'python scripts/chatgpt-login.py'."
+            )
+        data = await response.json()
+        token = data.get("accessToken")
+        if not token:
+            raise RuntimeError(
+                "Sessao sem accessToken. Refresh chatgpt.com no browser e "
+                "rode 'python scripts/chatgpt-login.py' de novo."
+            )
+        self._cached_token = token
+        return token
 
     async def _request_with_retry(
         self,
@@ -45,17 +71,22 @@ class ChatGPTAPIClient:
             RuntimeError: se 401/403 (sessao expirou) — usuario deve re-login.
             RuntimeError: se 4xx persistente ou 5xx apos retries.
         """
+        token = await self._get_token()
+        headers = {"Authorization": f"Bearer {token}"}
         retries = 0
         wait_seconds = RATE_LIMIT_WAIT_SECONDS
 
         while True:
             if method == "GET":
-                response = await self._ctx.get(url, params=params)
+                response = await self._ctx.get(url, params=params, headers=headers)
             elif method == "POST":
                 # Playwright APIRequestContext.post aceita `data=` pra JSON body
                 # (converte internamente). Se body for None, envia sem payload.
                 # Importante: NAO e form-encoded, e JSON com Content-Type application/json.
-                response = await self._ctx.post(url, data=json) if json is not None else await self._ctx.post(url)
+                if json is not None:
+                    response = await self._ctx.post(url, data=json, headers=headers)
+                else:
+                    response = await self._ctx.post(url, headers=headers)
             else:
                 raise ValueError(f"Metodo HTTP nao suportado: {method}")
 

@@ -83,6 +83,7 @@ async def test_fetch_conversation_returns_full_raw(mock_request_context, mock_ap
     mock_request_context.get.assert_called_with(
         "https://chatgpt.com/backend-api/conversation/conv-simple-id",
         params=None,
+        headers={"Authorization": "Bearer test-token"},
     )
 
 
@@ -149,6 +150,7 @@ async def test_list_archived(mock_request_context, mock_api_response):
     mock_request_context.get.assert_called_with(
         "https://chatgpt.com/backend-api/conversations",
         params={"offset": 0, "limit": 100, "is_archived": "true"},
+        headers={"Authorization": "Bearer test-token"},
     )
 
 

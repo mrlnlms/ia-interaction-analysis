@@ -38,3 +38,17 @@ def mock_request_context(mocker):
     """Mock de playwright.async_api.APIRequestContext."""
     ctx = mocker.AsyncMock()
     return ctx
+
+
+@pytest.fixture(autouse=True)
+def _patch_token(mocker):
+    """Patcha ChatGPTAPIClient._get_token pra pular o token endpoint em testes.
+
+    Sem isso, todo teste precisaria mockar /api/auth/session antes da chamada
+    real. O token em si nao e testado aqui — so que os requests levam ele.
+    """
+    mocker.patch(
+        "src.extractors.chatgpt.api_client.ChatGPTAPIClient._get_token",
+        new_callable=mocker.AsyncMock,
+        return_value="test-token",
+    )
