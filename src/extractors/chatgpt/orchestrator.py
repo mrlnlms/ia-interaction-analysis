@@ -54,7 +54,7 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
 
         # Discovery
         logger.info("Discovery...")
-        metas = await discover_all(client, page=page)
+        metas, project_names = await discover_all(client, page=page)
         report.discovery_counts = {"total": len(metas)}
 
         # Salva IDs da discovery (permite diff contra fetched pra achar falhas)
@@ -135,8 +135,20 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
             if meta.id in raws:
                 raws[meta.id]["_archived"] = meta.archived
                 raws[meta.id]["_project_id"] = meta.project_id
+                raws[meta.id]["_project_name"] = (
+                    project_names.get(meta.project_id) if meta.project_id else None
+                )
                 raws[meta.id]["_last_seen_in_server"] = today
                 final_raws[meta.id] = raws[meta.id]
+
+        # Enriquece tambem convs do prev_raw que nao foram refetchadas
+        # (senao elas ficam com _project_name antigo/ausente)
+        if prev_raw:
+            for cid, conv in final_raws.items():
+                if cid not in raws:  # so as que vieram do prev_raw
+                    pid = conv.get("_project_id")
+                    if pid and project_names.get(pid):
+                        conv["_project_name"] = project_names[pid]
 
         # Salva raw
         raw_path = output_dir / "chatgpt_raw.json"

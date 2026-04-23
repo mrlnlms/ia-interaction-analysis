@@ -18,7 +18,9 @@ PROJECT_PAGE_SLEEP_SECONDS = 0.5  # matches migrate.js rate limit
 PROJECT_ID_RE = re.compile(r"g-p-[a-f0-9]+")
 
 
-async def discover_all(client: ChatGPTAPIClient, page=None) -> list[ConversationMeta]:
+async def discover_all(
+    client: ChatGPTAPIClient, page=None
+) -> tuple[list[ConversationMeta], dict[str, str]]:
     """Descoberta completa — todas as fontes + dedup.
 
     Args:
@@ -26,7 +28,8 @@ async def discover_all(client: ChatGPTAPIClient, page=None) -> list[Conversation
         page: opcional, playwright.Page pra DOM fallback de projects (nao usado no MVP).
 
     Returns:
-        Lista deduplicada de ConversationMeta de todas as fontes.
+        (convs_deduplicadas, project_names_by_id) — mapa pra enriquecer raws
+        com _project_name no orchestrator (senao so temos _project_id).
     """
     by_id: dict[str, ConversationMeta] = {}
 
@@ -268,7 +271,15 @@ async def discover_all(client: ChatGPTAPIClient, page=None) -> list[Conversation
         f"  Projects: {len(projects)} projetos, +{len(by_id) - count_before} convs novas"
     )
 
-    return list(by_id.values())
+    # Mapa project_id -> nome (ultimo nome ganha se houver colisao, mas projects
+    # tem id unico). Filtra placeholders "(unknown)" quando temos nome real.
+    project_names: dict[str, str] = {}
+    for proj in projects:
+        if proj.id in project_names and project_names[proj.id] != "(unknown)":
+            continue
+        project_names[proj.id] = proj.name
+
+    return list(by_id.values()), project_names
 
 
 def _discovery_breakdown(projects: list[ProjectMeta]) -> str:
