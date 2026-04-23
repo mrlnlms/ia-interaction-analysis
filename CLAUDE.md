@@ -24,6 +24,13 @@ python scripts/ingest_cli.py     # copy + parse incremental + upsert + fila pend
 # Ingestao incremental web Claude.ai (quando chegar novo export)
 PYTHONPATH=. python scripts/ingest_web_claude.py "data/raw/Claude Data <pasta-nova>"  # (+ backup DVC auto)
 
+# Captura incremental ChatGPT (uso diario, ~3min. Descobre raw anterior automatico)
+# Requer login previo: python scripts/chatgpt-login.py (1x ate expirar)
+PYTHONPATH=. python scripts/chatgpt-export.py --no-voice-pass                        # 1. Captura (fetcha so novos/atualizados)
+PYTHONPATH=. python scripts/chatgpt-reconcile.py "data/raw/ChatGPT Data <date>"      # 2. Merge historico (data/merged/ChatGPT/<date>/)
+PYTHONPATH=. python scripts/chatgpt-download-assets.py "data/raw/ChatGPT Data <date>" # 3. Baixa imagens novas (skip se ja tem)
+# Flags: --full forca rebuild (raramente preciso), --dry-run so discovery. NAO TEM integracao no pipeline unified/DuckDB ainda — ver backlog #29, #33
+
 # Pipeline completo brute force (reconstroi unified do zero — usar apos fix de parser)
 python scripts/copy_cli_data.py  # copia incremental de dados CLI live → data/raw/
 python scripts/run_pipeline.py   # roda todos os 10 parsers + merge (+ backup DVC auto)
