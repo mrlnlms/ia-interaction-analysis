@@ -220,6 +220,24 @@ class ChatGPTAPIClient:
 
         return []
 
+    async def list_project_conversations(
+        self, project_id: str, cursor: int | str | None = None
+    ) -> tuple[list[ConversationMeta], int | str | None]:
+        """Lista convs de um projeto especifico (cursor-based pagination).
+
+        Retorna tupla (metas, next_cursor). next_cursor é None quando nao ha mais paginas
+        (formato confirmado via migrate.js — ver docs/superpowers/plans/_chatgpt-migrate-js-notes.md §2).
+        """
+        url = f"{BASE_URL}/gizmos/{project_id}/conversations"
+        params = {}
+        if cursor is not None:
+            params["cursor"] = cursor
+        data = await self._request_with_retry("GET", url, params=params or None)
+        items = data.get("items", [])
+        metas = [_meta_from_api_item(item) for item in items]
+        next_cursor = data.get("cursor")
+        return metas, next_cursor
+
     @staticmethod
     def _is_truncated(conv: dict) -> bool:
         """Heuristica v2.7: node_count > 0 mas mapping tem 0-1 nodes."""

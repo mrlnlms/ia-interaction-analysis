@@ -205,3 +205,37 @@ async def test_list_projects_both_404_returns_empty(mock_request_context, mock_a
     client = ChatGPTAPIClient(mock_request_context)
     projects = await client.list_projects()
     assert projects == []
+
+
+async def test_list_project_conversations(mock_request_context, mock_api_response):
+    """list_project_conversations retorna tupla (metas, next_cursor)."""
+    mock_request_context.get.return_value = mock_api_response(
+        status=200,
+        json_data={
+            "items": [
+                {"id": "pc-1", "title": "P1", "create_time": 1.0, "update_time": 2.0,
+                 "gizmo_id": "g-p-abc", "is_archived": False}
+            ],
+            "cursor": 42,  # next page cursor
+        }
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    metas, next_cursor = await client.list_project_conversations("g-p-abc", cursor=None)
+    assert len(metas) == 1
+    assert metas[0].project_id == "g-p-abc"
+    assert next_cursor == 42
+
+
+async def test_list_project_conversations_pagination_end(mock_request_context, mock_api_response):
+    """Cursor None no response → termina paginacao."""
+    mock_request_context.get.return_value = mock_api_response(
+        status=200,
+        json_data={
+            "items": [],
+            "cursor": None,
+        }
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    metas, next_cursor = await client.list_project_conversations("g-p-abc", cursor=5)
+    assert metas == []
+    assert next_cursor is None
