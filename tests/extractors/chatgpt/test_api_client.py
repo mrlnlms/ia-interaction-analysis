@@ -49,3 +49,20 @@ async def test_request_429_gives_up_after_max_retries(mock_request_context, mock
     client = ChatGPTAPIClient(mock_request_context)
     with pytest.raises(RuntimeError, match="Rate limit persistente"):
         await client._request_with_retry("GET", "https://example.com/foo")
+
+
+async def test_list_conversations_returns_metas(mock_request_context, mock_api_response):
+    """list_conversations retorna lista de ConversationMeta do fixture."""
+    mock_request_context.get.return_value = mock_api_response(
+        status=200,
+        json_data=load_fixture("conversations_page_1"),
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    metas = await client.list_conversations(offset=0, limit=100)
+
+    assert len(metas) == 2
+    assert metas[0].id == "abc-conv-1"
+    assert metas[0].title == "Primeira conversa"
+    assert metas[0].archived is False
+    assert metas[0].project_id is None
+    assert metas[1].project_id == "g-p-xyz"

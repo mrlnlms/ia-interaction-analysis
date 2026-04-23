@@ -8,6 +8,8 @@ import asyncio
 import logging
 from typing import Any
 
+from src.extractors.chatgpt.models import ConversationMeta
+
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://chatgpt.com/backend-api"
@@ -82,3 +84,26 @@ class ChatGPTAPIClient:
             raise RuntimeError(
                 f"HTTP {response.status} em {method} {url}"
             )
+
+    async def list_conversations(
+        self, offset: int = 0, limit: int = 100
+    ) -> list[ConversationMeta]:
+        """Lista convs paginadas do endpoint principal (main, nao archived)."""
+        url = f"{BASE_URL}/conversations"
+        data = await self._request_with_retry(
+            "GET", url, params={"offset": offset, "limit": limit}
+        )
+        items = data.get("items", [])
+        return [_meta_from_api_item(item) for item in items]
+
+
+def _meta_from_api_item(item: dict) -> ConversationMeta:
+    """Converte um item da listagem em ConversationMeta."""
+    return ConversationMeta(
+        id=item["id"],
+        title=item.get("title"),
+        create_time=item.get("create_time", 0.0),
+        update_time=item.get("update_time", 0.0),
+        project_id=item.get("gizmo_id"),
+        archived=item.get("is_archived", False),
+    )
