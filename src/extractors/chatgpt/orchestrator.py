@@ -1,0 +1,182 @@
+"""Orchestrator — amarra auth + discovery + fetcher + dom_voice + save.
+
+Entry point chamado por scripts/chatgpt-export.py.
+"""
+
+import json
+import logging
+from datetime import datetime, timezone
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+from src.extractors.chatgpt.api_client import ChatGPTAPIClient
+from src.extractors.chatgpt.auth import get_profile_dir
+from src.extractors.chatgpt.discovery import discover_all
+from src.extractors.chatgpt.dom_voice import capture_voice_dom, detect_voice_candidates
+from src.extractors.chatgpt.fetcher import fetch_all
+from src.extractors.chatgpt.models import CaptureOptions, CaptureReport
+
+logger = logging.getLogger(__name__)
+
+
+async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureReport:
+    """Roda captura completa do ChatGPT.
+
+    Args:
+        output_dir: diretorio datado onde salvar (ex: data/raw/ChatGPT Data 2026-04-23/).
+                    Se existir, adiciona sufixo de hora pra nao sobrescrever.
+        options: flags CLI.
+
+    Returns:
+        CaptureReport com counts, duration, errors.
+    """
+    output_dir = _resolve_output_dir(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    started_at = datetime.now(timezone.utc)
+    report = CaptureReport(
+        run_started_at=started_at.isoformat(),
+        run_finished_at="",
+        duration_seconds=0.0,
+    )
+
+    profile_dir = get_profile_dir()
+
+    async with async_playwright() as p:
+        context = await p.chromium.launch_persistent_context(
+            str(profile_dir),
+            headless=False,
+        )
+        page = await context.new_page()
+        client = ChatGPTAPIClient(context.request)
+
+        # Discovery
+        logger.info("Discovery...")
+        metas = await discover_all(client, page=page)
+        report.discovery_counts = {"total": len(metas)}
+
+        if options.dry_run:
+            logger.info(f"DRY RUN — descoberta retornou {len(metas)} convs. Abortando.")
+            _finalize_report(report, started_at)
+            return report
+
+        # Fetch
+        logger.info(f"Fetch de {len(metas)} convs...")
+        ids = [m.id for m in metas]
+        raws = await fetch_all(client, ids, on_progress=_log_progress)
+        report.fetch_counts = {"attempted": len(ids), "succeeded": len(raws)}
+
+        # Enrich raws com meta (archived, project_id, _last_seen_in_server)
+        today = started_at.strftime("%Y-%m-%d")
+        for meta in metas:
+            if meta.id in raws:
+                raws[meta.id]["_archived"] = meta.archived
+                raws[meta.id]["_project_id"] = meta.project_id
+                raws[meta.id]["_last_seen_in_server"] = today
+
+        # Salva raw
+        raw_path = output_dir / "chatgpt_raw.json"
+        with open(raw_path, "w", encoding="utf-8") as f:
+            json.dump(
+                {"captured_at": started_at.isoformat(), "conversations": raws},
+                f, ensure_ascii=False, indent=2,
+            )
+        logger.info(f"Raw salvo em {raw_path}")
+
+        # Voice pass (se nao skipado)
+        if not options.skip_voice:
+            candidates = detect_voice_candidates({"conversations": raws})
+            logger.info(f"Voice pass: {len(candidates)} candidatos")
+            if candidates:
+                voice_data = await capture_voice_dom(page, candidates)
+                voice_path = output_dir / "chatgpt_voice_dom.json"
+                with open(voice_path, "w", encoding="utf-8") as f:
+                    json.dump(
+                        {
+                            "captured_at": started_at.isoformat(),
+                            "conversations": {
+                                cid: {
+                                    "title": cap.title,
+                                    "messages": [
+                                        {
+                                            "dom_sequence": m.dom_sequence,
+                                            "role": m.role,
+                                            "text": m.text,
+                                            "duration_seconds": m.duration_seconds,
+                                            "was_voice": m.was_voice,
+                                        } for m in cap.messages
+                                    ],
+                                }
+                                for cid, cap in voice_data.items()
+                            },
+                        },
+                        f, ensure_ascii=False, indent=2,
+                    )
+                report.voice_pass_counts = {
+                    "candidates": len(candidates),
+                    "captured": len(voice_data),
+                }
+            else:
+                report.voice_pass_counts = {"candidates": 0, "captured": 0}
+
+        # Memories + Instructions
+        try:
+            memories = await client.fetch_memories()
+            (output_dir / "chatgpt_memories.md").write_text(memories, encoding="utf-8")
+        except Exception as exc:
+            logger.warning(f"Memories fetch falhou: {exc}")
+
+        try:
+            instructions = await client.fetch_instructions()
+            (output_dir / "chatgpt_instructions.json").write_text(
+                json.dumps(instructions, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        except Exception as exc:
+            logger.warning(f"Instructions fetch falhou: {exc}")
+
+        await context.close()
+
+    _finalize_report(report, started_at)
+
+    # Salva capture_log.json — try/finally garante gravacao mesmo se algo falhar acima
+    try:
+        log_path = output_dir / "capture_log.json"
+        log_path.write_text(
+            json.dumps(
+                {
+                    "run_started_at": report.run_started_at,
+                    "run_finished_at": report.run_finished_at,
+                    "duration_seconds": report.duration_seconds,
+                    "discovery": report.discovery_counts,
+                    "fetch": report.fetch_counts,
+                    "voice_pass": report.voice_pass_counts,
+                    "errors": report.errors,
+                },
+                ensure_ascii=False, indent=2,
+            ),
+            encoding="utf-8",
+        )
+    except Exception as log_exc:
+        logger.error(f"Falha gravando capture_log.json: {log_exc}")
+
+    return report
+
+
+def _resolve_output_dir(base: Path) -> Path:
+    """Se base ja existe, adiciona sufixo de hora pra nao sobrescrever."""
+    if not base.exists():
+        return base
+    hour = datetime.now().strftime("T%H-%M")
+    return base.parent / f"{base.name}{hour}"
+
+
+def _finalize_report(report: CaptureReport, started_at: datetime) -> None:
+    finished = datetime.now(timezone.utc)
+    report.run_finished_at = finished.isoformat()
+    report.duration_seconds = (finished - started_at).total_seconds()
+
+
+def _log_progress(fetched: int, total: int) -> None:
+    pct = (fetched / total * 100) if total else 0
+    logger.info(f"  Fetched {fetched}/{total} ({pct:.0f}%)")
