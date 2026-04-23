@@ -146,7 +146,11 @@ class ChatGPTAPIClient:
         data = await self._request_with_retry(
             "POST", url, json={"conversation_ids": conv_ids}
         )
-        convs = data.get("conversations", [])
+        # API pode retornar list direto OU dict com "conversations" — empirico confirmou list
+        if isinstance(data, list):
+            convs = data
+        else:
+            convs = data.get("conversations", [])
 
         result = []
         for conv in convs:
