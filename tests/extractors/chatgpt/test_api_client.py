@@ -132,3 +132,42 @@ async def test_batch_healthy_no_refetch(mock_request_context, mock_api_response)
     assert len(raws) == 1
     assert raws[0]["_truncation_recovered"] is False
     mock_request_context.get.assert_not_called()
+
+
+async def test_list_archived(mock_request_context, mock_api_response):
+    mock_request_context.get.return_value = mock_api_response(
+        status=200,
+        json_data={"items": [
+            {"id": "arch-1", "title": "Old", "create_time": 1.0, "update_time": 2.0,
+             "gizmo_id": None, "is_archived": True}
+        ]}
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    metas = await client.list_archived(offset=0, limit=100)
+    assert len(metas) == 1
+    assert metas[0].archived is True
+    mock_request_context.get.assert_called_with(
+        "https://chatgpt.com/backend-api/conversations",
+        params={"offset": 0, "limit": 100, "is_archived": "true"},
+    )
+
+
+async def test_fetch_memories(mock_request_context, mock_api_response):
+    mock_request_context.get.return_value = mock_api_response(
+        status=200,
+        json_data={"memories": [{"content": "fact 1"}, {"content": "fact 2"}]}
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    memories = await client.fetch_memories()
+    assert "fact 1" in memories
+    assert "fact 2" in memories
+
+
+async def test_fetch_instructions(mock_request_context, mock_api_response):
+    mock_request_context.get.return_value = mock_api_response(
+        status=200,
+        json_data={"about_user_message": "I'm a researcher", "about_model_message": "Be concise"}
+    )
+    client = ChatGPTAPIClient(mock_request_context)
+    instructions = await client.fetch_instructions()
+    assert instructions["about_user_message"] == "I'm a researcher"
