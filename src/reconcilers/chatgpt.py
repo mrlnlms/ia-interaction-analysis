@@ -10,6 +10,12 @@ from src.reconcilers.models import Plan, ReconcileReport
 logger = logging.getLogger(__name__)
 
 
+# Campos _* operacionais (mudam a cada captura mesmo sem mudar a conv).
+# Excluidos da comparacao de enrichment no build_plan pra nao forcar to_use desnecessario.
+# Adicionar futuros _capture_timing, _retry_count, etc aqui se surgirem.
+OPERATIONAL_ENRICHMENT = {"_last_seen_in_server"}
+
+
 def build_plan(current_raw: dict, previous_merged: dict | None) -> Plan:
     """Decide o que fazer com cada conv_id.
 
@@ -37,13 +43,16 @@ def build_plan(current_raw: dict, previous_merged: dict | None) -> Plan:
         prev = previous_convs[cid]
         curr_ut = curr.get("update_time", 0.0)
         prev_ut = prev.get("update_time", 0.0)
-        # Enrichment local (_project_name, _project_id, _archived, _last_seen_in_server)
-        # eh injetado pelo orchestrator sem alterar update_time do servidor. Comparar
-        # campos _* garante idempotencia do reconcile sob mudancas de enrichment.
-        curr_enrich = {k: v for k, v in curr.items() if k.startswith("_")}
-        prev_enrich = {k: v for k, v in prev.items() if k.startswith("_")}
+        # Enrichment semantico (_project_name, _project_id, _archived, ...) e injetado
+        # pelo orchestrator sem alterar update_time do servidor. Comparar campos _*
+        # (excluindo operacionais) garante idempotencia do reconcile e propagacao
+        # de enrichment novo em reruns.
+        curr_enrich = {k: v for k, v in curr.items()
+                       if k.startswith("_") and k not in OPERATIONAL_ENRICHMENT}
+        prev_enrich = {k: v for k, v in prev.items()
+                       if k.startswith("_") and k not in OPERATIONAL_ENRICHMENT}
         if curr_ut > prev_ut or curr_enrich != prev_enrich:
-            to_use.append(cid)  # updated (ou enrichment mudou)
+            to_use.append(cid)  # updated (ou enrichment semantico mudou)
         else:
             to_copy.append(cid)  # unchanged
 

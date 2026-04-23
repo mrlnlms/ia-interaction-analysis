@@ -85,13 +85,33 @@ def test_build_plan_enrichment_changed_goes_to_current():
 
 
 def test_build_plan_enrichment_unchanged_goes_to_copy():
-    """Mesmo update_time E mesmos campos _* → to_copy (sem trabalho redundante)."""
+    """Mesmo update_time E mesmos campos _* semanticos → to_copy (sem trabalho redundante)."""
     prev_conv = _conv("a", 10.0)
     prev_conv["_project_name"] = "Studies"
-    prev_conv["_last_seen_in_server"] = "2026-04-20"
+    prev_conv["_project_id"] = "proj-123"
     curr_conv = _conv("a", 10.0)
     curr_conv["_project_name"] = "Studies"
-    curr_conv["_last_seen_in_server"] = "2026-04-20"
+    curr_conv["_project_id"] = "proj-123"
+    previous = _raw_dict([prev_conv])
+    current = _raw_dict([curr_conv])
+    plan = build_plan(current, previous)
+    assert plan.to_copy_from_previous == ["a"]
+    assert plan.to_use_from_current == []
+
+
+def test_build_plan_only_operational_enrichment_diff_goes_to_copy():
+    """_last_seen_in_server eh operacional (muda toda captura). Diff so nele NAO triggera to_use.
+
+    Sem essa blacklist, reconciles subsequentes cairiam sempre em to_use (orchestrator
+    injeta _last_seen_in_server=today a cada run), virando full rewrite toda vez e
+    perdendo a otimizacao unchanged→copy.
+    """
+    prev_conv = _conv("a", 10.0)
+    prev_conv["_project_name"] = "Studies"
+    prev_conv["_last_seen_in_server"] = "2026-04-23"
+    curr_conv = _conv("a", 10.0)
+    curr_conv["_project_name"] = "Studies"
+    curr_conv["_last_seen_in_server"] = "2026-04-24"  # operacional, data diferente
     previous = _raw_dict([prev_conv])
     current = _raw_dict([curr_conv])
     plan = build_plan(current, previous)
