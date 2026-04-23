@@ -47,6 +47,7 @@ async def run_capture(output_dir: Path, options: CaptureOptions) -> CaptureRepor
         context = await p.chromium.launch_persistent_context(
             str(profile_dir),
             headless=False,
+            args=["--disable-blink-features=AutomationControlled"],
         )
         page = await context.new_page()
         client = ChatGPTAPIClient(context.request)
