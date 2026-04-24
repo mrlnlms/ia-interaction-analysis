@@ -9,7 +9,7 @@ from pathlib import Path
 from src.extractors.notebooklm.auth import load_context, VALID_ACCOUNTS, ACCOUNT_LANG
 from src.extractors.notebooklm.api_client import NotebookLMClient
 from src.extractors.notebooklm.batchexecute import load_session
-from src.extractors.notebooklm.asset_downloader import download_assets
+from src.extractors.notebooklm.asset_downloader import download_assets, build_all_pptx
 from src.extractors.notebooklm.orchestrator import ACCOUNT_DIR_MAP
 
 
@@ -33,11 +33,20 @@ async def main(raw_dir: Path, account: str):
         log_path = raw_dir / "assets_log.json"
         log_path.write_text(json.dumps(stats, ensure_ascii=False, indent=2, default=str))
         print(f"\n=== SUMMARY ===")
-        print(f"  audios dl: {stats['audios_downloaded']}")
-        print(f"  audios skip: {stats['audios_skipped']}")
-        print(f"  pages dl: {stats['pages_downloaded']}")
-        print(f"  pages skip: {stats['pages_skipped']}")
+        print(f"  audios dl: {stats['audios_downloaded']} skip: {stats['audios_skipped']}")
+        print(f"  videos dl: {stats.get('videos_downloaded',0)} skip: {stats.get('videos_skipped',0)}")
+        print(f"  video slides dl: {stats.get('video_slides_downloaded',0)} skip: {stats.get('video_slides_skipped',0)}")
+        print(f"  pages dl: {stats['pages_downloaded']} skip: {stats['pages_skipped']}")
         print(f"  errors: {len(stats['errors'])}")
+        # Gera .pptx pra cada video overview (offline, rapido)
+        print(f"\nMontando .pptx dos Video Overviews...")
+        pptx_stats = build_all_pptx(raw_dir)
+        print(f"  pptx gerados: {pptx_stats['generated']}")
+        print(f"  ja existentes: {pptx_stats['skipped_existing']}")
+        if pptx_stats['errors']:
+            print(f"  erros: {len(pptx_stats['errors'])}")
+            for n, msg in pptx_stats['errors'][:3]:
+                print(f"    {n}: {msg}")
     finally:
         await context.close()
 
