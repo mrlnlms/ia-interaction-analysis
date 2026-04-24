@@ -1,142 +1,72 @@
-# NotebookLM — trabalho pendente pra fechar 100%
+# NotebookLM — estado da captura
 
-Registro de 24/abr/2026 do que ainda falta no extractor proprietário. Estado atual: 2 contas capturadas (hello 95 notebooks, marloon 48 notebooks), áudio parcial, resto descoberto mas não baixado.
+Atualizado 24/abr/2026 22:30. **Captura proprietária 100% mapeada e funcional.**
 
 ## Estado atual da captura
 
-| Conta | Notebooks | Sources | Audio Overviews baixados | Video Overview slides | Page images |
-|---|---|---|---|---|---|
-| hello.marlonlemes | 95 | 974 | 85 m4a (de 187 descobertos; 85 reais + 36 eram thumbnails de Video Overview + 43 sem URL no schema + 13 timeout + 10 erro) | 36 slides PNG (1º de cada) | 1344 |
-| marloonlemes | 48 | 199 | 33 m4a | 5 slides PNG | 6 |
+| Conta | Notebooks | Audios | Videos | Slide Decks | Text Artifacts | Notes | Mind Maps | Source Pages |
+|---|---|---|---|---|---|---|---|---|
+| hello.marlonlemes | 95 | 85 | 12 | 32 (16 decks) | 62 | 77 | 51 | 1.344 |
+| marloonlemes | 48 | 34 | 4 | 4 (2 decks) | 21 | 96 | 53 | 0 |
+| **TOTAL** | **143** | **119** | **16** | **36** | **83** | **173** | **104** | **1.344** |
+
+Total: **1.874 arquivos**. 0 erros nas últimas rodadas.
 
 Raw em `data/raw/NotebookLM Data/{account}/{YYYY-MM-DDTHH-MM}/`.
+Backup em `data/raw/_backups/NotebookLM-2026-04-24/` (3.9GB).
 
-## Gaps conhecidos (prioridade alta → baixa)
+## Os 9 tipos de outputs do NotebookLM
 
-### 1. Video Overview (type=8) — baixar o vídeo real (mp4)
+Mapeados via probe headful + análise do gArtLc. Cada tipo tem seu rpcid/handling:
 
-**Descoberta** em 24/abr/2026: type=8 não é Audio Overview, é **Video Overview** com slides. Schema:
+| Tipo na UI | gArtLc type | Formato | Como capturamos |
+|---|---|---|---|
+| Audio Overview | 1 | m4a | URL lh3 em `ao[6][2]`, download direto |
+| Blog Post / Report | 2 | texto JSON | fetch via `v9rmvd` por UUID |
+| Video Overview | 3 | mp4 | URL lh3 em `ao[8][1]`, download direto |
+| Flashcards | 4 | JSON | fetch via `v9rmvd` |
+| Quiz | 4 | JSON | fetch via `v9rmvd` |
+| Data Table | 7 | JSON | fetch via `v9rmvd` |
+| Slide Deck | 8 | PDF + PPTX | URLs `contribution.usercontent.google.com` em `ao[16][-2]` (PDF) e `ao[16][-1]` (PPTX) |
+| Infographic | 9 | JSON | fetch via `v9rmvd` |
+| Mind Map | (não vai por gArtLc) | árvore JSON inline | vem dentro do `cFji9` (notes) como string JSON com `{"name", "children":[...]}` |
 
-```
-ao[16] = [
-    [null, 'pt-BR'],
-    title,
-    [
-        [[slide_url, 1376, 768], alt_description, slide_text],  # slide 1
-        [[slide_url, 1376, 768], alt_description, slide_text],  # slide 2
-        ...
-    ],
-    'https://contribution.usercontent.google.com/download?c=...',  # VIDEO/AUDIO URL real
-    'https://contribution.usercontent.google.com/download?c=...',  # alternativa (talvez thumbnail ou audio só)
-]
-```
+Notes/Briefs também vêm no mesmo `cFji9`, separados de Mind Maps por heurística (mind map começa com `{`).
 
-**Bug atual:** `_extract_audio_urls` em `src/extractors/notebooklm/asset_downloader.py` pega a primeira URL via regex — que é o 1º slide (PNG), não o vídeo. Por isso 41 arquivos `.m4a` baixados eram na realidade PNGs (já renomeados pra `audio_thumb_*.png`).
+## Infraestrutura entregue
 
-**Fix necessário:**
-- Detectar `ao[2] == 8` e navegar `ao[16][-2]` pra pegar URL de `contribution.usercontent.google.com/download`
-- Extensão certa: `.mp4` (confirmar com HEAD request ou ffprobe pós-download)
-- Baixar tambem os N slides PNG (não só o 1º)
-- Capturar `alt_description` e `slide_text` de cada slide — é conteúdo rico pro estudo
+- **Extractor proprietário** completo: `src/extractors/notebooklm/`
+  - `auth.py` — Playwright persistent_context com profile-per-account, channel="chrome"
+  - `batchexecute.py` — call_rpc helper, parse de envelope `)]}'` + length-prefix + wrb.fr
+  - `api_client.py` — métodos semânticos pra todos rpcids (wXbhsf, rLM1Ne, VfAZjd, khqZz, cFji9, gArtLc/fetch_artifact, hizoJc, v9rmvd, CYK0Xb, hPTbtc)
+  - `discovery.py` — lista notebooks com timestamps (update_time, create_time)
+  - `fetcher.py` — per-notebook fetch paralelo
+  - `asset_downloader.py` — extração + download dos 9 tipos + offline save de notes/mind maps
+  - `orchestrator.py` — run_export end-to-end
+- **Reconciler** (`src/reconcilers/notebooklm.py`) padrão `build_plan` com `FEATURES_VERSION` (atualmente v2). Bumpa quando rpcid novo é adicionado, força refetch.
+- **Scripts**:
+  - `notebooklm-login.py` — login persistente
+  - `notebooklm-export.py` — captura completa
+  - `notebooklm-download-assets.py` — baixa assets do raw com `--copy-from-prev` automático (evita re-download massivo)
+  - `notebooklm-reconcile.py` — merge incremental com previous merged
+  - `notebooklm-probe-*.py` — scripts de probe (DevTools sem clicar) usados na descoberta dos rpcids
 
-**Impacto:** 41 Video Overviews (36 hello + 5 marloon) não baixados. Cada um tem ~10-30 slides com texto, plus audio/video de 20-40min.
+## O que NÃO é viável (limitação da plataforma, não do extractor)
 
-### 2. Audios type 2/4/9 sem URL no schema
+- **Source binaries originais** — NotebookLM converte tudo em texto pro RAG; binários PDF/áudio/link uploadados não são preservados pelo servidor. Texto extraído (chunks via `hizoJc`) já capturamos.
 
-43 audios em hello que aparecem no schema mas **não têm URL** via `gArtLc`. Filter string atual:
+## Pendências reais — ainda abertas
 
-```python
-'NOT artifact.status = "ARTIFACT_STATUS_SUGGESTED"'
-```
-
-Possivelmente filtra statuses que também excluem audios ainda em geração ou já arquivados. Investigar:
-- Testar sem filter
-- Testar filter diferente (`status = "ARTIFACT_STATUS_READY"`)
-- Testar outro rpcid — pode haver RPC separado pra audios em statuses diferentes
-
-### 3. Audios com URL expirada (timeout ao baixar)
-
-13 audios no hello retornam URL no `gArtLc` mas dão timeout de 300s ao baixar. Hipótese: URLs Google signed com TTL curto (1-2h). Workaround: re-fetchar RPC imediatamente antes de baixar em batch.
-
-**Fix:** orchestrator deveria fetchar `gArtLc` + `asset_downloader` numa única sessão sem gap grande, ou re-fetchar URLs a cada 1h dentro do download.
-
-### 4. Mind Map — só temos o UUID
-
-`fetch_mind_map` (RPC `hPTbtc`) retorna **só o UUID** do mind map. Pra baixar a imagem:
-- Investigar qual endpoint serve a imagem/SVG do mind map dado o UUID
-- Pode ser `batchexecute` outro rpcid ou URL direta `notebooklm.google.com/mindmap/{uuid}/image.svg` (testar)
-- Mind maps são ricos em estrutura hierárquica — provavelmente SVG com metadata ou JSON de nós
-
-### 5. Notes / Briefs — conteúdo renderizado
-
-`fetch_notes` (RPC `cFji9`) retorna JSON com metadata. Briefs antigos no raw tinham arquivos `{note_uuid}_brief.md` — o formato markdown vem de outro endpoint? Investigar:
-- No raw antigo tem `.md` com texto; no raw novo tem só JSON
-- Fetchar content do note/brief via RPC adicional ou URL direta
-- Transcripts de áudio quando existirem (schema note pode ter audio_ref)
-
-### 6. Infografias geradas (se houver)
-
-NotebookLM em 2026 pode gerar outros artefatos além de Audio/Video Overview: infográficos, sumários visuais, flashcards. Verificar na UI novos tipos de "Generate" e mapear rpcids:
-- Abrir DevTools num notebook
-- Clicar em cada botão "Generate" e capturar o rpcid
-- Listar tudo e incluir no `api_client.py`
-
-### 7. ~~Source binaries originais~~ — inviável
-
-NotebookLM **não preserva** o binário original (PDF/áudio/link/etc). Ao upload, converte tudo em texto pro RAG deles. Só arquivos text-native (.txt, .md) ficam íntegros porque já são texto. Não é limitação do extractor — é limitação da plataforma.
-
-### 7b. Source text reconstruction (novo)
-
-Pra sources text-native (.txt, .md, .rtf), o `hizoJc` retorna o conteúdo completo em chunks. Dá pra reconstruir o arquivo:
-
-- Varrer chunks do `hizoJc` em ordem (`start_offset` ascendente)
-- Concatenar o texto → salvar em `assets/source_texts/<notebook_uuid>/<source_uuid>_<source_name>.md`
-- Pra sources PDF/áudio/link: mesma técnica dá a extração textual que o RAG usa (perde formatação, mas é o conteúdo que o Gemini viu)
-
-Impacto: recupera o texto "original" dos inputs que o user subiu. Pra análise da interação, é o dado que importa — o user **não tem mais o binário na plataforma** mesmo.
-
-### 8. Backfill de contas antigas
-
-Raw antigo em `data/raw/NotebookLM Data/hello.marlonlemes/<uuid>/` tem audios + briefs + imagens baixados com script legado (bookmarklet/Playwright DOM). Nomeação por título. Lição aprendida na rodada de recovery:
-
-- Match por título é unreliable (30% mismatch via duração cross-check)
-- Alguns audios antigos são **versões anteriores** que NotebookLM regenerou depois (podcast v1 de 20min vs v2 de 2min)
-- Estratégia: preservar antigos em archive separado, não tentar reconciliar com o raw novo automaticamente
-- Documentado: nossos 14 mismatches removidos + 111 copiados; `assets_validated_log.json` em cada dir de raw tem detalhes
-
-### 9. Refresh incremental
-
-Extractor atual sempre cria novo timestamp dir e refaz tudo. Pra uso contínuo:
-
-- Comparar UUIDs entre raw anterior e atual → fetchar só novos/mudados
-- Detectar notebooks removidos no servidor e marcar como `preserved_missing`
-- Similar ao reconciler do ChatGPT (`src/reconcilers/chatgpt.py`)
-
-### 10. Reconciler
-
-Módulo `src/reconcilers/notebooklm.py` ainda não existe. Precisa seguir o padrão `build_plan` documentado em CLAUDE.md (comparar campos `_*` semânticos, excluir operacionais tipo `_last_seen_in_server`).
-
-### 11. Parser + pipeline integration
-
-Parser atual (`src/parsers/notebooklm.py`) foi escrito pro schema RAW antigo. Precisa ser reescrito pro schema novo (`notebooks/*.json`, `sources/*.json`, `assets/*`). Ver #41 no backlog.
-
-Após parser: integração no `run_pipeline.py` e merge em `data/unified/`.
-
-## Priorização sugerida (pra quando retomar)
-
-1. **Fix Video Overview** (#1) — 30min, captura 41 vídeos ricos em conteúdo
-2. **Source binaries** (#7) — investigar endpoint, pode revelar PDFs originais
-3. **Audios sem URL** (#2) — investigar filter de gArtLc
-4. **Mind Map image** (#4) — rapidinho se endpoint for simples
-5. **Notes/Briefs content** (#5) — revisitar endpoint
-6. **Infografias novas** (#6) — DevTools probe
-7. **Reconciler** (#10) — antes de parser
-8. **Parser rewrite** (#11)
-9. **URLs expiradas workaround** (#3) — fix no orchestrator
-10. **Incremental refresh** (#9)
+| # | Item | Esforço | Impacto |
+|---|---|---|---|
+| 1 | **Parser novo** pra consumir raw novo no pipeline `data/unified/` (substitui parser legacy) | 2-3d | Alto — destrava análise dos artifacts no DuckDB |
+| 2 | **Pipeline integration** — usar raw novo como fonte autoritativa em `run_pipeline.py` | 1d | Alto — dependência do #1 |
+| 3 | Audios "órfãos" (12 hello, 0 marloon) — preservados no disco, sumiram do schema atual do servidor (foram regenerados/substituídos) | 0 (já preservados) | Marginal — `assets_orphans_log.json` no raw documenta |
+| 4 | URLs `contribution.usercontent` têm TTL — testar refetch incremental funciona após dias | 0 trabalho, só observar | Operacional — reconciler bumpa via FEATURES_VERSION se URL morrer |
 
 ## Refs
-- Raw atual: `data/raw/NotebookLM Data/hello.marlonlemes/2026-04-24T14-18/`, `data/raw/NotebookLM Data/marloonlemes/2026-04-24T17-06/`
-- Código: `src/extractors/notebooklm/`
-- RPCs documentados: MEMORY.md `project_notebooklm_rpcs_complete.md`
-- Logs de validação: `assets_validated_log.json` e `assets_recovered_log.json` em cada raw dir
+- Raw atual hello: `data/raw/NotebookLM Data/hello.marlonlemes/2026-04-24T22-21/`
+- Raw atual marloon: `data/raw/NotebookLM Data/marloonlemes/2026-04-24T17-06/`
+- Backup: `data/raw/_backups/NotebookLM-2026-04-24/`
+- Merged: `data/merged/NotebookLM/{account}/{YYYY-MM-DD}/`
+- Memory: `project_notebooklm_rpcs_complete.md`, `project_notebooklm_video_overview.md`, `project_notebooklm_old_mismatch.md`
