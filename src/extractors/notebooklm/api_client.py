@@ -14,10 +14,16 @@ RPC_LIST_FEATURED = "ub2Bae"        # Featured/Explore (sample notebooks) — pa
 RPC_METADATA = "rLM1Ne"              # metadata basica + sources list
 RPC_GUIDE = "VfAZjd"                 # guide (summary + questoes)
 RPC_CHAT = "khqZz"                   # chat history
-RPC_NOTES = "cFji9"                  # notes + briefs
-RPC_AUDIOS = "gArtLc"                # audio overviews + URLs
+RPC_NOTES = "cFji9"                  # notes + briefs + mind map UUIDs
+RPC_ARTIFACTS = "gArtLc"             # lista TODOS os artifacts (audio, video, slide deck, blog, flashcards, quiz, data table, infographic)
+RPC_ARTIFACT_FETCH = "v9rmvd"        # fetch individual de artifact (flashcards, quiz, blog, data table, etc) por UUID
+RPC_MIND_MAP_FETCH = "CYK0Xb"        # fetch mind map estrutura (arvore JSON)
 RPC_SOURCE_CONTENT = "hizoJc"        # source content extraido
-RPC_MIND_MAP = "hPTbtc"              # mind map UUID
+RPC_MIND_MAP_UUID = "hPTbtc"         # mind map UUID (legacy — hoje tambem em cFji9)
+
+# Alias retrocompat
+RPC_AUDIOS = RPC_ARTIFACTS
+RPC_MIND_MAP = RPC_MIND_MAP_UUID
 
 
 class NotebookLMClient:
@@ -107,8 +113,12 @@ class NotebookLMClient:
             source_path=f"/notebook/{notebook_uuid}",
         )
 
-    async def fetch_audios(self, notebook_uuid: str) -> dict | None:
-        """gArtLc — audio overviews. Payload verbatim capturado do browser."""
+    async def fetch_artifacts(self, notebook_uuid: str) -> dict | None:
+        """gArtLc — lista TODOS os artifacts do notebook:
+        type=1 Audio Overview, type=2 Blog/Report, type=3 Video Overview (mp4),
+        type=4 Flashcards/Quiz, type=7 Data Table, type=8 Slide Deck (PDF+PPTX),
+        type=9 Infographic.
+        """
         payload = [
             [2, None, None,
              [1, None, None, None, None, None, None, None, None, None, [1]],
@@ -117,14 +127,44 @@ class NotebookLMClient:
             'NOT artifact.status = "ARTIFACT_STATUS_SUGGESTED"',
         ]
         return await self._call(
-            RPC_AUDIOS, payload,
+            RPC_ARTIFACTS, payload,
+            source_path=f"/notebook/{notebook_uuid}",
+        )
+
+    # Retro-compat
+    fetch_audios = fetch_artifacts
+
+    async def fetch_artifact(self, notebook_uuid: str, artifact_uuid: str) -> dict | None:
+        """v9rmvd — fetch conteudo de um artifact (texto, JSON etc) por UUID.
+
+        Usado pra types 2, 4, 7, 9 que nao tem URL direta de binario —
+        conteudo vem no response. Response inclui titulo, sources e texto/json.
+        """
+        payload = [
+            artifact_uuid,
+            [2, None, None,
+             [1, None, None, None, None, None, None, None, None, None, [1]],
+             [[1, 4, 2, 3, 6, 5]]],
+        ]
+        return await self._call(
+            RPC_ARTIFACT_FETCH, payload,
+            source_path=f"/notebook/{notebook_uuid}",
+        )
+
+    async def fetch_mind_map_tree(self, notebook_uuid: str, mind_map_uuid: str) -> dict | None:
+        """CYK0Xb — fetch a arvore JSON do mind map (nodes + children)."""
+        payload = [mind_map_uuid]
+        return await self._call(
+            RPC_MIND_MAP_FETCH, payload,
             source_path=f"/notebook/{notebook_uuid}",
         )
 
     async def fetch_mind_map(self, notebook_uuid: str) -> dict | None:
-        """hPTbtc — retorna UUID do mind map se existir."""
+        """hPTbtc — legacy (so retornava UUID). Hoje mind map UUID vem em cFji9.
+        Mantido por retrocompat.
+        """
         return await self._call(
-            RPC_MIND_MAP, [[], None, notebook_uuid, 20],
+            RPC_MIND_MAP_UUID, [[], None, notebook_uuid, 20],
             source_path=f"/notebook/{notebook_uuid}",
         )
 

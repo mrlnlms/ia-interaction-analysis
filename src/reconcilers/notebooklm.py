@@ -31,16 +31,21 @@ logger = logging.getLogger(__name__)
 # Versao do schema fetchado. Bumpa quando adicionamos novo rpcid (Mind Map nodes,
 # Notes content, etc). Raws com version antiga sao refetchados, mesmo se servidor
 # nao mudou.
-FEATURES_VERSION = 1
+#
+# Histórico:
+#   v1: initial (rLM1Ne, VfAZjd, khqZz, cFji9, gArtLc, hPTbtc, hizoJc)
+#   v2: mapeia types 2/3/4/7/8/9 em gArtLc (antes tratava so types 1 e 8); adiciona
+#       v9rmvd (text artifacts) + CYK0Xb (mind map tree fetch)
+FEATURES_VERSION = 2
 
-# Feature flags individuais pra refetch seletivo. Adicionar aqui conforme
-# implementamos novos fetches.
 FEATURE_FLAGS = {
     "rLM1Ne_metadata",
     "VfAZjd_guide",
     "khqZz_chat",
     "cFji9_notes",
-    "gArtLc_audios",
+    "gArtLc_artifacts",
+    "v9rmvd_text_artifacts",
+    "CYK0Xb_mind_map_tree",
     "hPTbtc_mind_map_uuid",
     "hizoJc_source_content",
 }
