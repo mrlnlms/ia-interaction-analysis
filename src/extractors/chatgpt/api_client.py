@@ -279,6 +279,52 @@ class ChatGPTAPIClient:
         next_cursor = data.get("cursor")
         return metas, next_cursor
 
+    async def fetch_project_files(self, project_id: str) -> list[dict]:
+        """Lista os knowledge files (sources) de um project.
+
+        Endpoint: GET /backend-api/gizmos/{pid} — o response top-level tem
+        `files: [...]` junto com `gizmo`, `tools`, `product_features`.
+        Cada file tem: id, file_id, name, type (MIME), size, created_at.
+        Retorna [] se o project nao tem files uploaded.
+        """
+        data = await self._request_with_retry(
+            "GET", f"{BASE_URL}/gizmos/{project_id}"
+        )
+        return data.get("files", []) or []
+
+    async def get_project_file_download_url(
+        self, file_id: str, project_id: str
+    ) -> str | None:
+        """Pega presigned download_url pra um project knowledge file.
+
+        Descoberta empirica (24/abr/2026): sem o query param ?gizmo_id=, o
+        endpoint retorna permission_error. Com ele, retorna {"status":"success",
+        "download_url": "/backend-api/estuary/content?..."} valido.
+
+        Retorna None se o servidor rejeitar (ex: file expirado).
+        """
+        data = await self._request_with_retry(
+            "GET", f"{BASE_URL}/files/download/{file_id}",
+            params={"gizmo_id": project_id},
+        )
+        if data.get("status") != "success":
+            return None
+        return data.get("download_url")
+
+    async def download_binary(self, url: str) -> bytes | None:
+        """Baixa um binario via URL (ex: download_url presigned).
+
+        Returna None em HTTP error. Auth nao e requerido se a URL ja tem sig.
+        """
+        # URLs internas do ChatGPT (ex: /backend-api/estuary/content?...)
+        # precisam ser absolutas
+        if url.startswith("/"):
+            url = f"https://chatgpt.com{url}"
+        resp = await self._ctx.get(url)
+        if not resp.ok:
+            return None
+        return await resp.body()
+
     @staticmethod
     def _is_truncated(conv: dict) -> bool:
         """Heuristica v2.7: node_count > 0 mas mapping tem 0-1 nodes."""

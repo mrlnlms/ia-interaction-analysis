@@ -186,6 +186,210 @@ async def download_one_asset(
         return {"file_id": file_id, "status": "failed", "reason": str(exc)}
 
 
+def _slug(s: str, max_len: int = 60) -> str:
+    """Slugify pra filename."""
+    import re
+    s = re.sub(r'[^\w\-. ]', '', s or '')
+    s = re.sub(r'\s+', '_', s.strip())
+    return (s or 'untitled')[:max_len]
+
+
+def _canvas_ext(textdoc_type: str, name: str = "") -> str:
+    """Deriva extensao do Canvas a partir de textdoc_type + nome."""
+    t = (textdoc_type or "").lower()
+    if t == "document":
+        return "md"
+    if t == "code":
+        # Tenta inferir da extensao do nome (ex: "script.py" → "py")
+        if "." in name:
+            ext = name.rsplit(".", 1)[-1].lower()
+            if len(ext) <= 6:
+                return ext
+        return "txt"
+    if t == "html":
+        return "html"
+    return "txt"
+
+
+def extract_canvases(raw_dir: Path, skip_existing: bool = True) -> dict:
+    """Extrai Canvas/textdoc do raw ChatGPT.
+
+    Varre msgs com recipient='canmore.*' (create/update/comment). Part[0] e JSON com
+    {name, type, content}. Salva cada versao como arquivo separado.
+
+    Output: assets/canvases/{conv_id}/{textdoc_id}_v{N}_{name}.{ext} + meta.json
+    """
+    raw_path = raw_dir / "chatgpt_raw.json"
+    if not raw_path.exists():
+        return {"extracted": 0, "skipped_existing": 0, "updates_patch": 0, "by_type": {}, "errors": []}
+
+    with open(raw_path) as f:
+        data = json.load(f)
+
+    out_root = raw_dir / "assets" / "canvases"
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    stats = {"extracted": 0, "skipped_existing": 0, "updates_patch": 0, "by_type": {}, "errors": []}
+    # Conta versoes por (conv, textdoc_id)
+    version_counter: dict[tuple[str, str], int] = {}
+
+    for cid, conv in data.get("conversations", {}).items():
+        # Ordena nodes por create_time pra numerar versoes na ordem
+        nodes = []
+        for nid, n in (conv.get("mapping") or {}).items():
+            m = (n or {}).get("message") or {}
+            if not m: continue
+            recipient = m.get("recipient") or ""
+            if not recipient.startswith("canmore."):
+                continue
+            if (m.get("author") or {}).get("role") != "assistant":
+                continue
+            ct = (m.get("create_time") or 0) or 0
+            nodes.append((ct, nid, m, recipient))
+        nodes.sort(key=lambda x: x[0])
+
+        for ct, nid, m, recipient in nodes:
+            parts = (m.get("content") or {}).get("parts") or []
+            if not parts or not isinstance(parts[0], str):
+                continue
+            raw_payload = parts[0]
+            try:
+                payload = json.loads(raw_payload)
+            except Exception as e:
+                stats["errors"].append((cid[:8], f"{recipient}: json parse: {str(e)[:80]}"))
+                continue
+
+            textdoc_id = payload.get("textdoc_id") or payload.get("id") or "unknown"
+            name = payload.get("name") or "untitled"
+            td_type = payload.get("type") or "document"
+            content = payload.get("content")
+
+            # update_textdoc usa pattern/replacement (patch, sem content full)
+            # Guarda como .patch.json pra historico
+            if recipient == "canmore.update_textdoc" and content is None:
+                updates = payload.get("updates") or []
+                if not updates:
+                    continue
+                out_conv = out_root / cid
+                out_conv.mkdir(parents=True, exist_ok=True)
+                patch_fname = f"{textdoc_id}__patch_{nid[:8]}.json"
+                out_path = out_conv / patch_fname
+                if skip_existing and out_path.exists():
+                    stats["skipped_existing"] += 1
+                    continue
+                out_path.write_text(json.dumps({
+                    "recipient": recipient,
+                    "textdoc_id": textdoc_id,
+                    "updates": updates,
+                    "message_id": nid,
+                    "create_time": ct,
+                }, indent=2, ensure_ascii=False))
+                stats["updates_patch"] += 1
+                continue
+
+            if content is None:
+                continue
+
+            key = (cid, textdoc_id)
+            version_counter[key] = version_counter.get(key, 0) + 1
+            v = version_counter[key]
+
+            ext = _canvas_ext(td_type, name)
+            out_conv = out_root / cid
+            out_conv.mkdir(parents=True, exist_ok=True)
+            fname = f"{_slug(textdoc_id, 30)}_v{v}_{_slug(name, 40)}.{ext}"
+            out_path = out_conv / fname
+            if skip_existing and out_path.exists():
+                stats["skipped_existing"] += 1
+                continue
+
+            try:
+                out_path.write_text(content, encoding="utf-8")
+                stats["extracted"] += 1
+                stats["by_type"][td_type] = stats["by_type"].get(td_type, 0) + 1
+                meta_path = out_path.with_suffix(out_path.suffix + ".meta.json")
+                meta_path.write_text(json.dumps({
+                    "conv_id": cid,
+                    "textdoc_id": textdoc_id,
+                    "version": v,
+                    "name": name,
+                    "type": td_type,
+                    "recipient": recipient,
+                    "message_id": nid,
+                    "create_time": ct,
+                    "content_size": len(content),
+                }, indent=2, ensure_ascii=False))
+            except Exception as e:
+                stats["errors"].append((fname, str(e)[:100]))
+
+    return stats
+
+
+def extract_deep_research(raw_dir: Path, skip_existing: bool = True) -> dict:
+    """Extrai relatorios de Deep Research do raw ChatGPT.
+
+    Varre msgs do assistant com metadata.is_async_task_result_message=True.
+    Salva part[0] (markdown) + citations + content_references.
+
+    Output: assets/deep_research/{conv_id}/{async_task_id}_{slug_title}.md + meta.json
+    """
+    raw_path = raw_dir / "chatgpt_raw.json"
+    if not raw_path.exists():
+        return {"extracted": 0, "skipped_existing": 0, "errors": []}
+
+    with open(raw_path) as f:
+        data = json.load(f)
+
+    out_root = raw_dir / "assets" / "deep_research"
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    stats = {"extracted": 0, "skipped_existing": 0, "errors": []}
+
+    for cid, conv in data.get("conversations", {}).items():
+        for nid, n in (conv.get("mapping") or {}).items():
+            m = (n or {}).get("message") or {}
+            if not m: continue
+            md = m.get("metadata") or {}
+            if not md.get("is_async_task_result_message"):
+                continue
+            parts = (m.get("content") or {}).get("parts") or []
+            if not parts or not isinstance(parts[0], str):
+                continue
+            content = parts[0]
+            if not content.strip():
+                continue
+
+            task_id = md.get("async_task_id") or nid[:8]
+            title = md.get("async_task_title") or conv.get("title") or "research_report"
+
+            out_conv = out_root / cid
+            out_conv.mkdir(parents=True, exist_ok=True)
+            fname = f"{_slug(task_id, 30)}_{_slug(title, 60)}.md"
+            out_path = out_conv / fname
+            if skip_existing and out_path.exists():
+                stats["skipped_existing"] += 1
+                continue
+            try:
+                out_path.write_text(content, encoding="utf-8")
+                stats["extracted"] += 1
+                meta_path = out_path.with_suffix(".md.meta.json")
+                meta_path.write_text(json.dumps({
+                    "conv_id": cid,
+                    "async_task_id": task_id,
+                    "title": title,
+                    "message_id": nid,
+                    "create_time": m.get("create_time"),
+                    "content_size": len(content),
+                    "citations": md.get("citations", []),
+                    "content_references": md.get("content_references", []),
+                    "model_slug": md.get("model_slug"),
+                }, indent=2, ensure_ascii=False))
+            except Exception as e:
+                stats["errors"].append((fname, str(e)[:100]))
+
+    return stats
+
+
 async def run_asset_download(
     raw_dir: Path,
     only_conv_ids: list[str] | None = None,
