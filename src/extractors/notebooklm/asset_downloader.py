@@ -59,17 +59,15 @@ def _extract_audio_overviews(audios_raw) -> list[dict]:
 def _extract_video_overviews(audios_raw) -> list[dict]:
     """type=8 (Video Overview). Estrutura em ao[16]:
         [
-            [null, 'pt-BR'],                                         # header
+            [null, 'pt-BR'],
             title,
-            [
-                [[slide_url_png, W, H], alt_description, slide_text], # slide 1
-                [[slide_url_png, W, H], alt_description, slide_text], # slide 2
-                ...
-            ],
+            [ ...slides internos do video... ],         # ignorados: sao renders do mp4
             'https://contribution.usercontent.google.com/download?c=...',  # video url
-            'https://contribution.usercontent.google.com/download?c=...',  # audio url (talvez)
+            'https://contribution.usercontent.google.com/download?c=...',  # audio url
         ]
-    Retorna [{id, title, video_url, audio_url, slides: [{url, alt, text}]}].
+
+    Retorna [{id, title, video_url, audio_url}]. Video e video, slides nao
+    vem daqui — Slide Deck e feature separada do NotebookLM.
     """
     if not isinstance(audios_raw, list) or not audios_raw:
         return []
@@ -88,33 +86,12 @@ def _extract_video_overviews(audios_raw) -> list[dict]:
         block = ao[16]
         if not isinstance(block, list) or len(block) < 4:
             continue
-        # block[2] = lista de slides
-        slides_raw = block[2] if len(block) > 2 and isinstance(block[2], list) else []
-        slides = []
-        for s in slides_raw:
-            if not isinstance(s, list) or not s:
-                continue
-            url_group = s[0] if isinstance(s[0], list) and s[0] else None
-            if not url_group:
-                continue
-            s_url = url_group[0] if isinstance(url_group[0], str) else None
-            if not s_url:
-                continue
-            alt = s[1] if len(s) > 1 and isinstance(s[1], str) else ""
-            text = s[2] if len(s) > 2 and isinstance(s[2], str) else ""
-            slides.append({
-                "url": s_url.replace("\\u003d", "=").replace("\\u0026", "&"),
-                "alt": alt,
-                "text": text,
-            })
-        # Video/audio URLs nos ultimos 2 elementos de ao[16]
         video_url = None
         audio_url = None
-        if len(block) >= 4 and isinstance(block[-2], str) and "contribution.usercontent" in block[-2]:
+        if isinstance(block[-2], str) and "contribution.usercontent" in block[-2]:
             video_url = block[-2]
-        if len(block) >= 4 and isinstance(block[-1], str) and "contribution.usercontent" in block[-1]:
+        if isinstance(block[-1], str) and "contribution.usercontent" in block[-1]:
             audio_url = block[-1]
-        # Fallback: usar regex
         if not video_url or not audio_url:
             serialized = json.dumps(ao, default=str)
             urls = CONTRIB_URL_RE.findall(serialized)
@@ -128,7 +105,6 @@ def _extract_video_overviews(audios_raw) -> list[dict]:
             "type": ao_type,
             "video_url": video_url,
             "audio_url": audio_url,
-            "slides": slides,
         })
     return out
 
@@ -190,7 +166,6 @@ async def download_assets(
     stats = {
         "audios_downloaded": 0, "audios_skipped": 0,
         "videos_downloaded": 0, "videos_skipped": 0,
-        "video_slides_downloaded": 0, "video_slides_skipped": 0,
         "pages_downloaded": 0, "pages_skipped": 0,
         "errors": [],
     }
@@ -216,49 +191,15 @@ async def download_assets(
                 fname = assets_dir / f"audio_{nb_uuid}_{a['id']}.m4a"
                 targets.append((a["url"], fname, "audio"))
 
-            # Video Overviews (mp4 + slides + texto)
+            # Video Overviews (mp4 + audio separado se houver)
             for v in _extract_video_overviews(audios_raw):
                 vid_dir = assets_dir / "video_overviews" / f"{nb_uuid}_{v['id']}"
                 vid_dir.mkdir(parents=True, exist_ok=True)
-
-                # video.mp4
                 if v.get("video_url"):
-                    fname = vid_dir / "video.mp4"
-                    targets.append((v["video_url"], fname, "video"))
-                # audio.m4a (se separado)
+                    targets.append((v["video_url"], vid_dir / "video.mp4", "video"))
+                # audio.m4a separado quando API expoe URL diferente
                 if v.get("audio_url") and v["audio_url"] != v.get("video_url"):
-                    fname = vid_dir / "audio.m4a"
-                    targets.append((v["audio_url"], fname, "video"))
-
-                # slides PNG
-                slides_dir = vid_dir / "slides"
-                slides_dir.mkdir(parents=True, exist_ok=True)
-                for i, s in enumerate(v["slides"]):
-                    fname = slides_dir / f"slide_{i:02d}.png"
-                    targets.append((s["url"], fname, "slide"))
-
-                # text.md + meta.json (offline, nao vai pros targets)
-                md_lines = [f"# {v['title']}\n"]
-                for i, s in enumerate(v["slides"]):
-                    md_lines.append(f"\n## Slide {i+1}\n")
-                    if s["alt"]:
-                        md_lines.append(f"**alt**: {s['alt']}\n")
-                    if s["text"]:
-                        md_lines.append(f"\n{s['text']}\n")
-                (vid_dir / "text.md").write_text("\n".join(md_lines), encoding="utf-8")
-                (vid_dir / "meta.json").write_text(json.dumps({
-                    "notebook_uuid": nb_uuid,
-                    "audio_id": v["id"],
-                    "title": v["title"],
-                    "type": v["type"],
-                    "video_url": v.get("video_url"),
-                    "audio_url": v.get("audio_url"),
-                    "slides_count": len(v["slides"]),
-                    "slides_meta": [
-                        {"idx": i, "alt": s["alt"], "text_len": len(s["text"])}
-                        for i, s in enumerate(v["slides"])
-                    ],
-                }, ensure_ascii=False, indent=2), encoding="utf-8")
+                    targets.append((v["audio_url"], vid_dir / "audio.m4a", "video"))
 
     # Page images de sources/*.json (PDF rendered pages)
     src_dir = raw_dir / "sources"
@@ -282,12 +223,11 @@ async def download_assets(
     sem = asyncio.Semaphore(concurrency)
 
     # Timeout por kind (ms)
-    KIND_TIMEOUT = {"audio": 300000, "video": 600000, "slide": 60000, "page": 60000}
+    KIND_TIMEOUT = {"audio": 300000, "video": 600000, "page": 60000}
     # Stat bucket por kind
     KIND_STAT = {
         "audio": ("audios_downloaded", "audios_skipped"),
         "video": ("videos_downloaded", "videos_skipped"),
-        "slide": ("video_slides_downloaded", "video_slides_skipped"),
         "page": ("pages_downloaded", "pages_skipped"),
     }
 
@@ -313,92 +253,3 @@ async def download_assets(
     return stats
 
 
-def build_pptx_from_slides(vid_dir: Path) -> Path | None:
-    """Monta .pptx a partir dos slides PNG + meta.json de um Video Overview.
-
-    Cada slide vira um slide do PPT com imagem full-bleed (16:9). Alt + texto
-    do slide viram speaker notes.
-    """
-    try:
-        from pptx import Presentation
-        from pptx.util import Inches, Pt
-    except ImportError:
-        return None
-
-    meta_path = vid_dir / "meta.json"
-    slides_dir = vid_dir / "slides"
-    if not (meta_path.exists() and slides_dir.exists()):
-        return None
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    slides_meta = meta.get("slides_meta", [])
-    slide_files = sorted(slides_dir.glob("slide_*.png"))
-    if not slide_files:
-        return None
-
-    prs = Presentation()
-    prs.slide_width = Inches(13.333)
-    prs.slide_height = Inches(7.5)
-    blank_layout = prs.slide_layouts[6]
-
-    # Slide 0: titulo
-    title_slide = prs.slides.add_slide(prs.slide_layouts[5])
-    title_slide.shapes.title.text = meta.get("title", "Video Overview")
-    if title_slide.shapes.title.text_frame.paragraphs:
-        title_slide.shapes.title.text_frame.paragraphs[0].font.size = Pt(40)
-
-    # Ler text.md uma vez pra parsear por slide
-    text_md_content = ""
-    text_md = vid_dir / "text.md"
-    if text_md.exists():
-        text_md_content = text_md.read_text(encoding="utf-8")
-
-    for i, img_path in enumerate(slide_files):
-        slide = prs.slides.add_slide(blank_layout)
-        slide.shapes.add_picture(
-            str(img_path), 0, 0,
-            width=prs.slide_width, height=prs.slide_height,
-        )
-        # Speaker notes
-        notes_parts = []
-        if i < len(slides_meta):
-            sm = slides_meta[i]
-            if sm.get("alt"):
-                notes_parts.append(f"ALT: {sm['alt']}")
-        if text_md_content:
-            marker = f"## Slide {i+1}\n"
-            next_marker = f"## Slide {i+2}\n"
-            if marker in text_md_content:
-                seg = text_md_content.split(marker, 1)[1]
-                if next_marker in seg:
-                    seg = seg.split(next_marker, 1)[0]
-                notes_parts.append(seg.strip())
-        if notes_parts:
-            slide.notes_slide.notes_text_frame.text = "\n\n".join(notes_parts)
-
-    out_path = vid_dir / "presentation.pptx"
-    prs.save(str(out_path))
-    return out_path
-
-
-def build_all_pptx(raw_dir: Path) -> dict:
-    """Varre assets/video_overviews/ e gera .pptx pra cada Video Overview."""
-    vo_root = raw_dir / "assets" / "video_overviews"
-    stats = {"generated": 0, "skipped_existing": 0, "errors": []}
-    if not vo_root.exists():
-        return stats
-    for vid_dir in sorted(vo_root.iterdir()):
-        if not vid_dir.is_dir():
-            continue
-        out_path = vid_dir / "presentation.pptx"
-        if out_path.exists():
-            stats["skipped_existing"] += 1
-            continue
-        try:
-            result = build_pptx_from_slides(vid_dir)
-            if result:
-                stats["generated"] += 1
-            else:
-                stats["errors"].append((vid_dir.name, "sem slides ou meta"))
-        except Exception as e:
-            stats["errors"].append((vid_dir.name, str(e)[:150]))
-    return stats
