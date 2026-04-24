@@ -73,6 +73,15 @@ class ClaudeAIParser(BaseParser):
         if not proj_df.empty:
             proj_df.to_parquet(output_dir / f"{self.source_name}_project_metadata.parquet")
 
+    def parse_files(self, input_paths: list[Path]) -> None:
+        """Ingestao incremental: le cada conversations.json passado e acumula em self.
+
+        Simetrico a parsers CLI. Uso tipico: passar apenas exports novos pra um
+        upsert_unified() sem reparsear o historico todo.
+        """
+        for path in input_paths:
+            self.parse(Path(path))
+
     def parse(self, input_path: Path) -> None:
         with open(input_path, encoding="utf-8") as f:
             conversations = json.load(f)
