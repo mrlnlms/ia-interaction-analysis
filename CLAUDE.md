@@ -29,6 +29,13 @@ PYTHONPATH=. python scripts/ingest_web_claude.py "data/raw/Claude Data <pasta-no
 PYTHONPATH=. python scripts/chatgpt-export.py --no-voice-pass                        # 1. Captura (fetcha so novos/atualizados)
 PYTHONPATH=. python scripts/chatgpt-reconcile.py "data/raw/ChatGPT Data <date>"      # 2. Merge historico (data/merged/ChatGPT/<date>/)
 PYTHONPATH=. python scripts/chatgpt-download-assets.py "data/raw/ChatGPT Data <date>" # 3. Baixa imagens novas (skip se ja tem)
+PYTHONPATH=. python scripts/chatgpt-download-project-sources.py "data/raw/ChatGPT Data <date>" # 4. Baixa knowledge files de projects (?gizmo_id obrigatorio)
+
+# Captura incremental Gemini (uso diario, ~3-5min por conta)
+# Login 1x por conta: python scripts/gemini-login.py --account {1|2}
+PYTHONPATH=. python scripts/gemini-export.py --account 1          # 1. Lista + fetch via batchexecute API (substitui scraper DOM antigo)
+PYTHONPATH=. python scripts/gemini-download-assets.py --account 1  # 2. Baixa imagens (user uploads + model-generated) de URLs lh3.googleusercontent.com
+# Idem --account 2. Incremental por default (compara created_at_secs com dump anterior), --full pra rebuild.
 # Flags: --full forca rebuild (raramente preciso), --dry-run so discovery. NAO TEM integracao no pipeline unified/DuckDB ainda — ver backlog #29, #33
 
 # Pipeline completo brute force (reconstroi unified do zero — usar apos fix de parser)
@@ -132,6 +139,7 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 - **DVC runbook:** `docs/dvc-runbook.md` — comandos DVC, recuperacao de credenciais, troubleshooting OAuth. Data backup + versionamento no Google Drive.
 - **DVC setup manual:** `docs/dvc-setup-manual.md` — passo-a-passo pra montar o esquema DVC+Drive do zero (Google Cloud, OAuth, primeiro push). Use se precisar refazer em outra maquina.
 - **Pipeline overview:** `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
+- **USP/MBA provas workflow:** `docs/usp-mba-provas-workflow.md` — pipeline que processa chats claude_ai de provas do MBA USP/ESALQ em mds distribuidos no vault externo (`~/Desktop/Data Science & Analytics/`). Script: `scripts/generate_usp_provas_md.py`. Estado: 15 mds processados, 1 prova pendente (Multinivel II).
 - **Inventario fontes:** `docs/research/inventario-fontes.md` — detalhes de cada fonte, excecoes, mapeamentos
 - **Filesystem chat-inputs registry:** `docs/research/filesystem-chat-inputs-registry.md` — registro contínuo (rolling) de arquivos achados no filesystem que são conversas AI completas ou inputs usados em chats. Complementa `inventario-txt-filesystem.md` (que foi pontual, 31/mar/2026). **Quando achar novo arquivo desse tipo, registrar aqui antes de esquecer.**
 - **Fundamentacao teorica:** `docs/research/fundamentacao-teorica.md`
