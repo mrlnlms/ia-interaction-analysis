@@ -1,0 +1,621 @@
+---
+title: "Descriptive Quantitizing — DIME Level 1-D"
+subtitle: "Panorama quantitativo da inter-respondent matrix pós-categorização"
+format:
+  html:
+    code-fold: true
+    code-summary: "Código"
+    toc: true
+    toc-depth: 3
+    theme: flatly
+    fig-width: 10
+    fig-height: 6
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| code-fold: true
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import matplotlib.pyplot as plt
+from scipy.stats import entropy
+from src.db import DuckDBManager
+
+import os
+os.chdir(_project_root)
+
+db = DuckDBManager('data/unified')
+
+# Dados curados
+hierarchy = pd.read_parquet('data/curated/entity_hierarchy.parquet')
+topics = pd.read_parquet('data/curated/conversation_topics.parquet')
+vocab = pd.read_parquet('data/curated/topics_vocabulary.parquet')
+
+# Conversas e mensagens via DuckDB (filtro: human_ai + NULL)
+convs = db.query("""
+    SELECT * FROM conversations
+    WHERE interaction_type = 'human_ai' OR interaction_type IS NULL
+""")
+msgs = db.query("""
+    SELECT m.* FROM messages m
+    INNER JOIN conversations c ON m.conversation_id = c.conversation_id
+    WHERE c.interaction_type = 'human_ai' OR c.interaction_type IS NULL
+""")
+
+# JOIN principal: conversas com hierarquia
+merged = convs.merge(hierarchy, on='conversation_id', how='inner', suffixes=('', '_h'))
+# Usar source do conversations (mais confiavel)
+if 'source_h' in merged.columns:
+    merged = merged.drop(columns=['source_h'])
+
+# Paleta consistente para sources
+SOURCE_COLORS = {
+    'claude_ai': '#D97706',
+    'chatgpt': '#10A37F',
+    'qwen': '#7C3AED',
+    'deepseek': '#2563EB',
+    'perplexity': '#1D9BF0',
+    'gemini': '#4285F4',
+    'notebooklm': '#EA4335',
+    'claude_code': '#D4A574',
+    'codex': '#8B6914',
+    'gemini_cli': '#0F9D58',
+}
+
+print(f"Conversas no universo human_ai: {len(convs):,}")
+print(f"Conversas com hierarquia (análise): {len(merged):,}")
+print(f"Mensagens carregadas: {len(msgs):,}")
+```
+
+## Nota sobre cobertura {.callout-note}
+
+```{python}
+#| label: gap-report
+
+n_human = len(convs)
+n_hier = merged.conversation_id.nunique()
+n_gap = n_human - n_hier
+pct = n_hier / n_human * 100
+
+gap = convs[~convs.conversation_id.isin(set(hierarchy.conversation_id))]
+gap_summary = gap.groupby('source').agg(
+    conversas=('conversation_id', 'count'),
+    mediana_msgs=('message_count', 'median'),
+    max_msgs=('message_count', 'max')
+).sort_values('conversas', ascending=False)
+
+print(f"Cobertura: {n_hier:,} de {n_human:,} conversas human_ai ({pct:.1f}%)")
+print(f"Gap: {n_gap} conversas sem hierarquia:\n")
+print(gap_summary.to_string())
+print(f"\nA maioria do gap são conversas descartadas no GT Lixo (nb 15) — ")
+print(f"vazias ou com conteúdo insuficiente. ~10 outliers com >20 msgs merecem revisão futura.")
+```
+
+---
+
+# 1. Entity Matrix
+
+## 1.1 Distribuição por entity
+
+```{python}
+#| label: entity-distribution
+
+entity_counts = merged.groupby('entity').conversation_id.nunique().sort_values(ascending=True)
+
+fig = px.bar(
+    x=entity_counts.values,
+    y=entity_counts.index,
+    orientation='h',
+    labels={'x': 'Conversas', 'y': ''},
+    title=f'Conversas por entity (N={entity_counts.sum():,})',
+    color=entity_counts.values,
+    color_continuous_scale='Viridis',
+)
+fig.update_layout(
+    showlegend=False,
+    coloraxis_showscale=False,
+    height=500,
+    margin=dict(l=200),
+)
+# Annotate values
+for i, (val, name) in enumerate(zip(entity_counts.values, entity_counts.index)):
+    fig.add_annotation(x=val, y=name, text=f" {val}", showarrow=False, xanchor='left', font=dict(size=11))
+fig.show()
+
+# Métricas de concentração
+total = entity_counts.sum()
+top3 = entity_counts.nlargest(3)
+top3_pct = top3.sum() / total * 100
+gini_vals = np.sort(entity_counts.values)
+n = len(gini_vals)
+gini = (2 * np.sum((np.arange(1, n+1)) * gini_vals) - (n + 1) * np.sum(gini_vals)) / (n * np.sum(gini_vals))
+
+print(f"\nTop 3 entities concentram {top3_pct:.1f}% das conversas:")
+for name, val in top3.items():
+    print(f"  {name}: {val} ({val/total*100:.1f}%)")
+print(f"\nGini index: {gini:.3f} (0=perfeita igualdade, 1=total concentração)")
+print(f"→ Distribuição {'muito desigual' if gini > 0.5 else 'moderadamente desigual' if gini > 0.3 else 'relativamente equilibrada'}.")
+```
+
+## 1.2 Source × Entity
+
+```{python}
+#| label: source-entity-heatmap
+
+cross = merged.groupby(['entity', 'source']).conversation_id.nunique().unstack(fill_value=0)
+# Ordenar entities por total desc
+cross = cross.loc[cross.sum(axis=1).sort_values(ascending=False).index]
+# Ordenar sources por total desc
+cross = cross[cross.sum().sort_values(ascending=False).index]
+
+fig = px.imshow(
+    cross,
+    labels=dict(x='Source', y='Entity', color='Conversas'),
+    title='Conversas por entity × source',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+    text_auto=True,
+)
+fig.update_layout(height=600, margin=dict(l=200))
+fig.show()
+
+# Dominância: pra cada entity, qual source tem mais?
+print("\nDominância por entity (source com mais conversas):")
+for entity in cross.index:
+    row = cross.loc[entity]
+    dominant = row.idxmax()
+    pct = row.max() / row.sum() * 100
+    n_sources = (row > 0).sum()
+    print(f"  {entity:30s} → {dominant:15s} ({pct:.0f}%, presente em {n_sources} sources)")
+```
+
+## 1.3 Timeline temporal de entities
+
+```{python}
+#| label: entity-timeline
+
+merged['month'] = pd.to_datetime(merged['created_at']).dt.to_period('M').dt.to_timestamp()
+
+timeline = merged.groupby(['month', 'entity']).conversation_id.nunique().reset_index()
+timeline.columns = ['month', 'entity', 'conversas']
+
+# Top 8 entities pra legibilidade
+top8 = merged.entity.value_counts().head(8).index.tolist()
+timeline_top = timeline[timeline.entity.isin(top8)]
+
+fig = px.area(
+    timeline_top,
+    x='month', y='conversas', color='entity',
+    title='Timeline de entities (top 8, por mês)',
+    labels={'month': '', 'conversas': 'Conversas/mês', 'entity': 'Entity'},
+)
+fig.update_layout(height=500, hovermode='x unified')
+fig.show()
+
+# Primeira e última aparição
+print("\nPeríodo de atividade por entity:")
+entity_periods = merged.groupby('entity').created_at.agg(['min', 'max'])
+entity_periods = entity_periods.sort_values('min')
+for entity, row in entity_periods.iterrows():
+    s = pd.to_datetime(row['min'])
+    e = pd.to_datetime(row['max'])
+    start = s.strftime('%b/%Y') if pd.notna(s) else '?'
+    end = e.strftime('%b/%Y') if pd.notna(e) else '?'
+    print(f"  {entity:30s} {start} → {end}")
+```
+
+## 1.4 Dispersão: entities concentradas vs distribuídas
+
+```{python}
+#| label: entity-dispersion
+
+# Pra cada entity: entropia de Shannon sobre distribuição de sources
+dispersion = []
+for entity in cross.index:
+    row = cross.loc[entity]
+    probs = row[row > 0] / row.sum()
+    h = entropy(probs, base=2)
+    h_max = np.log2(len(probs)) if len(probs) > 1 else 0
+    h_norm = h / h_max if h_max > 0 else 0
+    dispersion.append({
+        'entity': entity,
+        'n_sources': (row > 0).sum(),
+        'entropy': h,
+        'entropy_norm': h_norm,
+        'total_convs': row.sum(),
+        'dominant_source': row.idxmax(),
+        'dominant_pct': row.max() / row.sum() * 100,
+    })
+
+disp_df = pd.DataFrame(dispersion).sort_values('entropy_norm', ascending=True)
+
+fig = px.scatter(
+    disp_df,
+    x='entropy_norm', y='entity',
+    size='total_convs', color='n_sources',
+    hover_data=['dominant_source', 'dominant_pct'],
+    title='Dispersão de entities entre plataformas (entropia normalizada)',
+    labels={'entropy_norm': 'Entropia normalizada (0=1 source, 1=uniforme)', 'entity': '', 'n_sources': 'Nº sources'},
+    color_continuous_scale='Viridis',
+)
+fig.update_layout(height=500, margin=dict(l=200))
+fig.show()
+
+print("Entities mais concentradas (< 0.3 entropia norm):")
+for _, r in disp_df[disp_df.entropy_norm < 0.3].iterrows():
+    print(f"  {r.entity:30s} → {r.dominant_pct:.0f}% em {r.dominant_source} ({r.n_sources} sources)")
+
+print("\nEntities mais distribuídas (> 0.7 entropia norm):")
+for _, r in disp_df[disp_df.entropy_norm > 0.7].iterrows():
+    print(f"  {r.entity:30s} → spread across {r.n_sources} sources (dominant: {r.dominant_pct:.0f}%)")
+```
+
+---
+
+# 2. Topic Matrix
+
+```{python}
+#| label: topic-setup
+
+# JOIN topics com hierarchy pra ter source e entity
+topics_merged = topics.merge(
+    merged[['conversation_id', 'source', 'entity', 'created_at']].drop_duplicates('conversation_id'),
+    on='conversation_id',
+    how='inner'
+)
+print(f"Topic assignments com hierarquia: {len(topics_merged):,}")
+print(f"Conversas com topics: {topics_merged.conversation_id.nunique():,}")
+```
+
+## 2.1 Frequência de topics
+
+```{python}
+#| label: topic-frequency
+
+# Primários vs secundários
+primary = topics_merged[topics_merged.role == 'primary']
+secondary = topics_merged[topics_merged.role == 'secondary']
+
+topic_freq = topics_merged.groupby(['topic', 'role']).conversation_id.nunique().unstack(fill_value=0)
+topic_freq['total'] = topic_freq.sum(axis=1)
+topic_freq = topic_freq.sort_values('total', ascending=False)
+
+# Top 30
+top30 = topic_freq.head(30)
+
+fig = go.Figure()
+if 'primary' in top30.columns:
+    fig.add_trace(go.Bar(
+        y=top30.index[::-1], x=top30['primary'].values[::-1],
+        name='Primary', orientation='h', marker_color='#2563EB'
+    ))
+if 'secondary' in top30.columns:
+    fig.add_trace(go.Bar(
+        y=top30.index[::-1], x=top30['secondary'].values[::-1],
+        name='Secondary', orientation='h', marker_color='#93C5FD'
+    ))
+
+fig.update_layout(
+    barmode='stack',
+    title=f'Top 30 topics por frequência (de {len(topic_freq)} total)',
+    xaxis_title='Conversas',
+    height=700,
+    margin=dict(l=250),
+)
+fig.show()
+
+print(f"\nTotal de topics distintos usados: {len(topic_freq)}")
+print(f"Conversas com primary topic: {primary.conversation_id.nunique():,}")
+print(f"Conversas com secondary topic: {secondary.conversation_id.nunique():,}")
+print(f"\nTop 5 topics:")
+for topic, row in topic_freq.head(5).iterrows():
+    print(f"  {topic:40s} → {row['total']:3.0f} convs (primary: {row.get('primary',0):.0f}, secondary: {row.get('secondary',0):.0f})")
+```
+
+## 2.2 Co-ocorrência primary + secondary
+
+```{python}
+#| label: topic-cooccurrence
+
+# Para cada conversa com primary E secondary, qual o par?
+pri = topics_merged[topics_merged.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'primary_topic'})
+sec = topics_merged[topics_merged.role == 'secondary'][['conversation_id', 'topic']].rename(columns={'topic': 'secondary_topic'})
+
+pairs = pri.merge(sec, on='conversation_id')
+pair_counts = pairs.groupby(['primary_topic', 'secondary_topic']).conversation_id.nunique().reset_index()
+pair_counts.columns = ['primary', 'secondary', 'count']
+pair_counts = pair_counts.sort_values('count', ascending=False)
+
+print(f"Conversas com par primary+secondary: {pairs.conversation_id.nunique():,}")
+print(f"Pares únicos: {len(pair_counts)}")
+print(f"\nTop 20 co-ocorrências:")
+for _, r in pair_counts.head(20).iterrows():
+    print(f"  {r['count']:3d}× | {r['primary']:35s} + {r['secondary']}")
+
+# Heatmap dos top 15 primary × top 15 secondary
+top_pri = pair_counts.groupby('primary')['count'].sum().nlargest(12).index
+top_sec = pair_counts.groupby('secondary')['count'].sum().nlargest(12).index
+sub = pair_counts[pair_counts.primary.isin(top_pri) & pair_counts.secondary.isin(top_sec)]
+co_matrix = sub.pivot_table(index='primary', columns='secondary', values='count', fill_value=0)
+
+fig = px.imshow(
+    co_matrix,
+    title='Co-ocorrência: top 12 primary × top 12 secondary topics',
+    labels=dict(x='Secondary topic', y='Primary topic', color='Conversas'),
+    color_continuous_scale='Blues',
+    aspect='auto',
+    text_auto=True,
+)
+fig.update_layout(height=500, margin=dict(l=250, b=200))
+fig.update_xaxes(tickangle=45)
+fig.show()
+```
+
+## 2.3 Perfil temático por source
+
+```{python}
+#| label: topics-by-source
+
+# Top 15 topics overall, distribuição por source
+top15_topics = topic_freq.head(15).index.tolist()
+ts = topics_merged[topics_merged.topic.isin(top15_topics)]
+source_topic = ts.groupby(['source', 'topic']).conversation_id.nunique().unstack(fill_value=0)
+
+# Normalizar por total de convs em cada source (pra comparar perfis)
+source_totals = merged.groupby('source').conversation_id.nunique()
+source_topic_pct = source_topic.div(source_totals, axis=0) * 100
+
+fig = px.imshow(
+    source_topic_pct.T,
+    labels=dict(x='Source', y='Topic', color='% das convs\nda source'),
+    title='Perfil temático por plataforma (% das conversas, top 15 topics)',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+    text_auto='.0f',
+)
+fig.update_layout(height=550, margin=dict(l=250))
+fig.show()
+
+print("Leitura: cada coluna mostra o 'DNA temático' de uma plataforma.")
+print("Valores altos = essa plataforma é proporcionalmente mais usada pra esse tema.")
+```
+
+---
+
+# 3. Mensagens — primeiro contato
+
+```{python}
+#| label: msgs-setup
+
+# Mensagens das conversas com hierarquia
+hier_ids = set(merged.conversation_id)
+msgs_h = msgs[msgs.conversation_id.isin(hier_ids)].copy()
+
+# Separar human/assistant
+msgs_human = msgs_h[msgs_h.role == 'user']
+msgs_assistant = msgs_h[msgs_h.role == 'assistant']
+
+# Merge com entity (msgs ja tem source)
+msgs_with_source = msgs_h.merge(
+    merged[['conversation_id', 'entity']].drop_duplicates('conversation_id'),
+    on='conversation_id', how='left'
+)
+
+print(f"Mensagens no universo: {len(msgs_h):,}")
+print(f"  Human: {len(msgs_human):,} ({len(msgs_human)/len(msgs_h)*100:.1f}%)")
+print(f"  Assistant: {len(msgs_assistant):,} ({len(msgs_assistant)/len(msgs_h)*100:.1f}%)")
+print(f"  Outros roles: {len(msgs_h) - len(msgs_human) - len(msgs_assistant):,}")
+```
+
+## 3.1 Distribuição de word_count por role
+
+```{python}
+#| label: wordcount-distribution
+
+msgs_with_source['word_count_safe'] = msgs_with_source['word_count'].fillna(0).astype(float)
+
+# Filtrar outliers extremos pra visualização (manter dados completos pra stats)
+for_plot = msgs_with_source[
+    (msgs_with_source.role.isin(['user', 'assistant'])) &
+    (msgs_with_source.word_count_safe > 0) &
+    (msgs_with_source.word_count_safe < msgs_with_source.word_count_safe.quantile(0.99))
+]
+
+fig = px.violin(
+    for_plot,
+    x='role', y='word_count_safe', color='role',
+    box=True, points=False,
+    title='Distribuição de word_count por role (sem top 1% outliers)',
+    labels={'word_count_safe': 'Word count', 'role': 'Role'},
+    color_discrete_map={'user': '#3B82F6', 'assistant': '#F97316'},
+)
+fig.update_layout(height=450, showlegend=False)
+fig.show()
+
+# Stats por role
+print("Estatísticas de word_count:")
+for role_name, role_data in [('User', msgs_with_source[msgs_with_source.role == 'user']),
+                              ('Assistant', msgs_with_source[msgs_with_source.role == 'assistant'])]:
+    wc = role_data.word_count_safe
+    print(f"\n  {role_name}:")
+    print(f"    N={len(wc):,} | mean={wc.mean():.0f} | median={wc.median():.0f} | std={wc.std():.0f}")
+    print(f"    min={wc.min():.0f} | Q1={wc.quantile(0.25):.0f} | Q3={wc.quantile(0.75):.0f} | max={wc.max():.0f}")
+```
+
+## 3.2 Word count por role × source
+
+```{python}
+#| label: wordcount-by-source
+
+role_source = msgs_with_source[msgs_with_source.role.isin(['user', 'assistant'])].groupby(
+    ['source', 'role']
+).agg(
+    n_msgs=('word_count_safe', 'count'),
+    mean_wc=('word_count_safe', 'mean'),
+    median_wc=('word_count_safe', 'median'),
+    total_words=('word_count_safe', 'sum'),
+).reset_index()
+
+# Median word count por source × role
+fig = px.bar(
+    role_source,
+    x='source', y='median_wc', color='role',
+    barmode='group',
+    title='Mediana de word_count por source × role',
+    labels={'median_wc': 'Mediana word count', 'source': '', 'role': 'Role'},
+    color_discrete_map={'user': '#3B82F6', 'assistant': '#F97316'},
+)
+fig.update_layout(height=400)
+fig.show()
+```
+
+## 3.3 Message count por conversa
+
+```{python}
+#| label: msgcount-distribution
+
+fig = px.histogram(
+    merged[merged.message_count <= merged.message_count.quantile(0.95)],
+    x='message_count',
+    color='source',
+    title='Distribuição de message_count por conversa (até P95)',
+    labels={'message_count': 'Mensagens por conversa', 'count': 'Conversas'},
+    color_discrete_map=SOURCE_COLORS,
+    nbins=50,
+    barmode='overlay',
+    opacity=0.6,
+)
+fig.update_layout(height=450)
+fig.show()
+
+# Stats por source
+print("Message count por conversa, por source:")
+mc_stats = merged.groupby('source').message_count.describe()[['count', 'mean', '50%', 'max']]
+mc_stats.columns = ['N', 'Mean', 'Median', 'Max']
+mc_stats = mc_stats.sort_values('N', ascending=False)
+print(mc_stats.to_string(float_format='{:.0f}'.format))
+```
+
+## 3.4 Message count por entity
+
+```{python}
+#| label: msgcount-by-entity
+
+entity_msg_stats = merged.groupby('entity').agg(
+    n_convs=('conversation_id', 'nunique'),
+    mean_msgs=('message_count', 'mean'),
+    median_msgs=('message_count', 'median'),
+    total_msgs=('message_count', 'sum'),
+).sort_values('total_msgs', ascending=True)
+
+fig = px.bar(
+    entity_msg_stats.reset_index(),
+    y='entity', x='total_msgs',
+    orientation='h',
+    title='Total de mensagens por entity',
+    labels={'total_msgs': 'Total mensagens', 'entity': ''},
+    color='mean_msgs',
+    color_continuous_scale='Viridis',
+)
+fig.update_layout(height=500, margin=dict(l=200), coloraxis_colorbar_title='Média msgs/conv')
+fig.show()
+
+print("Insights:")
+densest = entity_msg_stats.sort_values('mean_msgs', ascending=False).head(3)
+for entity, row in densest.iterrows():
+    print(f"  {entity}: {row.mean_msgs:.0f} msgs/conv em média (conversas mais densas)")
+lightest = entity_msg_stats.sort_values('mean_msgs').head(3)
+for entity, row in lightest.iterrows():
+    print(f"  {entity}: {row.mean_msgs:.0f} msgs/conv em média (interações mais curtas)")
+```
+
+## 3.5 Proporção human/assistant em words por plataforma
+
+```{python}
+#| label: word-ratio
+
+word_totals = msgs_with_source[msgs_with_source.role.isin(['user', 'assistant'])].groupby(
+    ['source', 'role']
+).word_count_safe.sum().unstack(fill_value=0)
+
+word_totals['total'] = word_totals.sum(axis=1)
+word_totals['pct_user'] = word_totals['user'] / word_totals['total'] * 100
+word_totals['pct_assistant'] = word_totals['assistant'] / word_totals['total'] * 100
+word_totals['ratio'] = word_totals['assistant'] / word_totals['user']
+word_totals = word_totals.sort_values('ratio')
+
+fig = go.Figure()
+fig.add_trace(go.Bar(
+    y=word_totals.index,
+    x=word_totals['pct_user'],
+    name='User',
+    orientation='h',
+    marker_color='#3B82F6',
+    text=[f"{v:.0f}%" for v in word_totals['pct_user']],
+    textposition='inside',
+))
+fig.add_trace(go.Bar(
+    y=word_totals.index,
+    x=word_totals['pct_assistant'],
+    name='Assistant',
+    orientation='h',
+    marker_color='#F97316',
+    text=[f"{v:.0f}%" for v in word_totals['pct_assistant']],
+    textposition='inside',
+))
+fig.update_layout(
+    barmode='stack',
+    title='Proporção de words: human vs assistant, por plataforma',
+    xaxis_title='% do total de palavras',
+    height=400,
+    margin=dict(l=150),
+)
+fig.show()
+
+print("Ratio assistant/human (>1 = AI fala mais):")
+for source, row in word_totals.sort_values('ratio', ascending=False).iterrows():
+    bar = '█' * int(min(row['ratio'], 20))
+    print(f"  {source:15s} {row['ratio']:5.1f}× {bar}")
+```
+
+---
+
+# Resumo dos achados
+
+```{python}
+#| label: summary
+
+print("=" * 70)
+print("RESUMO — Descriptive Quantitizing")
+print("=" * 70)
+print(f"\nUniverso: {n_hier:,} conversas categorizadas ({pct:.1f}% do human_ai)")
+print(f"Mensagens: {len(msgs_h):,}")
+print(f"Entities: {merged.entity.nunique()}")
+print(f"Topics distintos: {len(topic_freq)}")
+print(f"\n→ Ver cada seção acima para achados específicos.")
+print(f"→ Próximo passo: 02-exploratory-quantitizing.qmd (MCA, clusters, eras temporais)")
+```
+
+```{python}
+#| label: cleanup
+#| include: false
+
+db.close()
+```

@@ -1,0 +1,599 @@
+---
+title: "Relational Patterns — cruzando entities, topics, plataformas e tempo"
+subtitle: "Onde os padrões se encontram e onde surpreendem"
+format:
+  html:
+    code-fold: true
+    code-summary: "Código"
+    toc: true
+    toc-depth: 3
+    theme: flatly
+    fig-width: 10
+    fig-height: 6
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| code-fold: true
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import os
+os.chdir(_project_root)
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from src.db import DuckDBManager
+
+db = DuckDBManager('data/unified')
+
+hierarchy = pd.read_parquet('data/curated/entity_hierarchy.parquet')
+topics = pd.read_parquet('data/curated/conversation_topics.parquet')
+vocab = pd.read_parquet('data/curated/topics_vocabulary.parquet')
+
+convs = db.query("""
+    SELECT * FROM conversations
+    WHERE interaction_type = 'human_ai' OR interaction_type IS NULL
+""")
+
+conv_msg_stats = db.query("""
+    SELECT
+        m.conversation_id,
+        COUNT(CASE WHEN m.role = 'user' THEN 1 END) as n_user_msgs,
+        COUNT(CASE WHEN m.role = 'assistant' THEN 1 END) as n_asst_msgs,
+        COALESCE(SUM(CASE WHEN m.role = 'user' THEN m.word_count END), 0) as user_words,
+        COALESCE(SUM(CASE WHEN m.role = 'assistant' THEN m.word_count END), 0) as asst_words
+    FROM messages m
+    INNER JOIN conversations c ON m.conversation_id = c.conversation_id
+    WHERE c.interaction_type = 'human_ai' OR c.interaction_type IS NULL
+    GROUP BY m.conversation_id
+""")
+
+# Master merge
+merged = convs.merge(hierarchy, on='conversation_id', how='inner', suffixes=('', '_h'))
+if 'source_h' in merged.columns:
+    merged.drop(columns=['source_h'], inplace=True)
+merged = merged.merge(conv_msg_stats, on='conversation_id', how='left')
+
+# Topics: primary e secondary
+topics_pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'primary_topic'})
+topics_sec = topics[topics.role == 'secondary'][['conversation_id', 'topic']].rename(columns={'topic': 'secondary_topic'})
+merged = merged.merge(topics_pri, on='conversation_id', how='left')
+merged = merged.merge(topics_sec, on='conversation_id', how='left')
+
+# Temporal
+merged['created_dt'] = pd.to_datetime(merged['created_at'])
+merged['year_month'] = merged['created_dt'].dt.to_period('M').dt.to_timestamp()
+merged['quarter'] = merged['created_dt'].dt.to_period('Q').astype(str)
+merged['hour'] = merged['created_dt'].dt.hour
+merged['day_period'] = pd.cut(
+    merged['hour'], bins=[-1, 5, 11, 17, 23],
+    labels=['madrugada', 'manhã', 'tarde', 'noite']
+)
+# Word ratio
+merged['word_ratio'] = (merged['asst_words'] + 1) / (merged['user_words'] + 1)
+
+SOURCE_COLORS = {
+    'claude_ai': '#D97706', 'chatgpt': '#10A37F', 'qwen': '#7C3AED',
+    'deepseek': '#2563EB', 'perplexity': '#1D9BF0', 'gemini': '#4285F4',
+    'notebooklm': '#EA4335', 'claude_code': '#D4A574', 'codex': '#8B6914',
+    'gemini_cli': '#0F9D58',
+}
+
+print(f"Universo: {len(merged):,} conversas | {merged.source.nunique()} sources | {merged.entity.nunique()} entities")
+print(f"Com primary topic: {merged.primary_topic.notna().sum():,} | Com secondary: {merged.secondary_topic.notna().sum():,}")
+```
+
+---
+
+# 1. Entity × Topic — quem fala sobre o quê
+
+## 1.1 Heatmap entity × primary topic
+
+```{python}
+#| label: entity-topic-heatmap
+
+with_topic = merged.dropna(subset=['primary_topic'])
+
+# Top 20 topics
+top20_topics = with_topic.primary_topic.value_counts().head(20).index.tolist()
+# Todas as entities
+et = with_topic[with_topic.primary_topic.isin(top20_topics)]
+cross = et.groupby(['entity', 'primary_topic']).conversation_id.nunique().unstack(fill_value=0)
+cross = cross.loc[cross.sum(axis=1).sort_values(ascending=False).index]
+cross = cross[cross.sum().sort_values(ascending=False).index]
+
+fig = px.imshow(
+    cross,
+    labels=dict(x='Primary topic', y='Entity', color='Conversas'),
+    title='Entity × Primary topic (top 20 topics)',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+    text_auto=True,
+)
+fig.update_layout(height=600, margin=dict(l=200, b=250))
+fig.update_xaxes(tickangle=45)
+fig.show()
+```
+
+## 1.2 Topics exclusivos vs compartilhados
+
+```{python}
+#| label: topic-exclusivity
+
+# Pra cada topic: em quantas entities aparece?
+topic_spread = with_topic.groupby('primary_topic').entity.nunique().sort_values(ascending=False)
+
+exclusive = topic_spread[topic_spread == 1]
+shared = topic_spread[topic_spread >= 5]
+
+print(f"Topics que aparecem em 1 entity só (exclusivos): {len(exclusive)}")
+print(f"Topics que aparecem em 5+ entities (transversais): {len(shared)}")
+
+# Mostrar os exclusivos com mais conversas
+excl_detail = with_topic[with_topic.primary_topic.isin(exclusive.index)]
+excl_counts = excl_detail.groupby(['primary_topic', 'entity']).conversation_id.nunique().reset_index()
+excl_counts.columns = ['topic', 'entity', 'conversas']
+excl_counts = excl_counts.sort_values('conversas', ascending=False)
+
+print(f"\nTop 15 topics exclusivos de uma entity:")
+for _, r in excl_counts.head(15).iterrows():
+    print(f"  {r.conversas:3d}× | {r.topic:40s} → só em {r.entity}")
+
+print(f"\nTopics transversais (5+ entities):")
+for topic, n_ent in shared.items():
+    n_convs = with_topic[with_topic.primary_topic == topic].conversation_id.nunique()
+    print(f"  {n_convs:3d}× | {topic:40s} → {n_ent} entities")
+```
+
+## 1.3 DNA temático de cada entity
+
+```{python}
+#| label: entity-dna
+
+# Pra cada entity: quais os top 5 topics? (perfil temático)
+entities_sorted = merged.entity.value_counts().index.tolist()
+
+for entity in entities_sorted:
+    sub = with_topic[with_topic.entity == entity]
+    if len(sub) == 0:
+        continue
+    top5 = sub.primary_topic.value_counts().head(5)
+    total = len(sub)
+    parts = [f"{t} ({n}, {n/total*100:.0f}%)" for t, n in top5.items()]
+    print(f"\n{entity} ({total} convs com topic):")
+    for p in parts:
+        print(f"  → {p}")
+```
+
+---
+
+# 2. Source × Topic — perfil temático das plataformas
+
+## 2.1 Quais plataformas são generalistas vs especialistas?
+
+```{python}
+#| label: source-topic-entropy
+
+from scipy.stats import entropy
+
+source_topic_dist = with_topic.groupby(['source', 'primary_topic']).conversation_id.nunique().unstack(fill_value=0)
+
+source_entropy = []
+for source in source_topic_dist.index:
+    row = source_topic_dist.loc[source]
+    probs = row[row > 0] / row.sum()
+    h = entropy(probs, base=2)
+    n_topics = (row > 0).sum()
+    source_entropy.append({
+        'source': source,
+        'n_topics': n_topics,
+        'entropy': h,
+        'n_convs': row.sum(),
+    })
+
+se_df = pd.DataFrame(source_entropy).sort_values('entropy', ascending=False)
+
+fig = px.scatter(
+    se_df, x='n_topics', y='entropy', size='n_convs', text='source',
+    title='Generalismo temático: diversidade de topics por plataforma',
+    labels={'n_topics': 'Nº de topics distintos', 'entropy': 'Entropia (diversidade)', 'n_convs': 'Conversas'},
+)
+fig.update_traces(textposition='top center')
+fig.update_layout(height=450)
+fig.show()
+
+print("Leitura: alta entropia + muitos topics = generalista. Baixa entropia = especialista.")
+for _, r in se_df.iterrows():
+    print(f"  {r.source:15s} → {r.n_topics:2.0f} topics, H={r.entropy:.2f}, {r.n_convs:.0f} convs")
+```
+
+## 2.2 Topics que migram entre plataformas
+
+```{python}
+#| label: topic-migration
+
+# Topics presentes em 3+ sources — candidatos a cross-platform
+topic_sources = with_topic.groupby('primary_topic').source.nunique()
+cross_topics = topic_sources[topic_sources >= 3].index
+
+print(f"Topics presentes em 3+ plataformas: {len(cross_topics)}\n")
+
+# Pra cada um: timeline de primeira aparição por source
+for topic in sorted(cross_topics):
+    sub = with_topic[with_topic.primary_topic == topic]
+    first_by_source = sub.groupby('source').created_dt.min().sort_values()
+    sources_str = " → ".join([f"{s} ({d:%b/%y})" for s, d in first_by_source.items()])
+    print(f"  {topic}")
+    print(f"    {sources_str}")
+    print()
+```
+
+---
+
+# 3. Temporal × Entity — ciclos de vida dos projetos
+
+## 3.1 Gantt chart de entities
+
+```{python}
+#| label: entity-gantt
+
+entity_periods = merged.groupby('entity').agg(
+    start=('created_dt', 'min'),
+    end=('created_dt', 'max'),
+    n_convs=('conversation_id', 'nunique'),
+).sort_values('start')
+entity_periods = entity_periods.dropna(subset=['start', 'end'])
+
+fig = go.Figure()
+for i, (entity, row) in enumerate(entity_periods.iterrows()):
+    s = row['start']
+    e = row['end']
+    s_label = s.strftime('%b/%Y') if pd.notna(s) else '?'
+    e_label = e.strftime('%b/%Y') if pd.notna(e) else '?'
+    fig.add_trace(go.Bar(
+        x=[(e - s).days],
+        y=[entity],
+        base=[s],
+        orientation='h',
+        name=entity,
+        marker_color=px.colors.qualitative.Set3[i % len(px.colors.qualitative.Set3)],
+        text=f"{row.n_convs} convs",
+        textposition='inside',
+        hovertemplate=f"{entity}<br>{s_label} → {e_label}<br>{row.n_convs} convs",
+        showlegend=False,
+    ))
+
+fig.update_layout(
+    title='Ciclo de vida das entities (primeira → última conversa)',
+    xaxis_title='', yaxis_title='',
+    height=550, margin=dict(l=200),
+    barmode='stack',
+)
+fig.show()
+```
+
+## 3.2 Intensidade temporal — heatmap entity × quarter
+
+```{python}
+#| label: entity-quarter-heatmap
+
+eq = merged.groupby(['entity', 'quarter']).conversation_id.nunique().unstack(fill_value=0)
+eq = eq.loc[eq.sum(axis=1).sort_values(ascending=False).index]
+
+fig = px.imshow(
+    eq,
+    labels=dict(x='Quarter', y='Entity', color='Conversas'),
+    title='Intensidade: conversas por entity × trimestre',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+)
+fig.update_layout(height=550, margin=dict(l=200, b=150))
+fig.update_xaxes(tickangle=45)
+fig.show()
+
+# Detectar picos
+print("Picos de atividade (>2× a média da entity):")
+for entity in eq.index:
+    row = eq.loc[entity]
+    mean_val = row[row > 0].mean()
+    peaks = row[row > mean_val * 2]
+    if len(peaks) > 0:
+        peak_str = ", ".join([f"{q} ({v:.0f})" for q, v in peaks.items()])
+        print(f"  {entity:30s} (média={mean_val:.0f}) → picos: {peak_str}")
+```
+
+## 3.3 Ausências suspeitas
+
+```{python}
+#| label: absences
+
+# Entities que param de aparecer antes do fim do dataset
+dataset_end = merged.created_dt.max()
+
+print("Entities que desapareceram antes de 2026:\n")
+for entity, row in entity_periods.iterrows():
+    last = row['end']
+    if pd.notna(last) and last < pd.Timestamp('2026-01-01'):
+        gap_days = (dataset_end - last).days
+        print(f"  {entity:30s} última conversa: {last:%d/%b/%Y} ({gap_days} dias atrás)")
+
+# Entities que aparecem SÓ recentemente
+print("\nEntities que só aparecem a partir de 2025:\n")
+for entity, row in entity_periods.iterrows():
+    first = row['start']
+    if pd.notna(first) and first >= pd.Timestamp('2025-01-01'):
+        print(f"  {entity:30s} primeira conversa: {first:%d/%b/%Y} ({row.n_convs} convs)")
+```
+
+---
+
+# 4. Verbosidade — onde a AI fala mais (e onde você fala mais)
+
+## 4.1 Word ratio por entity
+
+```{python}
+#| label: verbosity-entity
+
+verb = merged.dropna(subset=['user_words', 'asst_words']).copy()
+verb = verb[verb.user_words > 0]  # evitar divisão por zero
+
+entity_verb = verb.groupby('entity').agg(
+    total_user=('user_words', 'sum'),
+    total_asst=('asst_words', 'sum'),
+    median_ratio=('word_ratio', 'median'),
+    n=('conversation_id', 'nunique'),
+).reset_index()
+entity_verb['ratio'] = entity_verb['total_asst'] / entity_verb['total_user']
+entity_verb = entity_verb.sort_values('ratio')
+
+fig = px.bar(
+    entity_verb, y='entity', x='ratio', orientation='h',
+    title='Ratio assistant/user words por entity (>1 = AI mais verbosa)',
+    labels={'ratio': 'Ratio (asst words / user words)', 'entity': ''},
+    color='ratio',
+    color_continuous_scale='RdYlBu_r',
+)
+fig.add_vline(x=1, line_dash='dash', line_color='gray', annotation_text='paridade')
+fig.update_layout(height=550, margin=dict(l=200), coloraxis_showscale=False)
+fig.show()
+
+print("Onde VOCÊ fala proporcionalmente mais (ratio < 2):")
+for _, r in entity_verb[entity_verb.ratio < 2].iterrows():
+    print(f"  {r.entity:30s} ratio={r.ratio:.1f}")
+
+print("\nOnde a AI domina (ratio > 5):")
+for _, r in entity_verb[entity_verb.ratio > 5].sort_values('ratio', ascending=False).iterrows():
+    print(f"  {r.entity:30s} ratio={r.ratio:.1f}")
+```
+
+## 4.2 Word ratio por source × entity (os extremos)
+
+```{python}
+#| label: verbosity-source-entity
+
+se_verb = verb.groupby(['source', 'entity']).agg(
+    total_user=('user_words', 'sum'),
+    total_asst=('asst_words', 'sum'),
+    n=('conversation_id', 'nunique'),
+).reset_index()
+se_verb = se_verb[se_verb.n >= 5]  # mínimo 5 conversas
+se_verb['ratio'] = se_verb['total_asst'] / se_verb['total_user']
+
+# Top 10 mais desbalanceados pra cada lado
+print("Top 10 combinações source×entity onde AI é MAIS verbosa:")
+for _, r in se_verb.nlargest(10, 'ratio').iterrows():
+    print(f"  {r.ratio:5.1f}× | {r.source:15s} × {r.entity:25s} ({r.n:.0f} convs)")
+
+print(f"\nTop 10 onde VOCÊ fala mais (menor ratio):")
+for _, r in se_verb.nsmallest(10, 'ratio').iterrows():
+    print(f"  {r.ratio:5.1f}× | {r.source:15s} × {r.entity:25s} ({r.n:.0f} convs)")
+```
+
+## 4.3 Verbosidade ao longo do tempo
+
+```{python}
+#| label: verbosity-temporal
+
+monthly_verb = verb.groupby('year_month').agg(
+    total_user=('user_words', 'sum'),
+    total_asst=('asst_words', 'sum'),
+).reset_index()
+monthly_verb['ratio'] = monthly_verb['total_asst'] / monthly_verb['total_user']
+monthly_verb = monthly_verb[monthly_verb.total_user > 100]  # meses com volume mínimo
+
+fig = px.line(
+    monthly_verb, x='year_month', y='ratio', markers=True,
+    title='Ratio assistant/user words ao longo do tempo',
+    labels={'year_month': '', 'ratio': 'Ratio (asst/user words)'},
+)
+fig.add_hline(y=1, line_dash='dash', line_color='gray', annotation_text='paridade')
+fig.update_layout(height=400)
+fig.show()
+
+# Separar por source
+monthly_source_verb = verb.groupby(['year_month', 'source']).agg(
+    total_user=('user_words', 'sum'),
+    total_asst=('asst_words', 'sum'),
+).reset_index()
+monthly_source_verb['ratio'] = monthly_source_verb['total_asst'] / monthly_source_verb['total_user']
+monthly_source_verb = monthly_source_verb[monthly_source_verb.total_user > 50]
+
+fig = px.line(
+    monthly_source_verb, x='year_month', y='ratio', color='source',
+    title='Ratio assistant/user words por plataforma ao longo do tempo',
+    labels={'year_month': '', 'ratio': 'Ratio', 'source': 'Source'},
+    color_discrete_map=SOURCE_COLORS,
+)
+fig.add_hline(y=1, line_dash='dash', line_color='gray')
+fig.update_layout(height=450, hovermode='x unified')
+fig.show()
+
+print("Interpretação: ratio subindo = AI produzindo mais texto por unidade de input humano.")
+print("Pode refletir: modelos mais verbosos, prompts mais concisos, ou mudança de tipo de tarefa.")
+```
+
+---
+
+# 5. Horário do dia — ritmos de trabalho
+
+## 5.1 Perfil horário por entity
+
+```{python}
+#| label: hourly-entity
+
+hourly = merged.dropna(subset=['hour']).copy()
+
+# Heatmap entity × hora
+eh = hourly.groupby(['entity', 'hour']).conversation_id.nunique().unstack(fill_value=0)
+eh = eh.loc[eh.sum(axis=1).sort_values(ascending=False).index]
+
+fig = px.imshow(
+    eh,
+    labels=dict(x='Hora do dia', y='Entity', color='Conversas'),
+    title='Quando cada entity é usada (hora do dia)',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+)
+fig.update_layout(height=550, margin=dict(l=200))
+fig.show()
+```
+
+## 5.2 Perfil horário por source
+
+```{python}
+#| label: hourly-source
+
+sh = hourly.groupby(['source', 'hour']).conversation_id.nunique().unstack(fill_value=0)
+
+# Normalizar cada source pro total
+sh_pct = sh.div(sh.sum(axis=1), axis=0) * 100
+
+fig = px.imshow(
+    sh_pct,
+    labels=dict(x='Hora do dia', y='Source', color='% do total'),
+    title='Perfil horário de cada plataforma (% normalizado)',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+)
+fig.update_layout(height=400)
+fig.show()
+
+# Madrugada vs dia
+print("Atividade noturna (22h-5h) como % do total por source:")
+for source in sh.index:
+    row = sh.loc[source]
+    noturna = row[[h for h in row.index if h >= 22 or h <= 5]].sum()
+    total = row.sum()
+    pct = noturna / total * 100 if total > 0 else 0
+    bar = '█' * int(pct / 2)
+    print(f"  {source:15s} {pct:5.1f}% {bar}")
+```
+
+## 5.3 Day period × entity — quem é trabalho, quem é madrugada
+
+```{python}
+#| label: dayperiod-entity
+
+dp = merged.dropna(subset=['day_period'])
+dp_cross = dp.groupby(['entity', 'day_period']).conversation_id.nunique().unstack(fill_value=0)
+dp_pct = dp_cross.div(dp_cross.sum(axis=1), axis=0) * 100
+dp_pct = dp_pct.loc[dp_pct.sum(axis=1).sort_values(ascending=False).index]
+
+fig = px.imshow(
+    dp_pct,
+    labels=dict(x='Período', y='Entity', color='%'),
+    title='Distribuição por período do dia × entity (%)',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+    text_auto='.0f',
+)
+fig.update_layout(height=550, margin=dict(l=200))
+fig.show()
+
+# Entities mais noturnas
+print("Entities com >20% na madrugada:")
+if 'madrugada' in dp_pct.columns:
+    noturnas = dp_pct[dp_pct['madrugada'] > 20].sort_values('madrugada', ascending=False)
+    for entity, row in noturnas.iterrows():
+        print(f"  {entity:30s} {row['madrugada']:.0f}% madrugada")
+```
+
+---
+
+# 6. Anomalias e surpresas
+
+```{python}
+#| label: anomalies
+
+print("=" * 70)
+print("ANOMALIAS E SURPRESAS — checklist para investigação qualitativa")
+print("=" * 70)
+
+# 1. Entities mono-plataforma inesperadas
+print("\n1. ENTITIES EM UMA SÓ PLATAFORMA:")
+source_per_entity = merged.groupby('entity').source.nunique()
+mono = source_per_entity[source_per_entity == 1]
+for entity in mono.index:
+    src = merged[merged.entity == entity].source.iloc[0]
+    n = len(merged[merged.entity == entity])
+    print(f"   {entity:30s} → só {src} ({n} convs)")
+
+# 2. Conversas longas em plataformas "rápidas"
+print("\n2. CONVERSAS LONGAS EM PLATAFORMAS DE BUSCA (perplexity, notebooklm):")
+surprises = merged[
+    (merged.source.isin(['perplexity', 'notebooklm'])) &
+    (merged.message_count > 10)
+]
+for _, r in surprises.iterrows():
+    print(f"   {r.source:15s} | {r.message_count:3d} msgs | {str(r.title)[:50]}")
+
+# 3. Entities com word_ratio invertido (user > assistant)
+print("\n3. ENTITIES ONDE USUÁRIO ESCREVE MAIS QUE A AI (ratio < 1.5):")
+for _, r in entity_verb[entity_verb.ratio < 1.5].iterrows():
+    print(f"   {r.entity:30s} ratio={r.ratio:.2f} ({r.n:.0f} convs)")
+
+# 4. Topics que mudam de plataforma ao longo do tempo
+print("\n4. TOPICS COM MIGRAÇÃO TEMPORAL CLARA:")
+if len(cross_topics) > 0:
+    print(f"   (ver seção 2.2 — {len(cross_topics)} topics cross-platform)")
+else:
+    print("   Nenhum topic em 3+ plataformas")
+
+# 5. Gaps temporais por entity
+print("\n5. ENTITIES COM GAPS > 90 DIAS:")
+for entity in entities_sorted:
+    sub = merged[merged.entity == entity].sort_values('created_dt').reset_index(drop=True)
+    if len(sub) < 5:
+        continue
+    diffs = sub.created_dt.diff().dt.days
+    max_gap = diffs.max()
+    if max_gap and max_gap > 90:
+        gap_pos = diffs.idxmax()
+        gap_date = sub.loc[gap_pos, 'created_dt']
+        if pd.notna(gap_date):
+            print(f"   {entity:30s} gap de {max_gap:.0f} dias (retorno ~{gap_date:%b/%Y})")
+
+print("\n→ Cada item acima é candidato a deep-dive qualitativo.")
+```
+
+```{python}
+#| label: cleanup
+#| include: false
+
+db.close()
+```

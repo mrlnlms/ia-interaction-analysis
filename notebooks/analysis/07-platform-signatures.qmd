@@ -1,0 +1,465 @@
+---
+title: "Platform Signatures — retrato quantitativo de cada plataforma"
+subtitle: "O DNA de uso de cada AI: padrões que distinguem as plataformas"
+format:
+  html:
+    code-fold: true
+    code-summary: "Código"
+    toc: true
+    toc-depth: 3
+    theme: flatly
+    fig-width: 10
+    fig-height: 6
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| code-fold: true
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import os
+os.chdir(_project_root)
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from src.db import DuckDBManager
+
+db = DuckDBManager('data/unified')
+hierarchy = pd.read_parquet('data/curated/entity_hierarchy.parquet')
+topics = pd.read_parquet('data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+    SELECT * FROM conversations
+    WHERE interaction_type = 'human_ai' OR interaction_type IS NULL
+""")
+
+conv_stats = db.query("""
+    SELECT
+        m.conversation_id,
+        COUNT(*) as n_msgs,
+        COUNT(CASE WHEN m.role = 'user' THEN 1 END) as n_user,
+        COUNT(CASE WHEN m.role = 'assistant' THEN 1 END) as n_asst,
+        COALESCE(SUM(CASE WHEN m.role = 'user' THEN m.word_count END), 0) as user_words,
+        COALESCE(SUM(CASE WHEN m.role = 'assistant' THEN m.word_count END), 0) as asst_words,
+        COALESCE(AVG(CASE WHEN m.role = 'user' THEN m.word_count END), 0) as avg_user_wc,
+        COALESCE(AVG(CASE WHEN m.role = 'assistant' THEN m.word_count END), 0) as avg_asst_wc,
+        MIN(m.created_at) as first_msg,
+        MAX(m.created_at) as last_msg
+    FROM messages m
+    INNER JOIN conversations c ON m.conversation_id = c.conversation_id
+    WHERE c.interaction_type = 'human_ai' OR c.interaction_type IS NULL
+    GROUP BY m.conversation_id
+""")
+
+merged = convs.merge(hierarchy, on='conversation_id', how='inner', suffixes=('', '_h'))
+if 'source_h' in merged.columns:
+    merged.drop(columns=['source_h'], inplace=True)
+merged = merged.merge(conv_stats, on='conversation_id', how='left')
+merged = merged.drop_duplicates(subset='conversation_id', keep='first')
+
+merged['created_dt'] = pd.to_datetime(merged['created_at'])
+merged['first_msg_dt'] = pd.to_datetime(merged['first_msg'])
+merged['last_msg_dt'] = pd.to_datetime(merged['last_msg'])
+merged['duration_min'] = (merged['last_msg_dt'] - merged['first_msg_dt']).dt.total_seconds() / 60
+merged['word_ratio'] = (merged['asst_words'] + 1) / (merged['user_words'] + 1)
+merged['hour'] = merged['created_dt'].dt.hour
+
+topics_pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'primary_topic'})
+merged = merged.merge(topics_pri, on='conversation_id', how='left')
+
+sources = sorted(merged.source.unique())
+print(f"Universo: {len(merged):,} conversas, {len(sources)} sources")
+```
+
+---
+
+# 1. Radar — perfil multidimensional de cada plataforma
+
+```{python}
+#| label: radar
+
+# Métricas normalizadas (0-1) por source
+metrics = merged.groupby('source').agg(
+    median_msgs=('n_msgs', 'median'),
+    median_user_wc=('avg_user_wc', 'median'),
+    median_asst_wc=('avg_asst_wc', 'median'),
+    median_ratio=('word_ratio', 'median'),
+    n_entities=('entity', 'nunique'),
+    median_duration=('duration_min', 'median'),
+).dropna()
+
+# Normalizar 0-1
+metrics_norm = (metrics - metrics.min()) / (metrics.max() - metrics.min() + 1e-10)
+
+# Radar chart
+categories = ['Msgs/conv', 'User verbosity', 'AI verbosity', 'AI/User ratio', 'Entity diversity', 'Duration']
+
+fig = go.Figure()
+for source in metrics_norm.index:
+    vals = metrics_norm.loc[source].values.tolist()
+    vals.append(vals[0])  # fechar o polígono
+    fig.add_trace(go.Scatterpolar(
+        r=vals,
+        theta=categories + [categories[0]],
+        name=source,
+        fill='toself',
+        opacity=0.3,
+    ))
+
+fig.update_layout(
+    polar=dict(radialaxis=dict(visible=True, range=[0, 1])),
+    title='Radar: perfil multidimensional de cada plataforma (normalizado 0-1)',
+    height=600, width=800,
+)
+fig.show()
+
+# Tabela bruta
+print("Valores absolutos (mediana):")
+print(metrics.round(1).to_string())
+```
+
+---
+
+# 2. Fingerprint temporal — quando cada plataforma é usada
+
+```{python}
+#| label: temporal-fingerprint
+
+# Distribuição horária normalizada por source
+hourly = merged.groupby(['source', 'hour']).conversation_id.nunique().unstack(fill_value=0)
+hourly_pct = hourly.div(hourly.sum(axis=1), axis=0) * 100
+
+fig = go.Figure()
+for source in hourly_pct.index:
+    fig.add_trace(go.Scatter(
+        x=list(range(24)), y=hourly_pct.loc[source].values,
+        mode='lines+markers', name=source,
+        marker=dict(size=4),
+    ))
+
+fig.update_layout(
+    title='Fingerprint temporal: distribuição horária de cada plataforma',
+    xaxis_title='Hora do dia', yaxis_title='% das conversas',
+    height=450,
+)
+fig.show()
+
+# Peak hours por source
+print("Horário de pico por plataforma:")
+for source in hourly_pct.index:
+    peak = hourly_pct.loc[source].idxmax()
+    pct = hourly_pct.loc[source].max()
+    print(f"  {source:15s} → {int(peak):02d}h ({pct:.1f}%)")
+```
+
+## 2.1 Adoption curve — quando cada plataforma entra e sai
+
+```{python}
+#| label: adoption
+
+source_timeline = merged.groupby('source').agg(
+    first=('created_dt', 'min'),
+    last=('created_dt', 'max'),
+    n_convs=('conversation_id', 'nunique'),
+).sort_values('first')
+
+fig = go.Figure()
+for i, (source, row) in enumerate(source_timeline.iterrows()):
+    s = row['first']
+    e = row['last']
+    if pd.isna(s) or pd.isna(e):
+        continue
+    fig.add_trace(go.Bar(
+        x=[(e - s).days],
+        y=[source],
+        base=[s],
+        orientation='h',
+        name=source,
+        text=f"{row.n_convs} convs",
+        textposition='inside',
+        showlegend=False,
+    ))
+
+fig.update_layout(
+    title='Adoption curve: quando cada plataforma foi usada',
+    height=400, margin=dict(l=150),
+    xaxis_title='',
+)
+fig.show()
+
+# Churn: plataformas que não são usadas no último mês do dataset
+last_month = merged.created_dt.max() - pd.Timedelta(days=30)
+print("Status no último mês do dataset:")
+for source, row in source_timeline.iterrows():
+    if pd.isna(row['last']):
+        continue
+    status = '✅ ativa' if row['last'] >= last_month else f'⏸ última vez {row["last"]:%b/%Y}'
+    print(f"  {source:15s} → {status} ({row.n_convs} convs total)")
+```
+
+---
+
+# 3. Conversation shape — como são as conversas de cada plataforma
+
+## 3.1 Distribuição de comprimento
+
+```{python}
+#| label: conversation-length
+
+fig = px.box(
+    merged[merged.n_msgs <= merged.n_msgs.quantile(0.95)],
+    x='source', y='n_msgs',
+    color='source',
+    title='Distribuição de mensagens por conversa (até P95)',
+    labels={'n_msgs': 'Mensagens/conversa', 'source': ''},
+)
+fig.update_layout(height=400, showlegend=False)
+fig.show()
+```
+
+## 3.2 User input vs AI output por plataforma
+
+```{python}
+#| label: input-output
+
+# Scatter: avg user words vs avg assistant words, por conversa, colorido por source
+sample = merged[
+    (merged.avg_user_wc > 0) & (merged.avg_asst_wc > 0) &
+    (merged.avg_user_wc < merged.avg_user_wc.quantile(0.95)) &
+    (merged.avg_asst_wc < merged.avg_asst_wc.quantile(0.95))
+]
+if len(sample) > 3000:
+    sample = sample.sample(3000, random_state=42)
+
+fig = px.scatter(
+    sample, x='avg_user_wc', y='avg_asst_wc', color='source',
+    title='User input vs AI output (avg word count/msg)',
+    labels={'avg_user_wc': 'Avg user words/msg', 'avg_asst_wc': 'Avg assistant words/msg'},
+    opacity=0.4,
+    color_discrete_map={
+        'claude_ai': '#D97706', 'chatgpt': '#10A37F', 'qwen': '#7C3AED',
+        'deepseek': '#2563EB', 'perplexity': '#1D9BF0', 'gemini': '#4285F4',
+        'notebooklm': '#EA4335', 'claude_code': '#D4A574', 'codex': '#8B6914',
+        'gemini_cli': '#0F9D58',
+    },
+)
+fig.add_shape(type='line', x0=0, y0=0, x1=sample.avg_user_wc.max(), y1=sample.avg_user_wc.max(),
+              line=dict(dash='dash', color='gray'))
+fig.update_traces(marker_size=5)
+fig.update_layout(height=550)
+fig.show()
+
+print("Medianas por source:")
+for source in sources:
+    s = merged[merged.source == source]
+    print(f"  {source:15s} user={s.avg_user_wc.median():.0f} wds/msg, asst={s.avg_asst_wc.median():.0f} wds/msg, ratio={s.word_ratio.median():.1f}")
+```
+
+## 3.3 Conversas curtas vs longas — perfil por plataforma
+
+```{python}
+#| label: short-vs-long
+
+merged['length_bucket'] = pd.cut(
+    merged['n_msgs'],
+    bins=[0, 2, 6, 20, 100, float('inf')],
+    labels=['1-2 msgs', '3-6 msgs', '7-20 msgs', '21-100 msgs', '100+ msgs']
+)
+
+bucket_source = merged.groupby(['source', 'length_bucket']).conversation_id.nunique().unstack(fill_value=0)
+bucket_pct = bucket_source.div(bucket_source.sum(axis=1), axis=0) * 100
+
+fig = px.imshow(
+    bucket_pct.values,
+    x=list(bucket_pct.columns),
+    y=list(bucket_pct.index),
+    labels=dict(x='Tamanho', y='Source', color='%'),
+    title='Perfil de comprimento: % conversas por bucket × source',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+    text_auto='.0f',
+)
+fig.update_layout(height=400)
+fig.show()
+```
+
+---
+
+# 4. Thematic specialization — o que cada plataforma sabe fazer
+
+```{python}
+#| label: thematic-specialization
+
+with_topic = merged.dropna(subset=['primary_topic'])
+
+# TF-IDF-like: quão overrepresented é cada topic em cada source vs distribuição geral
+topic_global = with_topic.primary_topic.value_counts(normalize=True)
+
+specialization = []
+for source in sources:
+    sub = with_topic[with_topic.source == source]
+    if len(sub) < 10:
+        continue
+    topic_local = sub.primary_topic.value_counts(normalize=True)
+    for topic in topic_local.index:
+        local_pct = topic_local[topic]
+        global_pct = topic_global.get(topic, 1e-6)
+        lift = local_pct / global_pct
+        specialization.append({
+            'source': source,
+            'topic': topic,
+            'local_pct': local_pct * 100,
+            'global_pct': global_pct * 100,
+            'lift': lift,
+            'n_convs': sub[sub.primary_topic == topic].conversation_id.nunique(),
+        })
+
+spec_df = pd.DataFrame(specialization)
+
+# Top 3 "especialidades" de cada source (maior lift, mín 3 conversas)
+print("Especialidades de cada plataforma (lift = overrepresentation vs média):\n")
+for source in sources:
+    sub = spec_df[(spec_df.source == source) & (spec_df.n_convs >= 3)]
+    if len(sub) == 0:
+        continue
+    top3 = sub.nlargest(3, 'lift')
+    print(f"  {source}:")
+    for _, r in top3.iterrows():
+        print(f"    {r.topic:35s} lift={r.lift:.1f}× ({r.n_convs} convs, {r.local_pct:.1f}% local vs {r.global_pct:.1f}% global)")
+    print()
+```
+
+```{python}
+#| label: specialization-heatmap
+
+# Heatmap: top 5 topics por source (lift)
+top_topics_per_source = []
+for source in sources:
+    sub = spec_df[(spec_df.source == source) & (spec_df.n_convs >= 3)]
+    if len(sub) > 0:
+        top_topics_per_source.extend(sub.nlargest(5, 'lift').topic.tolist())
+
+unique_topics = list(dict.fromkeys(top_topics_per_source))[:25]
+
+lift_matrix = spec_df[spec_df.topic.isin(unique_topics)].pivot_table(
+    index='source', columns='topic', values='lift', fill_value=0
+)
+
+fig = px.imshow(
+    lift_matrix,
+    labels=dict(x='Topic', y='Source', color='Lift'),
+    title='Specialization map: lift de cada topic por plataforma',
+    color_continuous_scale='RdYlBu_r',
+    aspect='auto',
+)
+fig.update_layout(height=450, margin=dict(b=250))
+fig.update_xaxes(tickangle=45)
+fig.show()
+```
+
+---
+
+# 5. Entity portfolio — como cada plataforma distribui projetos
+
+```{python}
+#| label: entity-portfolio
+
+# Pra cada source: distribuição de entities (pie/donut)
+fig = make_subplots(
+    rows=2, cols=5,
+    subplot_titles=sources[:10],
+    specs=[[{'type': 'pie'}]*5, [{'type': 'pie'}]*5],
+)
+
+for i, source in enumerate(sources[:10]):
+    sub = merged[merged.source == source]
+    ent_dist = sub.entity.value_counts().head(6)
+    row = i // 5 + 1
+    col = i % 5 + 1
+    fig.add_trace(
+        go.Pie(labels=ent_dist.index, values=ent_dist.values, textinfo='percent',
+               textposition='inside', showlegend=False, textfont_size=8),
+        row=row, col=col,
+    )
+
+fig.update_layout(title='Portfolio de entities por plataforma (top 6)', height=500)
+fig.show()
+
+# Entropia do portfolio (diversidade)
+from scipy.stats import entropy
+
+print("Diversidade do portfolio de entities (entropia de Shannon):")
+portfolio_ent = []
+for source in sources:
+    sub = merged[merged.source == source]
+    dist = sub.entity.value_counts()
+    h = entropy(dist / dist.sum(), base=2)
+    portfolio_ent.append({'source': source, 'entropy': h, 'n_entities': len(dist), 'n_convs': len(sub)})
+
+pe_df = pd.DataFrame(portfolio_ent).sort_values('entropy', ascending=False)
+for _, r in pe_df.iterrows():
+    bar = '█' * int(r.entropy * 3)
+    print(f"  {r.source:15s} H={r.entropy:.2f} ({r.n_entities:.0f} entities, {r.n_convs:.0f} convs) {bar}")
+```
+
+---
+
+# 6. Distintividade — o que é ÚNICO de cada plataforma
+
+```{python}
+#| label: distinctiveness
+
+print("=" * 70)
+print("O QUE TORNA CADA PLATAFORMA ÚNICA")
+print("=" * 70)
+
+for source in sources:
+    sub = merged[merged.source == source]
+    if len(sub) < 5:
+        continue
+
+    n = len(sub)
+    median_msgs = sub.n_msgs.median()
+    median_ratio = sub.word_ratio.median()
+    top_entity = sub.entity.value_counts().index[0]
+    top_entity_pct = sub.entity.value_counts().iloc[0] / n * 100
+
+    # Hora mais frequente
+    peak_hour = sub.hour.mode().iloc[0] if len(sub.hour.mode()) > 0 else None
+
+    # Topics especiais
+    spec_sub = spec_df[(spec_df.source == source) & (spec_df.n_convs >= 3)]
+    top_spec = spec_sub.nlargest(1, 'lift').iloc[0] if len(spec_sub) > 0 else None
+
+    print(f"\n{'─' * 50}")
+    print(f"  {source.upper()} ({n} convs)")
+    print(f"  Conversas: mediana {median_msgs:.0f} msgs")
+    print(f"  Verbosidade AI: {median_ratio:.1f}× (ratio asst/user)")
+    print(f"  Entity dominante: {top_entity} ({top_entity_pct:.0f}%)")
+    if peak_hour is not None:
+        print(f"  Horário de pico: {int(peak_hour):02d}h")
+    if top_spec is not None:
+        print(f"  Especialidade: {top_spec.topic} (lift={top_spec.lift:.1f}×)")
+```
+
+```{python}
+#| label: cleanup
+#| include: false
+
+db.close()
+```

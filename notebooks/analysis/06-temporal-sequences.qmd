@@ -1,0 +1,444 @@
+---
+title: "Temporal Sequences — transições, fluxos e trajetórias"
+subtitle: "DIME Level 2: padrões sequenciais no uso de plataformas e projetos"
+format:
+  html:
+    code-fold: true
+    code-summary: "Código"
+    toc: true
+    toc-depth: 3
+    theme: flatly
+    fig-width: 10
+    fig-height: 6
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| code-fold: true
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import os
+os.chdir(_project_root)
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+from src.db import DuckDBManager
+
+db = DuckDBManager('data/unified')
+hierarchy = pd.read_parquet('data/curated/entity_hierarchy.parquet')
+topics = pd.read_parquet('data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+    SELECT * FROM conversations
+    WHERE interaction_type = 'human_ai' OR interaction_type IS NULL
+""")
+
+# Merge e ordenar cronologicamente
+merged = convs.merge(
+    hierarchy[['conversation_id', 'entity', 'sub_entity', 'project_group', 'source']].rename(columns={'source': 'h_source'}),
+    on='conversation_id', how='inner'
+)
+merged['created_dt'] = pd.to_datetime(merged['created_at'])
+merged = merged.sort_values('created_dt')
+
+topics_pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'primary_topic'})
+merged = merged.merge(topics_pri, on='conversation_id', how='left')
+
+# Deduplicate multi-membership: pegar a primeira entity por conversa (pra sequências)
+seq = merged.drop_duplicates(subset='conversation_id', keep='first').sort_values('created_dt').reset_index(drop=True)
+
+print(f"Conversas ordenadas: {len(seq):,}")
+print(f"Período: {seq.created_dt.min():%b/%Y} → {seq.created_dt.max():%b/%Y}")
+```
+
+---
+
+# 1. Transições entre plataformas — o que vem depois do quê
+
+## 1.1 Matriz de transição source → source
+
+```{python}
+#| label: source-transition
+
+# Sequência de sources: qual plataforma o usuário vai DEPOIS de usar cada uma
+seq['next_source'] = seq['source'].shift(-1)
+seq['time_gap_hours'] = seq['created_dt'].diff(-1).dt.total_seconds().abs() / 3600
+
+# Filtrar transições com gap < 24h (mesma sessão de trabalho)
+same_session = seq[seq['time_gap_hours'] < 24].dropna(subset=['next_source'])
+
+trans_source = same_session.groupby(['source', 'next_source']).conversation_id.nunique().reset_index()
+trans_source.columns = ['from', 'to', 'count']
+
+# Matriz
+trans_matrix = trans_source.pivot(index='from', columns='to', values='count').fillna(0)
+# Normalizar por linha (% de transições a partir de cada source)
+trans_pct = trans_matrix.div(trans_matrix.sum(axis=1), axis=0) * 100
+
+fig = px.imshow(
+    trans_pct,
+    labels=dict(x='→ Próxima source', y='Source atual →', color='% transições'),
+    title='Matriz de transição: source → source (gap < 24h)',
+    color_continuous_scale='Blues',
+    aspect='auto',
+    text_auto='.0f',
+)
+fig.update_layout(height=500)
+fig.show()
+
+# Auto-transição (ficar na mesma plataforma)
+print("Auto-transição (ficar na mesma plataforma):")
+for source in trans_pct.index:
+    if source in trans_pct.columns:
+        auto = trans_pct.loc[source, source]
+        print(f"  {source:15s} → {auto:.0f}% permanece")
+```
+
+## 1.2 Transições entre entities
+
+```{python}
+#| label: entity-transition
+
+seq['next_entity'] = seq['entity'].shift(-1)
+
+same_session_e = seq[seq['time_gap_hours'] < 24].dropna(subset=['next_entity'])
+
+trans_entity = same_session_e.groupby(['entity', 'next_entity']).conversation_id.nunique().reset_index()
+trans_entity.columns = ['from', 'to', 'count']
+
+# Filtrar auto-transições pra ver os switches
+switches = trans_entity[trans_entity['from'] != trans_entity['to']].sort_values('count', ascending=False)
+
+print(f"Transições entity→entity (gap <24h): {same_session_e.shape[0]:,}")
+print(f"Switches (de→para diferente): {switches['count'].sum():,}")
+print(f"\nTop 20 switches mais frequentes:")
+for _, r in switches.head(20).iterrows():
+    print(f"  {r['count']:3d}× | {r['from']:25s} → {r['to']}")
+```
+
+## 1.3 Sankey de fluxo source → entity (mês a mês)
+
+```{python}
+#| label: sankey-source-entity
+
+# Sankey geral: source → entity
+se = merged.groupby(['source', 'entity']).conversation_id.nunique().reset_index()
+se.columns = ['source', 'entity', 'value']
+se = se[se.value >= 5]  # mínimo 5 conversas
+
+# Criar labels únicos
+sources_list = sorted(se.source.unique())
+entities_list = sorted(se.entity.unique())
+all_labels = sources_list + entities_list
+
+source_idx = {s: i for i, s in enumerate(sources_list)}
+entity_idx = {e: i + len(sources_list) for i, e in enumerate(entities_list)}
+
+fig = go.Figure(go.Sankey(
+    arrangement='snap',
+    node=dict(
+        pad=15, thickness=20,
+        label=all_labels,
+        color=['#3498DB'] * len(sources_list) + ['#E74C3C'] * len(entities_list),
+    ),
+    link=dict(
+        source=[source_idx[r.source] for _, r in se.iterrows()],
+        target=[entity_idx[r.entity] for _, r in se.iterrows()],
+        value=se.value.tolist(),
+        color=['rgba(52,152,219,0.3)'] * len(se),
+    ),
+))
+fig.update_layout(title='Fluxo: Source → Entity (≥5 conversas)', height=600)
+fig.show()
+```
+
+---
+
+# 2. Ritmo semanal e diário
+
+## 2.1 Heatmap dia-da-semana × hora
+
+```{python}
+#| label: weekly-hourly
+
+seq['dow'] = seq['created_dt'].dt.dayofweek  # 0=Mon
+seq['hour'] = seq['created_dt'].dt.hour
+dow_labels = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+
+dh = seq.groupby(['dow', 'hour']).conversation_id.nunique().unstack(fill_value=0)
+dh.index = [dow_labels[int(i)] for i in dh.index]
+dh.columns = [int(c) for c in dh.columns]
+
+fig = px.imshow(
+    dh.values,
+    x=list(dh.columns),
+    y=list(dh.index),
+    labels=dict(x='Hora', y='Dia da semana', color='Conversas'),
+    title='Quando as conversas acontecem: dia da semana × hora',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+)
+fig.update_layout(height=350)
+fig.show()
+
+# Fins de semana vs dias úteis
+weekday = seq[seq.dow < 5]
+weekend = seq[seq.dow >= 5]
+print(f"Dias úteis: {len(weekday):,} conversas ({len(weekday)/len(seq)*100:.0f}%)")
+print(f"Fins de semana: {len(weekend):,} conversas ({len(weekend)/len(seq)*100:.0f}%)")
+```
+
+## 2.2 Ritmo semanal por source
+
+```{python}
+#| label: weekly-source
+
+dow_source = seq.groupby(['source', 'dow']).conversation_id.nunique().unstack(fill_value=0)
+dow_source.columns = [dow_labels[int(i)] for i in dow_source.columns]
+
+# % fim de semana por source
+dow_source['weekend_pct'] = (dow_source['Sáb'] + dow_source['Dom']) / dow_source.sum(axis=1) * 100
+dow_source = dow_source.sort_values('weekend_pct', ascending=False)
+
+print("Uso em fim de semana (% do total de cada source):")
+for source, row in dow_source.iterrows():
+    bar = '█' * int(row.weekend_pct / 2)
+    print(f"  {source:15s} {row.weekend_pct:5.1f}% {bar}")
+```
+
+---
+
+# 3. Velocidade e cadência
+
+## 3.1 Gap entre conversas consecutivas
+
+```{python}
+#| label: inter-conversation-gap
+
+gaps = seq['created_dt'].diff().dt.total_seconds() / 3600  # horas
+gaps = gaps.dropna()
+gaps = gaps[gaps > 0]
+
+gap_plot = pd.DataFrame({'gap_hours': gaps[gaps < 48]})
+fig = px.histogram(
+    gap_plot, x='gap_hours',
+    nbins=96,
+    title='Gap entre conversas consecutivas (horas, até 48h)',
+    labels={'gap_hours': 'Horas entre conversas', 'count': 'Frequência'},
+)
+fig.update_layout(height=350)
+fig.show()
+
+print(f"Gap mediano entre conversas: {gaps.median():.1f}h")
+print(f"Gap médio: {gaps.mean():.1f}h")
+print(f"Gaps < 1h (burst): {(gaps < 1).sum():,} ({(gaps < 1).mean()*100:.0f}%)")
+print(f"Gaps > 24h: {(gaps > 24).sum():,} ({(gaps > 24).mean()*100:.0f}%)")
+print(f"Gaps > 7 dias: {(gaps > 168).sum():,}")
+```
+
+## 3.2 Cadência por entity — quais projetos são sprints vs maratonas
+
+```{python}
+#| label: cadence-entity
+
+entity_cadence = []
+for entity in seq.entity.unique():
+    sub = seq[seq.entity == entity].sort_values('created_dt')
+    if len(sub) < 3:
+        continue
+    g = sub.created_dt.diff().dt.total_seconds() / 3600
+    g = g.dropna()
+    g = g[g > 0]
+    if len(g) == 0:
+        continue
+    span_days = (sub.created_dt.max() - sub.created_dt.min()).days
+    entity_cadence.append({
+        'entity': entity,
+        'n_convs': len(sub),
+        'median_gap_h': g.median(),
+        'mean_gap_h': g.mean(),
+        'burst_pct': (g < 1).mean() * 100,
+        'span_days': span_days,
+        'convs_per_week': len(sub) / max(span_days / 7, 1),
+    })
+
+cad_df = pd.DataFrame(entity_cadence).sort_values('median_gap_h')
+
+fig = px.scatter(
+    cad_df, x='median_gap_h', y='convs_per_week',
+    size='n_convs', text='entity',
+    title='Cadência: gap mediano vs conversas/semana',
+    labels={'median_gap_h': 'Gap mediano entre conversas (horas)', 'convs_per_week': 'Conversas/semana'},
+    log_x=True,
+)
+fig.update_traces(textposition='top center', textfont_size=8)
+fig.update_layout(height=500)
+fig.show()
+
+print("Sprints (gap mediano < 5h):")
+for _, r in cad_df[cad_df.median_gap_h < 5].iterrows():
+    print(f"  {r.entity:30s} gap={r.median_gap_h:.1f}h, {r.convs_per_week:.1f} convs/sem, {r.burst_pct:.0f}% burst")
+
+print("\nMaratonas (gap mediano > 100h):")
+for _, r in cad_df[cad_df.median_gap_h > 100].iterrows():
+    print(f"  {r.entity:30s} gap={r.median_gap_h:.0f}h ({r.median_gap_h/24:.0f} dias), span={r.span_days:.0f} dias")
+```
+
+---
+
+# 4. Trajetória longitudinal — o "diário" de uso
+
+## 4.1 Dot plot: cada conversa como um ponto
+
+```{python}
+#| label: dotplot
+
+# Amostra pra performance (se muito grande)
+sample = seq if len(seq) < 4000 else seq.sample(3500, random_state=42).sort_values('created_dt')
+
+fig = px.scatter(
+    sample,
+    x='created_dt', y='entity',
+    color='source',
+    title='Cada conversa no tempo (cor = plataforma)',
+    labels={'created_dt': '', 'entity': '', 'source': 'Source'},
+    color_discrete_map={
+        'claude_ai': '#D97706', 'chatgpt': '#10A37F', 'qwen': '#7C3AED',
+        'deepseek': '#2563EB', 'perplexity': '#1D9BF0', 'gemini': '#4285F4',
+        'notebooklm': '#EA4335', 'claude_code': '#D4A574', 'codex': '#8B6914',
+        'gemini_cli': '#0F9D58',
+    },
+    opacity=0.6,
+)
+fig.update_traces(marker_size=4)
+fig.update_layout(height=600, margin=dict(l=200))
+fig.show()
+```
+
+## 4.2 Platform switching — quantas plataformas por dia
+
+```{python}
+#| label: platform-switching
+
+seq['date'] = seq['created_dt'].dt.date
+daily_sources = seq.groupby('date').source.nunique().reset_index()
+daily_sources.columns = ['date', 'n_sources']
+daily_sources['date'] = pd.to_datetime(daily_sources['date'])
+
+fig = px.bar(
+    daily_sources, x='date', y='n_sources',
+    title='Plataformas diferentes usadas por dia',
+    labels={'date': '', 'n_sources': 'Nº plataformas'},
+    color='n_sources', color_continuous_scale='Viridis',
+)
+fig.update_layout(height=350, coloraxis_showscale=False)
+fig.show()
+
+print(f"Mediana: {daily_sources.n_sources.median():.0f} plataformas/dia")
+print(f"Máximo: {daily_sources.n_sources.max()} plataformas em um dia")
+print(f"Dias com 3+ plataformas: {(daily_sources.n_sources >= 3).sum()} ({(daily_sources.n_sources >= 3).mean()*100:.0f}%)")
+
+multi_days = daily_sources[daily_sources.n_sources >= 4].sort_values('n_sources', ascending=False)
+if len(multi_days) > 0:
+    print(f"\nDias com 4+ plataformas (AI shopping):")
+    for _, r in multi_days.head(10).iterrows():
+        day_convs = seq[seq.date == r.date.date()]
+        sources = ', '.join(day_convs.source.unique())
+        print(f"  {r.date:%d/%b/%Y} → {r.n_sources} plataformas: {sources}")
+```
+
+## 4.3 Streaks — períodos contínuos de atividade
+
+```{python}
+#| label: streaks
+
+# Dias com pelo menos 1 conversa
+active_dates = sorted([d for d in seq['date'].unique() if pd.notna(d)])
+active_set = set(active_dates)
+
+streaks = []
+current_start = active_dates[0]
+current_end = active_dates[0]
+
+for d in active_dates[1:]:
+    prev = current_end
+    gap = (d - prev).days
+    if gap <= 1:
+        current_end = d
+    else:
+        length = (current_end - current_start).days + 1
+        streaks.append({'start': current_start, 'end': current_end, 'days': length, 'gap_after': gap})
+        current_start = d
+        current_end = d
+
+# Last streak
+length = (current_end - current_start).days + 1
+streaks.append({'start': current_start, 'end': current_end, 'days': length, 'gap_after': 0})
+
+streak_df = pd.DataFrame(streaks).sort_values('days', ascending=False)
+
+print(f"Total de streaks: {len(streak_df)}")
+print(f"Streak mais longo: {streak_df.days.max()} dias")
+print(f"Streak mediano: {streak_df.days.median():.0f} dias")
+
+print(f"\nTop 10 streaks mais longos:")
+for _, r in streak_df.head(10).iterrows():
+    print(f"  {r.days:3d} dias | {r['start']} → {r['end']}")
+
+print(f"\nMaiores gaps (pausa do uso de AI):")
+gap_df = streak_df[streak_df.gap_after > 0].sort_values('gap_after', ascending=False)
+for _, r in gap_df.head(10).iterrows():
+    print(f"  {r.gap_after:3d} dias de pausa após {r['end']}")
+```
+
+---
+
+# 5. Resumo
+
+```{python}
+#| label: summary
+
+print("=" * 70)
+print("RESUMO — Temporal Sequences")
+print("=" * 70)
+
+auto_trans = [trans_pct.loc[s, s] for s in trans_pct.index if s in trans_pct.columns]
+avg_auto = np.mean(auto_trans) if auto_trans else 0
+
+print(f"""
+Transições:
+  Auto-transição média (ficar na mesma plataforma): {avg_auto:.0f}%
+  Switches entity→entity mais comuns: ver seção 1.2
+
+Ritmo:
+  Gap mediano entre conversas: {gaps.median():.1f}h
+  Bursts (<1h gap): {(gaps < 1).mean()*100:.0f}% das transições
+  Dias com 3+ plataformas: {(daily_sources.n_sources >= 3).mean()*100:.0f}%
+
+Streaks:
+  Mais longo: {streak_df.days.max()} dias consecutivos
+  Mediano: {streak_df.days.median():.0f} dias
+  Maior pausa: {gap_df.gap_after.max() if len(gap_df) > 0 else 0} dias
+""")
+```
+
+```{python}
+#| label: cleanup
+#| include: false
+
+db.close()
+```

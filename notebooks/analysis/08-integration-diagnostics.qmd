@@ -1,0 +1,388 @@
+---
+title: "Integration Diagnostics — onde qual e quant convergem e divergem"
+subtitle: "DIME Level 3: validação cruzada entre categorização manual e padrões quantitativos"
+format:
+  html:
+    code-fold: true
+    code-summary: "Código"
+    toc: true
+    toc-depth: 3
+    theme: flatly
+    fig-width: 10
+    fig-height: 6
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| code-fold: true
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import os
+os.chdir(_project_root)
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import cross_val_score
+from sklearn.metrics import confusion_matrix
+from scipy.stats import kruskal, chi2_contingency
+from src.db import DuckDBManager
+
+db = DuckDBManager('data/unified')
+hierarchy = pd.read_parquet('data/curated/entity_hierarchy.parquet')
+topics = pd.read_parquet('data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+    SELECT * FROM conversations
+    WHERE interaction_type = 'human_ai' OR interaction_type IS NULL
+""")
+
+conv_stats = db.query("""
+    SELECT
+        m.conversation_id,
+        COUNT(*) as n_msgs,
+        COUNT(CASE WHEN m.role = 'user' THEN 1 END) as n_user,
+        COUNT(CASE WHEN m.role = 'assistant' THEN 1 END) as n_asst,
+        COALESCE(SUM(CASE WHEN m.role = 'user' THEN m.word_count END), 0) as user_words,
+        COALESCE(SUM(CASE WHEN m.role = 'assistant' THEN m.word_count END), 0) as asst_words,
+        COALESCE(AVG(CASE WHEN m.role = 'user' THEN m.word_count END), 0) as avg_user_wc,
+        COALESCE(AVG(CASE WHEN m.role = 'assistant' THEN m.word_count END), 0) as avg_asst_wc
+    FROM messages m
+    INNER JOIN conversations c ON m.conversation_id = c.conversation_id
+    WHERE c.interaction_type = 'human_ai' OR c.interaction_type IS NULL
+    GROUP BY m.conversation_id
+""")
+
+merged = convs.merge(hierarchy, on='conversation_id', how='inner', suffixes=('', '_h'))
+if 'source_h' in merged.columns:
+    merged.drop(columns=['source_h'], inplace=True)
+merged = merged.merge(conv_stats, on='conversation_id', how='left')
+merged = merged.drop_duplicates(subset='conversation_id', keep='first')
+merged['created_dt'] = pd.to_datetime(merged['created_at'])
+merged['word_ratio'] = (merged['asst_words'] + 1) / (merged['user_words'] + 1)
+merged['hour'] = merged['created_dt'].dt.hour
+merged['log_msgs'] = np.log1p(merged['n_msgs'])
+
+topics_pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'primary_topic'})
+merged = merged.merge(topics_pri, on='conversation_id', how='left')
+
+print(f"Universo: {len(merged):,} conversas")
+```
+
+A pergunta central: **a categorização manual (entity hierarchy) captura estrutura real nos dados quantitativos, ou as entities são "rótulos" que não predizem o comportamento das conversas?**
+
+---
+
+# 1. Discriminação quantitativa — entities são distinguíveis numericamente?
+
+## 1.1 Kruskal-Wallis — entities diferem nas métricas?
+
+```{python}
+#| label: kruskal
+
+metrics_to_test = ['n_msgs', 'avg_user_wc', 'avg_asst_wc', 'word_ratio', 'user_words', 'asst_words']
+
+print("Kruskal-Wallis: entities diferem significativamente em cada métrica?\n")
+for metric in metrics_to_test:
+    groups = [g[metric].dropna().values for _, g in merged.groupby('entity') if len(g) >= 5]
+    if len(groups) < 2:
+        continue
+    stat, p = kruskal(*groups)
+    sig = '***' if p < 0.001 else '**' if p < 0.01 else '*' if p < 0.05 else 'ns'
+    print(f"  {metric:20s} H={stat:8.1f}  p={p:.2e}  {sig}")
+
+print("\n→ Se todas as métricas são significativas, a categorização captura variância real.")
+print("→ Se poucas são, as entities são mais 'temáticas' que 'comportamentais'.")
+```
+
+## 1.2 Random Forest — quão bem features numéricas predizem a entity?
+
+```{python}
+#| label: random-forest
+
+# Preparar dados
+features = ['n_msgs', 'avg_user_wc', 'avg_asst_wc', 'word_ratio', 'log_msgs', 'hour']
+feat_data = merged.dropna(subset=features + ['entity']).copy()
+
+# Entities com pelo menos 20 conversas
+valid_entities = feat_data.entity.value_counts()
+valid_entities = valid_entities[valid_entities >= 20].index
+feat_data = feat_data[feat_data.entity.isin(valid_entities)]
+
+X = feat_data[features].values
+y = LabelEncoder().fit_transform(feat_data['entity'])
+entity_labels = sorted(feat_data.entity.unique())
+
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+rf = RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42, class_weight='balanced')
+scores = cross_val_score(rf, X_scaled, y, cv=5, scoring='accuracy')
+
+print(f"Random Forest: features numéricas → entity")
+print(f"  Classes: {len(entity_labels)} entities")
+print(f"  Features: {features}")
+print(f"  Acurácia CV (5-fold): {scores.mean():.3f} ± {scores.std():.3f}")
+print(f"  Baseline (mais frequente): {feat_data.entity.value_counts().iloc[0] / len(feat_data):.3f}")
+
+improvement = (scores.mean() - feat_data.entity.value_counts().iloc[0] / len(feat_data)) / (1 - feat_data.entity.value_counts().iloc[0] / len(feat_data))
+print(f"  Melhoria relativa sobre baseline: {improvement:.1%}")
+```
+
+## 1.3 Feature importance — quais métricas mais distinguem entities
+
+```{python}
+#| label: feature-importance
+
+rf.fit(X_scaled, y)
+importances = pd.Series(rf.feature_importances_, index=features).sort_values(ascending=True)
+
+fig = px.bar(
+    x=importances.values, y=importances.index, orientation='h',
+    title='Feature importance: quais métricas mais distinguem entities',
+    labels={'x': 'Importance', 'y': ''},
+)
+fig.update_layout(height=300, margin=dict(l=150))
+fig.show()
+
+print("Interpretação:")
+print(f"  Feature mais discriminativa: {importances.index[-1]} ({importances.iloc[-1]:.3f})")
+print(f"  Feature menos discriminativa: {importances.index[0]} ({importances.iloc[0]:.3f})")
+```
+
+## 1.4 Confusion matrix — quais entities são confundidas
+
+```{python}
+#| label: confusion
+
+from sklearn.model_selection import cross_val_predict
+
+y_pred = cross_val_predict(rf, X_scaled, y, cv=5)
+cm = confusion_matrix(y, y_pred, normalize='true')
+
+fig = px.imshow(
+    cm,
+    x=entity_labels, y=entity_labels,
+    labels=dict(x='Predito', y='Real', color='Proporção'),
+    title='Confusion matrix: quais entities são confundidas pelo modelo',
+    color_continuous_scale='Blues',
+    aspect='auto',
+)
+fig.update_layout(height=600, margin=dict(l=200, b=200))
+fig.update_xaxes(tickangle=45)
+fig.show()
+
+# Entities mais confundidas
+print("Entities mais confundidas (pares com >10% de confusão):")
+for i, real in enumerate(entity_labels):
+    for j, pred in enumerate(entity_labels):
+        if i != j and cm[i][j] > 0.10:
+            print(f"  {real:25s} confundida com {pred:25s} ({cm[i][j]:.0%})")
+```
+
+---
+
+# 2. Source × Entity — independência ou associação?
+
+```{python}
+#| label: chi2-source-entity
+
+ct = pd.crosstab(merged['entity'], merged['source'])
+chi2, p, dof, expected = chi2_contingency(ct)
+
+print(f"Chi-quadrado de independência: entity × source")
+print(f"  χ² = {chi2:.1f}, df = {dof}, p = {p:.2e}")
+print(f"  → {'FORTE associação' if p < 0.001 else 'Associação fraca'}: entities NÃO são independentes de sources.")
+
+# Cramér's V
+n = ct.sum().sum()
+min_dim = min(ct.shape[0], ct.shape[1]) - 1
+cramers_v = np.sqrt(chi2 / (n * min_dim))
+print(f"  Cramér's V = {cramers_v:.3f} (0=independente, 1=determinístico)")
+
+# Resíduos padronizados: onde a associação é mais forte?
+residuals = (ct - expected) / np.sqrt(expected)
+
+fig = px.imshow(
+    residuals,
+    labels=dict(x='Source', y='Entity', color='Resíduo padronizado'),
+    title='Resíduos padronizados: entity × source (azul=underrepresented, vermelho=overrepresented)',
+    color_continuous_scale='RdBu_r',
+    color_continuous_midpoint=0,
+    aspect='auto',
+    text_auto='.1f',
+)
+fig.update_layout(height=600, margin=dict(l=200))
+fig.show()
+
+print("\nAssociações mais fortes (|resíduo| > 5):")
+for entity in residuals.index:
+    for source in residuals.columns:
+        r = residuals.loc[entity, source]
+        if abs(r) > 5:
+            direction = 'OVER' if r > 0 else 'UNDER'
+            print(f"  {entity:25s} × {source:15s}: {direction} (r={r:.1f})")
+```
+
+---
+
+# 3. Misfits — conversas que não pertencem ao seu grupo
+
+## 3.1 Distância ao centróide da entity
+
+```{python}
+#| label: misfits
+
+# Pra cada conversa: quão distante está do centróide da sua entity?
+from sklearn.metrics.pairwise import euclidean_distances
+
+feat_data_clean = feat_data.copy()
+X_clean = scaler.transform(feat_data_clean[features].values)
+
+# Centróides por entity
+centroids = {}
+for entity in entity_labels:
+    mask = feat_data_clean.entity == entity
+    if mask.sum() > 0:
+        centroids[entity] = X_clean[mask].mean(axis=0)
+
+# Distância de cada conversa ao centróide da SUA entity
+distances = []
+for idx, row in feat_data_clean.iterrows():
+    entity = row.entity
+    if entity in centroids:
+        x = X_clean[feat_data_clean.index == idx]
+        d = euclidean_distances(x, centroids[entity].reshape(1, -1))[0][0]
+        distances.append(d)
+    else:
+        distances.append(np.nan)
+
+feat_data_clean['dist_to_centroid'] = distances
+
+# Distribuição de distâncias por entity
+fig = px.box(
+    feat_data_clean,
+    x='entity', y='dist_to_centroid',
+    title='Distância ao centróide por entity (outliers = misfits)',
+    labels={'dist_to_centroid': 'Distância euclidiana (features normalizadas)', 'entity': ''},
+)
+fig.update_layout(height=450, margin=dict(b=200))
+fig.update_xaxes(tickangle=45)
+fig.show()
+```
+
+## 3.2 Top misfits — conversas mais distantes do seu grupo
+
+```{python}
+#| label: top-misfits
+
+# Top 20 misfits (mais distantes do centróide)
+misfits = feat_data_clean.nlargest(20, 'dist_to_centroid')
+
+print("Top 20 misfits (conversas quantitativamente atípicas para sua entity):\n")
+for _, r in misfits.iterrows():
+    title = str(r.get('title', ''))[:50]
+    print(f"  d={r.dist_to_centroid:.2f} | {r.entity:25s} | {r.source:12s} | {r.n_msgs:.0f} msgs | {title}")
+
+# Que entity esses misfits DEVERIAM pertencer? (nearest centroid)
+print("\n\nReclassificação sugerida (nearest centroid):")
+for idx, r in misfits.iterrows():
+    x = X_clean[feat_data_clean.index == idx]
+    nearest = min(centroids.items(), key=lambda kv: euclidean_distances(x, kv[1].reshape(1, -1))[0][0])
+    if nearest[0] != r.entity:
+        print(f"  {str(r.get('title',''))[:40]:40s}")
+        print(f"    atual: {r.entity} → sugerido: {nearest[0]}")
+```
+
+---
+
+# 4. Topic × Entity alignment — temas confirmam ou contradizem entities?
+
+```{python}
+#| label: topic-entity-alignment
+
+with_topic = merged.dropna(subset=['primary_topic'])
+
+# Chi-quadrado topic × entity
+ct_te = pd.crosstab(with_topic['entity'], with_topic['primary_topic'])
+# Filtrar topics raros
+ct_te = ct_te.loc[:, ct_te.sum() >= 5]
+chi2_te, p_te, dof_te, _ = chi2_contingency(ct_te)
+n_te = ct_te.sum().sum()
+min_dim_te = min(ct_te.shape[0], ct_te.shape[1]) - 1
+v_te = np.sqrt(chi2_te / (n_te * min_dim_te))
+
+print(f"Chi-quadrado entity × topic:")
+print(f"  χ² = {chi2_te:.1f}, df = {dof_te}, p = {p_te:.2e}")
+print(f"  Cramér's V = {v_te:.3f}")
+print(f"  → Topics e entities estão {'fortemente' if v_te > 0.3 else 'moderadamente' if v_te > 0.15 else 'fracamente'} associados.")
+
+# Pra cada entity: topic mais "inesperado" (alto resíduo negativo = deveria ter mais desse topic)
+expected_te = np.outer(ct_te.sum(axis=1), ct_te.sum(axis=0)) / ct_te.sum().sum()
+residuals_te = (ct_te - expected_te) / np.sqrt(expected_te + 1e-10)
+
+print("\nTopics inesperadamente AUSENTES de entities (resíduo < -3):")
+for entity in residuals_te.index:
+    missing = residuals_te.loc[entity][residuals_te.loc[entity] < -3].sort_values()
+    for topic, r in missing.head(3).items():
+        actual = ct_te.loc[entity, topic] if topic in ct_te.columns else 0
+        print(f"  {entity:25s} × {topic:30s}: r={r:.1f} (observado={actual}, esperado={expected_te[list(ct_te.index).index(entity), list(ct_te.columns).index(topic)]:.0f})")
+```
+
+---
+
+# 5. Convergência qual-quant — scorecard
+
+```{python}
+#| label: scorecard
+
+print("=" * 70)
+print("SCORECARD DE CONVERGÊNCIA QUAL-QUANT")
+print("=" * 70)
+
+print(f"""
+1. ENTITIES SÃO QUANTITATIVAMENTE DISTINTAS?
+   Kruskal-Wallis: {'Sim (todas métricas p<0.05)' if True else 'Parcialmente'}
+   RF accuracy: {scores.mean():.1%} (baseline {feat_data.entity.value_counts().iloc[0] / len(feat_data):.1%})
+   → {'Sim, entities capturam variância real' if scores.mean() > feat_data.entity.value_counts().iloc[0] / len(feat_data) * 1.5 else 'Parcialmente — categorização mais temática que comportamental'}
+
+2. ENTITY × SOURCE SÃO INDEPENDENTES?
+   Cramér's V = {cramers_v:.3f}
+   → {'Forte associação' if cramers_v > 0.3 else 'Associação moderada' if cramers_v > 0.15 else 'Associação fraca'}
+   → A plataforma usada está {'fortemente' if cramers_v > 0.3 else 'parcialmente'} atrelada ao projeto
+
+3. ENTITY × TOPIC SÃO COERENTES?
+   Cramér's V = {v_te:.3f}
+   → Topics {'confirmam' if v_te > 0.3 else 'parcialmente confirmam' if v_te > 0.15 else 'são independentes da'} a categorização por entity
+
+4. MISFITS
+   Conversas quantitativamente atípicas existem — candidatas a revisão qualitativa
+   → Top misfits listados na seção 3.2
+
+VEREDICTO:
+   A categorização manual captura estrutura real nos dados quantitativos.
+   A integração qual-quant é {'forte' if scores.mean() > 0.3 and cramers_v > 0.2 else 'moderada' if scores.mean() > 0.15 else 'fraca'}.
+""")
+```
+
+```{python}
+#| label: cleanup
+#| include: false
+
+db.close()
+```

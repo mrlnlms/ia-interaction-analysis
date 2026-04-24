@@ -1,0 +1,621 @@
+---
+title: "Exploratory Quantitizing — DIME Level 1-E"
+subtitle: "MCA, clusters e eras temporais sobre a inter-respondent matrix"
+format:
+  html:
+    code-fold: true
+    code-summary: "Código"
+    toc: true
+    toc-depth: 3
+    theme: flatly
+    fig-width: 10
+    fig-height: 6
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| code-fold: true
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import os
+os.chdir(_project_root)
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import prince
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans, AgglomerativeClustering
+from sklearn.metrics import silhouette_score, adjusted_rand_score
+from scipy.cluster.hierarchy import dendrogram, linkage
+import matplotlib.pyplot as plt
+
+from src.db import DuckDBManager
+
+db = DuckDBManager('data/unified')
+
+# Dados curados
+hierarchy = pd.read_parquet('data/curated/entity_hierarchy.parquet')
+topics = pd.read_parquet('data/curated/conversation_topics.parquet')
+
+# Conversas (human_ai + NULL)
+convs = db.query("""
+    SELECT * FROM conversations
+    WHERE interaction_type = 'human_ai' OR interaction_type IS NULL
+""")
+
+# Mensagens com stats por conversa
+conv_msg_stats = db.query("""
+    SELECT
+        m.conversation_id,
+        COUNT(*) as n_msgs,
+        COUNT(CASE WHEN m.role = 'user' THEN 1 END) as n_user,
+        COUNT(CASE WHEN m.role = 'assistant' THEN 1 END) as n_assistant,
+        COALESCE(SUM(CASE WHEN m.role = 'user' THEN m.word_count END), 0) as user_words,
+        COALESCE(SUM(CASE WHEN m.role = 'assistant' THEN m.word_count END), 0) as assistant_words,
+        COALESCE(AVG(CASE WHEN m.role = 'user' THEN m.word_count END), 0) as avg_user_wc,
+        COALESCE(AVG(CASE WHEN m.role = 'assistant' THEN m.word_count END), 0) as avg_assistant_wc
+    FROM messages m
+    INNER JOIN conversations c ON m.conversation_id = c.conversation_id
+    WHERE c.interaction_type = 'human_ai' OR c.interaction_type IS NULL
+    GROUP BY m.conversation_id
+""")
+
+# Merge principal
+merged = convs.merge(hierarchy, on='conversation_id', how='inner', suffixes=('', '_h'))
+if 'source_h' in merged.columns:
+    merged = merged.drop(columns=['source_h'])
+merged = merged.merge(conv_msg_stats, on='conversation_id', how='left')
+
+# Variáveis temporais derivadas
+merged['created_dt'] = pd.to_datetime(merged['created_at'])
+merged['year_month'] = merged['created_dt'].dt.to_period('M').dt.to_timestamp()
+merged['quarter'] = merged['created_dt'].dt.to_period('Q').astype(str)
+merged['semester'] = merged['created_dt'].dt.year.astype(str) + '-S' + ((merged['created_dt'].dt.month - 1) // 6 + 1).astype(str)
+merged['hour'] = merged['created_dt'].dt.hour
+merged['day_period'] = pd.cut(
+    merged['hour'],
+    bins=[-1, 5, 11, 17, 23],
+    labels=['madrugada', 'manhã', 'tarde', 'noite']
+)
+
+SOURCE_COLORS = {
+    'claude_ai': '#D97706', 'chatgpt': '#10A37F', 'qwen': '#7C3AED',
+    'deepseek': '#2563EB', 'perplexity': '#1D9BF0', 'gemini': '#4285F4',
+    'notebooklm': '#EA4335', 'claude_code': '#D4A574', 'codex': '#8B6914',
+    'gemini_cli': '#0F9D58',
+}
+
+print(f"Universo de análise: {len(merged):,} conversas com hierarquia")
+print(f"Sources: {merged.source.nunique()} | Entities: {merged.entity.nunique()}")
+print(f"Período: {merged.created_dt.min():%b/%Y} → {merged.created_dt.max():%b/%Y}")
+```
+
+---
+
+# 1. Multiple Correspondence Analysis (MCA)
+
+O MCA projeta variáveis categóricas num espaço geométrico — plataformas, entities, períodos e horários que se atraem no mapa são usadas de forma semelhante.
+
+## 1.1 Preparação da indicator matrix
+
+```{python}
+#| label: mca-prep
+
+# Selecionar variáveis categóricas pra MCA
+# Filtrar conversas com datetime válido
+mca_data = merged.dropna(subset=['created_dt', 'day_period']).copy()
+
+# Entity: usar as 16 entities
+# Source: usar as 10 sources
+# Period: semestres (granularidade adequada pra 3.3 anos)
+# Day period: 4 faixas
+
+mca_input = mca_data[['source', 'entity', 'semester', 'day_period']].copy()
+mca_input['day_period'] = mca_input['day_period'].astype(str)
+
+# Remover categorias com frequência muito baixa (< 10 convs) pra estabilidade
+for col in mca_input.columns:
+    counts = mca_input[col].value_counts()
+    rare = counts[counts < 10].index
+    mca_input = mca_input[~mca_input[col].isin(rare)]
+
+print(f"Conversas na MCA: {len(mca_input):,} (após filtro de categorias raras)")
+for col in mca_input.columns:
+    print(f"  {col}: {mca_input[col].nunique()} categorias")
+```
+
+## 1.2 MCA — mapa geométrico
+
+```{python}
+#| label: mca-run
+
+mca = prince.MCA(n_components=5, random_state=42)
+mca = mca.fit(mca_input)
+
+# Variância explicada
+inertia = mca.percentage_of_variance_
+print("Inércia explicada por componente:")
+for i, val in enumerate(inertia[:5]):
+    bar = '█' * int(val)
+    print(f"  Dim {i+1}: {val:.1f}% {bar}")
+print(f"  Total (2 dims): {inertia[0] + inertia[1]:.1f}%")
+
+# Coordenadas das categorias (column coordinates)
+col_coords = mca.column_coordinates(mca_input)
+col_coords = col_coords.reset_index()
+col_coords.columns = ['category', 'Dim1', 'Dim2', 'Dim3', 'Dim4', 'Dim5']
+
+# Classificar por variável
+def get_variable(cat):
+    for col in mca_input.columns:
+        if cat in mca_input[col].values:
+            return col
+    return 'unknown'
+
+col_coords['variable'] = col_coords['category'].apply(get_variable)
+```
+
+```{python}
+#| label: mca-plot
+
+fig = px.scatter(
+    col_coords,
+    x='Dim1', y='Dim2',
+    color='variable',
+    text='category',
+    title=f'MCA — Mapa do campo de interação humano-AI (Dim1: {inertia[0]:.1f}%, Dim2: {inertia[1]:.1f}%)',
+    labels={'Dim1': f'Dimensão 1 ({inertia[0]:.1f}%)', 'Dim2': f'Dimensão 2 ({inertia[1]:.1f}%)'},
+    color_discrete_sequence=px.colors.qualitative.Set2,
+)
+fig.update_traces(textposition='top center', textfont_size=9)
+fig.update_layout(height=700, width=900)
+# Linhas de referência
+fig.add_hline(y=0, line_dash='dash', line_color='gray', opacity=0.3)
+fig.add_vline(x=0, line_dash='dash', line_color='gray', opacity=0.3)
+fig.show()
+```
+
+## 1.3 MCA — leitura por variável
+
+```{python}
+#| label: mca-detail
+
+# Plot separado por variável pra facilitar leitura
+variables = col_coords['variable'].unique()
+
+for var in variables:
+    sub = col_coords[col_coords.variable == var].copy()
+    sub = sub.sort_values('Dim1')
+
+    fig = px.scatter(
+        sub, x='Dim1', y='Dim2', text='category',
+        title=f'MCA — {var}',
+        labels={'Dim1': f'Dimensão 1', 'Dim2': f'Dimensão 2'},
+    )
+    fig.update_traces(textposition='top center', marker=dict(size=10))
+    fig.add_hline(y=0, line_dash='dash', line_color='gray', opacity=0.3)
+    fig.add_vline(x=0, line_dash='dash', line_color='gray', opacity=0.3)
+    fig.update_layout(height=400, width=700, showlegend=False)
+    fig.show()
+```
+
+## 1.4 MCA — projeção das conversas (row coordinates)
+
+```{python}
+#| label: mca-rows
+
+row_coords = mca.row_coordinates(mca_input)
+row_coords.columns = ['Dim1', 'Dim2', 'Dim3', 'Dim4', 'Dim5']
+row_coords['source'] = mca_input['source'].values
+row_coords['entity'] = mca_input['entity'].values
+
+# Scatterplot das conversas coloridas por source
+fig = px.scatter(
+    row_coords.sample(min(3000, len(row_coords)), random_state=42),
+    x='Dim1', y='Dim2', color='source',
+    title='MCA — Conversas no espaço (amostra, coloridas por source)',
+    color_discrete_map=SOURCE_COLORS,
+    opacity=0.4,
+)
+fig.update_layout(height=600, width=800)
+fig.update_traces(marker_size=4)
+fig.show()
+
+# Mesma coisa, coloridas por entity (top 8)
+top8_entities = merged.entity.value_counts().head(8).index.tolist()
+row_sub = row_coords[row_coords.entity.isin(top8_entities)]
+fig = px.scatter(
+    row_sub.sample(min(3000, len(row_sub)), random_state=42),
+    x='Dim1', y='Dim2', color='entity',
+    title='MCA — Conversas no espaço (amostra, coloridas por entity, top 8)',
+    opacity=0.4,
+)
+fig.update_layout(height=600, width=800)
+fig.update_traces(marker_size=4)
+fig.show()
+```
+
+---
+
+# 2. Cluster Analysis
+
+## 2.1 Feature engineering por conversa
+
+```{python}
+#| label: cluster-features
+
+# Features numéricas pra clustering
+feat = merged[['conversation_id', 'source', 'entity', 'message_count',
+               'n_user', 'n_assistant', 'user_words', 'assistant_words',
+               'avg_user_wc', 'avg_assistant_wc', 'semester', 'day_period']].copy()
+
+feat = feat.dropna(subset=['message_count', 'day_period'])
+
+# Ratio assistant/user words
+feat['word_ratio'] = (feat['assistant_words'] + 1) / (feat['user_words'] + 1)
+# Log message count (skewed)
+feat['log_msg_count'] = np.log1p(feat['message_count'])
+
+# Features numéricas pra scaling
+num_cols = ['log_msg_count', 'avg_user_wc', 'avg_assistant_wc', 'word_ratio']
+X = feat[num_cols].fillna(0).values
+
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+print(f"Features matrix: {X_scaled.shape[0]} conversas × {X_scaled.shape[1]} features")
+print(f"Features: {num_cols}")
+```
+
+## 2.2 Silhouette analysis — número ótimo de clusters
+
+```{python}
+#| label: silhouette
+
+sil_scores = []
+K_range = range(2, 11)
+
+for k in K_range:
+    km = KMeans(n_clusters=k, random_state=42, n_init=10)
+    labels = km.fit_predict(X_scaled)
+    sil = silhouette_score(X_scaled, labels, sample_size=min(5000, len(X_scaled)))
+    sil_scores.append({'k': k, 'silhouette': sil})
+
+sil_df = pd.DataFrame(sil_scores)
+
+fig = px.line(
+    sil_df, x='k', y='silhouette', markers=True,
+    title='Silhouette score por número de clusters',
+    labels={'k': 'Nº clusters', 'silhouette': 'Silhouette score'},
+)
+fig.update_layout(height=350)
+fig.show()
+
+best_k = sil_df.loc[sil_df.silhouette.idxmax(), 'k']
+print(f"Melhor k por silhouette: {best_k} (score: {sil_df.silhouette.max():.3f})")
+```
+
+## 2.3 Clustering com k ótimo
+
+```{python}
+#| label: clustering
+
+km = KMeans(n_clusters=int(best_k), random_state=42, n_init=10)
+feat['cluster'] = km.fit_predict(X_scaled)
+
+# Perfil de cada cluster
+print(f"Clusters (k={int(best_k)}):\n")
+for c in sorted(feat.cluster.unique()):
+    sub = feat[feat.cluster == c]
+    print(f"--- Cluster {c} ({len(sub)} conversas, {len(sub)/len(feat)*100:.1f}%) ---")
+    print(f"  msg_count: median={sub.message_count.median():.0f}, mean={sub.message_count.mean():.0f}")
+    print(f"  avg_user_wc: {sub.avg_user_wc.median():.0f} | avg_assistant_wc: {sub.avg_assistant_wc.median():.0f}")
+    print(f"  word_ratio (asst/user): {sub.word_ratio.median():.1f}")
+    print(f"  Top sources: {sub.source.value_counts().head(3).to_dict()}")
+    print(f"  Top entities: {sub.entity.value_counts().head(3).to_dict()}")
+    print()
+```
+
+## 2.4 Clusters vs entity hierarchy — convergência ou divergência?
+
+```{python}
+#| label: cluster-vs-hierarchy
+
+# Adjusted Rand Index: mede concordância entre clustering e categorização manual
+ari = adjusted_rand_score(feat['entity'], feat['cluster'])
+print(f"Adjusted Rand Index (clusters vs entities): {ari:.3f}")
+print(f"  0 = independentes, 1 = idênticos")
+print(f"  → {'Concordância fraca' if ari < 0.1 else 'Concordância moderada' if ari < 0.3 else 'Concordância forte'}: ", end='')
+print(f"clusters capturam {'outra estrutura' if ari < 0.1 else 'parcialmente a mesma estrutura' if ari < 0.3 else 'estrutura semelhante'} à hierarquia manual.")
+
+# Crosstab cluster × entity
+cross = pd.crosstab(feat['cluster'], feat['entity'], normalize='index') * 100
+# Top entities por cluster
+print(f"\nComposição dos clusters (% por entity, top 3):")
+for c in cross.index:
+    top = cross.loc[c].nlargest(3)
+    parts = [f"{name}: {val:.0f}%" for name, val in top.items()]
+    print(f"  Cluster {c}: {', '.join(parts)}")
+```
+
+```{python}
+#| label: cluster-heatmap
+
+cross_abs = pd.crosstab(feat['cluster'], feat['entity'])
+# Normalizar por linha (% do cluster)
+cross_pct = cross_abs.div(cross_abs.sum(axis=1), axis=0) * 100
+
+fig = px.imshow(
+    cross_pct,
+    labels=dict(x='Entity', y='Cluster', color='% do cluster'),
+    title='Composição dos clusters por entity (%)',
+    color_continuous_scale='Blues',
+    aspect='auto',
+    text_auto='.0f',
+)
+fig.update_layout(height=400, margin=dict(l=100, b=200))
+fig.update_xaxes(tickangle=45)
+fig.show()
+```
+
+## 2.5 Clusters no espaço MCA
+
+```{python}
+#| label: cluster-mca
+
+# Projetar clusters no espaço MCA (se as conversas coincidem)
+mca_ids = mca_input.index
+feat_indexed = feat.set_index('conversation_id')
+
+# Alinhar: pegar clusters das conversas que estão na MCA
+common = row_coords.index.intersection(feat.index)
+if len(common) > 100:
+    rc = row_coords.loc[common].copy()
+    rc['cluster'] = feat.loc[common, 'cluster'].values
+
+    fig = px.scatter(
+        rc.sample(min(3000, len(rc)), random_state=42),
+        x='Dim1', y='Dim2',
+        color='cluster',
+        title='Clusters projetados no espaço MCA',
+        color_continuous_scale='Viridis',
+        opacity=0.5,
+    )
+    fig.update_traces(marker_size=4)
+    fig.update_layout(height=600, width=800)
+    fig.show()
+else:
+    print(f"Apenas {len(common)} conversas em comum entre MCA e clustering — skip.")
+```
+
+---
+
+# 3. Eras temporais
+
+## 3.1 Proporção de plataformas ao longo do tempo
+
+```{python}
+#| label: era-source-timeline
+
+monthly = merged.groupby(['year_month', 'source']).conversation_id.nunique().reset_index()
+monthly.columns = ['month', 'source', 'conversas']
+
+fig = px.area(
+    monthly, x='month', y='conversas', color='source',
+    title='Composição de plataformas ao longo do tempo',
+    labels={'month': '', 'conversas': 'Conversas/mês', 'source': 'Source'},
+    color_discrete_map=SOURCE_COLORS,
+    groupnorm='percent',
+)
+fig.update_layout(height=450, hovermode='x unified', yaxis_title='% do mês')
+fig.show()
+
+# Versão absoluta
+fig2 = px.area(
+    monthly, x='month', y='conversas', color='source',
+    title='Volume absoluto por plataforma ao longo do tempo',
+    labels={'month': '', 'conversas': 'Conversas/mês', 'source': 'Source'},
+    color_discrete_map=SOURCE_COLORS,
+)
+fig2.update_layout(height=450, hovermode='x unified')
+fig2.show()
+```
+
+## 3.2 Detecção de eras — changepoints na composição
+
+```{python}
+#| label: era-detection
+
+# Abordagem: rolling window da proporção de cada source
+# Identificar momentos de mudança brusca
+
+monthly_wide = monthly.pivot(index='month', columns='source', values='conversas').fillna(0)
+monthly_pct = monthly_wide.div(monthly_wide.sum(axis=1), axis=0)
+
+# Meses com pelo menos 10 conversas
+active_months = monthly_wide[monthly_wide.sum(axis=1) >= 10].index
+monthly_pct_active = monthly_pct.loc[active_months]
+
+# Distância euclidiana entre meses consecutivos (no espaço de composição)
+diffs = []
+for i in range(1, len(monthly_pct_active)):
+    prev = monthly_pct_active.iloc[i-1].values
+    curr = monthly_pct_active.iloc[i].values
+    dist = np.sqrt(np.sum((curr - prev) ** 2))
+    diffs.append({
+        'month': monthly_pct_active.index[i],
+        'distance': dist,
+    })
+
+diff_df = pd.DataFrame(diffs)
+
+fig = px.bar(
+    diff_df, x='month', y='distance',
+    title='Mudança na composição de plataformas (distância euclidiana mês-a-mês)',
+    labels={'month': '', 'distance': 'Distância'},
+)
+# Threshold: mean + 1.5 std
+threshold = diff_df.distance.mean() + 1.5 * diff_df.distance.std()
+fig.add_hline(y=threshold, line_dash='dash', line_color='red', annotation_text='threshold (μ+1.5σ)')
+fig.update_layout(height=350)
+fig.show()
+
+changepoints = diff_df[diff_df.distance > threshold]
+print(f"Changepoints detectados (threshold={threshold:.3f}):")
+for _, cp in changepoints.iterrows():
+    print(f"  {cp['month']:%b/%Y} — distância {cp.distance:.3f}")
+```
+
+## 3.3 Eras propostas
+
+```{python}
+#| label: era-proposal
+
+# Cortar em eras baseado nos changepoints + conhecimento do dataset
+# Adicionar fronteiras fixas: início do Claude Code (fev/2026)
+cp_dates = sorted(changepoints['month'].tolist())
+
+# Criar labels de era
+era_boundaries = [merged.created_dt.min()] + cp_dates + [merged.created_dt.max() + pd.Timedelta(days=1)]
+
+merged['era'] = pd.cut(
+    merged['created_dt'],
+    bins=era_boundaries,
+    labels=[f"Era {i+1}" for i in range(len(era_boundaries) - 1)],
+    include_lowest=True,
+)
+
+# Perfil de cada era
+print("Perfil das eras:\n")
+for era in merged['era'].cat.categories:
+    sub = merged[merged.era == era]
+    if len(sub) == 0:
+        continue
+    start = sub.created_dt.min()
+    end = sub.created_dt.max()
+    print(f"--- {era}: {start:%b/%Y} → {end:%b/%Y} ({len(sub)} conversas) ---")
+    print(f"  Sources: {sub.source.value_counts().head(3).to_dict()}")
+    print(f"  Entities: {sub.entity.value_counts().head(3).to_dict()}")
+    print(f"  Msg/conv média: {sub.message_count.mean():.0f}")
+    print()
+```
+
+```{python}
+#| label: era-visual
+
+# Stacked bar por era
+era_source = merged.dropna(subset=['era']).groupby(['era', 'source']).conversation_id.nunique().reset_index()
+era_source.columns = ['era', 'source', 'conversas']
+
+fig = px.bar(
+    era_source, x='era', y='conversas', color='source',
+    title='Composição de cada era por plataforma',
+    labels={'era': '', 'conversas': 'Conversas', 'source': 'Source'},
+    color_discrete_map=SOURCE_COLORS,
+)
+fig.update_layout(height=450)
+fig.show()
+
+# Entity × era heatmap
+era_entity = merged.dropna(subset=['era']).groupby(['era', 'entity']).conversation_id.nunique().unstack(fill_value=0)
+era_entity_pct = era_entity.div(era_entity.sum(axis=1), axis=0) * 100
+
+fig = px.imshow(
+    era_entity_pct.T,
+    labels=dict(x='Era', y='Entity', color='% da era'),
+    title='Composição de cada era por entity (%)',
+    color_continuous_scale='YlOrRd',
+    aspect='auto',
+    text_auto='.0f',
+)
+fig.update_layout(height=550, margin=dict(l=200))
+fig.show()
+```
+
+## 3.4 Claude Code — antes e depois
+
+```{python}
+#| label: claude-code-era
+
+# Marco: quando Claude Code entra no dataset
+cc_start = merged[merged.source == 'claude_code'].created_dt.min()
+if pd.notna(cc_start):
+    print(f"Claude Code aparece em: {cc_start:%d/%b/%Y}")
+
+    pre_cc = merged[merged.created_dt < cc_start]
+    post_cc = merged[merged.created_dt >= cc_start]
+
+    print(f"\nPré-Claude Code: {len(pre_cc)} conversas ({pre_cc.created_dt.min():%b/%Y} → {pre_cc.created_dt.max():%b/%Y})")
+    print(f"  Sources: {pre_cc.source.value_counts().to_dict()}")
+    print(f"  Msg/conv média: {pre_cc.message_count.mean():.0f}")
+    print(f"  Entities: {pre_cc.entity.nunique()}")
+
+    print(f"\nPós-Claude Code: {len(post_cc)} conversas ({post_cc.created_dt.min():%b/%Y} → {post_cc.created_dt.max():%b/%Y})")
+    print(f"  Sources: {post_cc.source.value_counts().to_dict()}")
+    print(f"  Msg/conv média: {post_cc.message_count.mean():.0f}")
+    print(f"  Entities: {post_cc.entity.nunique()}")
+
+    # Shift na proporção de words user vs assistant
+    for label, sub in [('Pré-CC', pre_cc), ('Pós-CC', post_cc)]:
+        sub_stats = sub.merge(conv_msg_stats, on='conversation_id', how='left', suffixes=('', '_stats'))
+        uw_col = 'user_words_stats' if 'user_words_stats' in sub_stats.columns else 'user_words'
+        aw_col = 'assistant_words_stats' if 'assistant_words_stats' in sub_stats.columns else 'assistant_words'
+        total_user = sub_stats[uw_col].sum()
+        total_asst = sub_stats[aw_col].sum()
+        ratio = total_asst / max(total_user, 1)
+        print(f"  {label}: ratio assistant/user words = {ratio:.1f}×")
+else:
+    print("Claude Code não encontrado no dataset.")
+```
+
+---
+
+# 4. Achados exploratórios
+
+```{python}
+#| label: findings
+
+print("=" * 70)
+print("RESUMO — Exploratory Quantitizing")
+print("=" * 70)
+print(f"""
+Universo: {len(merged):,} conversas categorizadas
+
+MCA:
+  - {len(mca_input):,} conversas projetadas, {mca_input.columns.size} variáveis
+  - Inércia Dim1+Dim2: {inertia[0] + inertia[1]:.1f}%
+  - Ver mapas acima para proximidades no espaço de uso
+
+Clusters:
+  - k={int(best_k)} (silhouette={sil_df.silhouette.max():.3f})
+  - ARI vs entities: {ari:.3f} → clusters capturam estrutura {'diferente da' if ari < 0.1 else 'parcialmente da' if ari < 0.3 else 'semelhante à'} hierarquia manual
+
+Eras:
+  - {len(changepoints)} changepoints detectados na composição de plataformas
+  - Marco principal: entrada do Claude Code
+
+→ Próximo passo: aprofundar nos padrões que surpreenderem.
+""")
+```
+
+```{python}
+#| label: cleanup
+#| include: false
+
+db.close()
+```

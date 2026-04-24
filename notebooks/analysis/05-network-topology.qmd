@@ -1,0 +1,461 @@
+---
+title: "Network Topology — a estrutura relacional do campo"
+subtitle: "DIME Level 2: integração entre camadas via grafos"
+format:
+  html:
+    code-fold: true
+    code-summary: "Código"
+    toc: true
+    toc-depth: 3
+    theme: flatly
+    fig-width: 10
+    fig-height: 8
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| label: setup
+#| code-fold: true
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import os
+os.chdir(_project_root)
+
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+import networkx as nx
+from itertools import combinations
+from src.db import DuckDBManager
+
+db = DuckDBManager('data/unified')
+hierarchy = pd.read_parquet('data/curated/entity_hierarchy.parquet')
+topics = pd.read_parquet('data/curated/conversation_topics.parquet')
+
+convs = db.query("""
+    SELECT * FROM conversations
+    WHERE interaction_type = 'human_ai' OR interaction_type IS NULL
+""")
+
+merged = convs.merge(hierarchy, on='conversation_id', how='inner', suffixes=('', '_h'))
+if 'source_h' in merged.columns:
+    merged.drop(columns=['source_h'], inplace=True)
+merged['created_dt'] = pd.to_datetime(merged['created_at'])
+
+topics_pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'primary_topic'})
+merged = merged.merge(topics_pri, on='conversation_id', how='left')
+
+print(f"Universo: {len(merged):,} rows ({merged.conversation_id.nunique():,} conversas)")
+```
+
+---
+
+# 1. Rede Entity–Source — quem usa o quê
+
+```{python}
+#| label: entity-source-network
+
+# Bipartite graph: entities ↔ sources, weighted by n_convs
+es = merged.groupby(['entity', 'source']).conversation_id.nunique().reset_index()
+es.columns = ['entity', 'source', 'weight']
+
+G_es = nx.Graph()
+for _, r in es.iterrows():
+    G_es.add_node(r.entity, type='entity', size=es[es.entity == r.entity].weight.sum())
+    G_es.add_node(r.source, type='source', size=es[es.source == r.source].weight.sum())
+    G_es.add_edge(r.entity, r.source, weight=r.weight)
+
+# Layout
+pos = nx.spring_layout(G_es, k=2.5, seed=42, weight='weight')
+
+# Edges
+edge_x, edge_y, edge_widths = [], [], []
+edge_annotations = []
+for u, v, d in G_es.edges(data=True):
+    x0, y0 = pos[u]
+    x1, y1 = pos[v]
+    edge_x.extend([x0, x1, None])
+    edge_y.extend([y0, y1, None])
+
+fig = go.Figure()
+
+# Edges com opacidade proporcional ao peso
+max_w = es.weight.max()
+for _, r in es.iterrows():
+    x0, y0 = pos[r.entity]
+    x1, y1 = pos[r.source]
+    opacity = max(0.1, r.weight / max_w)
+    width = max(0.5, r.weight / max_w * 8)
+    fig.add_trace(go.Scatter(
+        x=[x0, x1], y=[y0, y1], mode='lines',
+        line=dict(width=width, color=f'rgba(150,150,150,{opacity})'),
+        hoverinfo='text', text=f"{r.entity} ↔ {r.source}: {r.weight}",
+        showlegend=False,
+    ))
+
+# Nodes
+for node, data in G_es.nodes(data=True):
+    x, y = pos[node]
+    if data['type'] == 'entity':
+        color = '#E74C3C'
+        symbol = 'circle'
+    else:
+        color = '#3498DB'
+        symbol = 'diamond'
+    size = max(10, np.sqrt(data['size']) * 2)
+    fig.add_trace(go.Scatter(
+        x=[x], y=[y], mode='markers+text',
+        marker=dict(size=size, color=color, symbol=symbol, line=dict(width=1, color='white')),
+        text=node, textposition='top center', textfont=dict(size=9),
+        hoverinfo='text', hovertext=f"{node} ({data['type']}): {data['size']} convs",
+        showlegend=False,
+    ))
+
+fig.update_layout(
+    title='Rede bipartida Entity ↔ Source (espessura = nº conversas)',
+    height=700, width=900,
+    xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+    yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+    annotations=[
+        dict(text="🔴 Entity  🔷 Source", x=0.5, y=-0.05, showarrow=False, xref='paper', yref='paper')
+    ],
+)
+fig.show()
+
+# Métricas de rede
+print(f"Nós: {G_es.number_of_nodes()} | Arestas: {G_es.number_of_edges()}")
+print(f"Densidade: {nx.density(G_es):.3f}")
+print(f"\nCentralidade de grau (top 10):")
+deg = nx.degree_centrality(G_es)
+for node, c in sorted(deg.items(), key=lambda x: -x[1])[:10]:
+    t = G_es.nodes[node]['type']
+    print(f"  {node:30s} ({t:6s}) centrality={c:.3f}")
+```
+
+---
+
+# 2. Rede Entity–Entity — co-ocorrência via conversas compartilhadas
+
+```{python}
+#| label: entity-entity-network
+
+# Duas entities se conectam se compartilham conversas (multi-membership)
+# OU se aparecem no mesmo source+quarter (proximidade temporal-plataforma)
+
+# Via multi-membership
+multi_count = hierarchy.groupby('conversation_id').entity.nunique()
+multi_ids = multi_count[multi_count > 1].index
+multi_rows = hierarchy[hierarchy.conversation_id.isin(multi_ids)]
+
+ee_pairs = {}
+for _, group in multi_rows.groupby('conversation_id'):
+    entities = sorted(group.entity.unique())
+    for a, b in combinations(entities, 2):
+        ee_pairs[(a, b)] = ee_pairs.get((a, b), 0) + 1
+
+G_ee = nx.Graph()
+for entity in hierarchy.entity.unique():
+    n = hierarchy[hierarchy.entity == entity].conversation_id.nunique()
+    G_ee.add_node(entity, size=n)
+
+for (a, b), w in ee_pairs.items():
+    G_ee.add_edge(a, b, weight=w, type='multi-membership')
+
+# Via temporal proximity: entities ativas no mesmo quarter+source
+merged['quarter'] = merged['created_dt'].dt.to_period('Q').astype(str)
+qs = merged.groupby(['quarter', 'source', 'entity']).conversation_id.nunique().reset_index()
+temporal_pairs = {}
+for (q, s), group in qs.groupby(['quarter', 'source']):
+    entities = sorted(group.entity.unique())
+    for a, b in combinations(entities, 2):
+        temporal_pairs[(a, b)] = temporal_pairs.get((a, b), 0) + 1
+
+for (a, b), w in temporal_pairs.items():
+    if G_ee.has_edge(a, b):
+        G_ee[a][b]['temporal'] = w
+    else:
+        G_ee.add_edge(a, b, weight=0, temporal=w, type='temporal-only')
+
+# Layout
+pos_ee = nx.spring_layout(G_ee, k=3, seed=42)
+
+fig = go.Figure()
+
+# Edges
+for u, v, d in G_ee.edges(data=True):
+    x0, y0 = pos_ee[u]
+    x1, y1 = pos_ee[v]
+    w_multi = d.get('weight', 0)
+    w_temp = d.get('temporal', 0)
+    color = 'rgba(231,76,60,0.6)' if w_multi > 0 else 'rgba(150,150,150,0.3)'
+    width = max(0.5, w_multi * 0.5 + w_temp * 0.1)
+    fig.add_trace(go.Scatter(
+        x=[x0, x1], y=[y0, y1], mode='lines',
+        line=dict(width=min(width, 10), color=color),
+        hoverinfo='text', text=f"{u} ↔ {v}: multi={w_multi}, temporal={w_temp}",
+        showlegend=False,
+    ))
+
+# Nodes
+for node, data in G_ee.nodes(data=True):
+    x, y = pos_ee[node]
+    size = max(15, np.sqrt(data['size']) * 1.5)
+    fig.add_trace(go.Scatter(
+        x=[x], y=[y], mode='markers+text',
+        marker=dict(size=size, color='#E74C3C', line=dict(width=1, color='white')),
+        text=node, textposition='top center', textfont=dict(size=9),
+        hoverinfo='text', hovertext=f"{node}: {data['size']} convs",
+        showlegend=False,
+    ))
+
+fig.update_layout(
+    title='Rede Entity–Entity (vermelho = multi-membership, cinza = co-atividade temporal)',
+    height=700, width=900,
+    xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+    yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+)
+fig.show()
+
+# Comunidades
+try:
+    from networkx.algorithms.community import greedy_modularity_communities
+    communities = list(greedy_modularity_communities(G_ee))
+    print(f"Comunidades detectadas (modularity greedy): {len(communities)}")
+    for i, comm in enumerate(communities):
+        print(f"  Comunidade {i+1}: {', '.join(sorted(comm))}")
+except:
+    print("Comunidades: requires connected graph or newer networkx")
+```
+
+---
+
+# 3. Rede Topic–Topic — co-ocorrência primary+secondary
+
+```{python}
+#| label: topic-network
+
+# Topics se conectam quando aparecem como primary+secondary na mesma conversa
+pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'pri'})
+sec = topics[topics.role == 'secondary'][['conversation_id', 'topic']].rename(columns={'topic': 'sec'})
+pairs = pri.merge(sec, on='conversation_id')
+
+# Também: topics que co-ocorrem na mesma entity (como primários de conversas diferentes)
+topic_entity = topics.merge(
+    hierarchy[['conversation_id', 'entity']].drop_duplicates('conversation_id'),
+    on='conversation_id'
+)
+
+tt_pairs = pairs.groupby(['pri', 'sec']).conversation_id.nunique().reset_index()
+tt_pairs.columns = ['topic_a', 'topic_b', 'weight']
+tt_pairs = tt_pairs[tt_pairs.weight >= 2]  # min 2 co-ocorrências
+
+G_tt = nx.Graph()
+# Adicionar todos os topics com frequência
+topic_freq = topics.groupby('topic').conversation_id.nunique()
+for topic, freq in topic_freq.items():
+    G_tt.add_node(topic, size=freq)
+
+for _, r in tt_pairs.iterrows():
+    if r.topic_a in G_tt and r.topic_b in G_tt:
+        G_tt.add_edge(r.topic_a, r.topic_b, weight=r.weight)
+
+# Filtrar: manter só componente gigante ou nós com grau > 0
+connected = [n for n in G_tt.nodes if G_tt.degree(n) > 0]
+G_tt_sub = G_tt.subgraph(connected)
+
+print(f"Rede topic–topic: {G_tt_sub.number_of_nodes()} nós, {G_tt_sub.number_of_edges()} arestas")
+print(f"(filtro: ≥2 co-ocorrências primary+secondary)")
+
+# Layout
+pos_tt = nx.spring_layout(G_tt_sub, k=2, seed=42, weight='weight')
+
+fig = go.Figure()
+
+# Edges
+for u, v, d in G_tt_sub.edges(data=True):
+    x0, y0 = pos_tt[u]
+    x1, y1 = pos_tt[v]
+    width = max(0.3, d['weight'] * 0.3)
+    fig.add_trace(go.Scatter(
+        x=[x0, x1], y=[y0, y1], mode='lines',
+        line=dict(width=min(width, 8), color='rgba(100,100,200,0.3)'),
+        hoverinfo='text', text=f"{u} + {v}: {d['weight']}×",
+        showlegend=False,
+    ))
+
+# Nodes
+for node in G_tt_sub.nodes:
+    x, y = pos_tt[node]
+    freq = G_tt_sub.nodes[node].get('size', 1)
+    size = max(8, np.log1p(freq) * 5)
+    deg = G_tt_sub.degree(node)
+    fig.add_trace(go.Scatter(
+        x=[x], y=[y], mode='markers+text',
+        marker=dict(size=size, color=deg, colorscale='Viridis',
+                    line=dict(width=0.5, color='white')),
+        text=node if freq > 10 else '',
+        textposition='top center', textfont=dict(size=8),
+        hoverinfo='text', hovertext=f"{node}: {freq} convs, grau={deg}",
+        showlegend=False,
+    ))
+
+fig.update_layout(
+    title='Rede Topic–Topic (co-ocorrência primary+secondary, ≥2×)',
+    height=700, width=900,
+    xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+    yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+)
+fig.show()
+
+# Hubs
+betw = nx.betweenness_centrality(G_tt_sub)
+print("\nTopic hubs (betweenness centrality — conectam clusters temáticos):")
+for node, c in sorted(betw.items(), key=lambda x: -x[1])[:10]:
+    freq = G_tt_sub.nodes[node].get('size', 0)
+    print(f"  {node:40s} betweenness={c:.3f} ({freq} convs)")
+```
+
+---
+
+# 4. Rede tripartida — Entity × Source × Topic
+
+```{python}
+#| label: tripartite
+
+# Rede com 3 tipos de nó: entity, source, topic
+# Conectados via conversas
+
+G_tri = nx.Graph()
+
+# Nodes
+for entity in merged.entity.unique():
+    n = merged[merged.entity == entity].conversation_id.nunique()
+    G_tri.add_node(f"E:{entity}", type='entity', label=entity, size=n)
+
+for source in merged.source.unique():
+    n = merged[merged.source == source].conversation_id.nunique()
+    G_tri.add_node(f"S:{source}", type='source', label=source, size=n)
+
+# Top 15 topics only (pra legibilidade)
+with_topic = merged.dropna(subset=['primary_topic'])
+top15 = with_topic.primary_topic.value_counts().head(15).index
+for topic in top15:
+    n = with_topic[with_topic.primary_topic == topic].conversation_id.nunique()
+    G_tri.add_node(f"T:{topic}", type='topic', label=topic, size=n)
+
+# Edges entity↔source
+for (entity, source), group in merged.groupby(['entity', 'source']):
+    w = group.conversation_id.nunique()
+    if w >= 3:
+        G_tri.add_edge(f"E:{entity}", f"S:{source}", weight=w)
+
+# Edges entity↔topic
+for (entity, topic), group in with_topic[with_topic.primary_topic.isin(top15)].groupby(['entity', 'primary_topic']):
+    w = group.conversation_id.nunique()
+    if w >= 3:
+        G_tri.add_edge(f"E:{entity}", f"T:{topic}", weight=w)
+
+# Edges source↔topic
+for (source, topic), group in with_topic[with_topic.primary_topic.isin(top15)].groupby(['source', 'primary_topic']):
+    w = group.conversation_id.nunique()
+    if w >= 3:
+        G_tri.add_edge(f"S:{source}", f"T:{topic}", weight=w)
+
+pos_tri = nx.spring_layout(G_tri, k=2.5, seed=42, weight='weight')
+
+type_colors = {'entity': '#E74C3C', 'source': '#3498DB', 'topic': '#2ECC71'}
+type_symbols = {'entity': 'circle', 'source': 'diamond', 'topic': 'square'}
+
+fig = go.Figure()
+
+# Edges
+max_w = max((d['weight'] for _, _, d in G_tri.edges(data=True)), default=1)
+for u, v, d in G_tri.edges(data=True):
+    x0, y0 = pos_tri[u]
+    x1, y1 = pos_tri[v]
+    opacity = max(0.05, d['weight'] / max_w * 0.6)
+    width = max(0.3, d['weight'] / max_w * 5)
+    fig.add_trace(go.Scatter(
+        x=[x0, x1], y=[y0, y1], mode='lines',
+        line=dict(width=width, color=f'rgba(150,150,150,{opacity})'),
+        hoverinfo='text', text=f"{G_tri.nodes[u].get('label',u)} ↔ {G_tri.nodes[v].get('label',v)}: {d['weight']}",
+        showlegend=False,
+    ))
+
+# Nodes by type
+for node, data in G_tri.nodes(data=True):
+    x, y = pos_tri[node]
+    t = data['type']
+    size = max(10, np.sqrt(data['size']) * 1.8)
+    fig.add_trace(go.Scatter(
+        x=[x], y=[y], mode='markers+text',
+        marker=dict(size=size, color=type_colors[t], symbol=type_symbols[t],
+                    line=dict(width=1, color='white')),
+        text=data['label'], textposition='top center', textfont=dict(size=8),
+        hoverinfo='text',
+        hovertext=f"{data['label']} ({t}): {data['size']} convs",
+        showlegend=False,
+    ))
+
+fig.update_layout(
+    title='Rede tripartida: Entity (🔴) × Source (🔷) × Topic (🟢)',
+    height=800, width=1000,
+    xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+    yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+)
+fig.show()
+```
+
+---
+
+# 5. Métricas estruturais
+
+```{python}
+#| label: structural-metrics
+
+print("=" * 70)
+print("MÉTRICAS ESTRUTURAIS DAS REDES")
+print("=" * 70)
+
+for name, G in [("Entity↔Source", G_es), ("Entity↔Entity", G_ee), ("Topic↔Topic", G_tt_sub), ("Tripartida", G_tri)]:
+    print(f"\n--- {name} ---")
+    print(f"  Nós: {G.number_of_nodes()} | Arestas: {G.number_of_edges()}")
+    print(f"  Densidade: {nx.density(G):.3f}")
+    if nx.is_connected(G):
+        print(f"  Diâmetro: {nx.diameter(G)}")
+        print(f"  Avg shortest path: {nx.average_shortest_path_length(G):.2f}")
+    else:
+        components = list(nx.connected_components(G))
+        print(f"  Componentes: {len(components)}")
+        largest = max(components, key=len)
+        print(f"  Maior componente: {len(largest)} nós ({len(largest)/G.number_of_nodes()*100:.0f}%)")
+    print(f"  Avg clustering: {nx.average_clustering(G):.3f}")
+
+# Nós isolados no topic graph
+isolated_topics = [n for n in G_tt.nodes if G_tt.degree(n) == 0]
+if isolated_topics:
+    print(f"\nTopics isolados (sem co-ocorrência ≥2): {len(isolated_topics)}")
+    for t in sorted(isolated_topics)[:10]:
+        print(f"  {t} ({topic_freq.get(t, 0)} convs)")
+    if len(isolated_topics) > 10:
+        print(f"  ... e mais {len(isolated_topics) - 10}")
+```
+
+```{python}
+#| label: cleanup
+#| include: false
+
+db.close()
+```
