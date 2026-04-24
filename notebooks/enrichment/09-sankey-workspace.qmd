@@ -1,0 +1,671 @@
+---
+title: "Sankey Workspace — Validação visual da categorização"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+from IPython.display import Markdown, HTML
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+# Parquets
+vocab = pd.read_parquet(curated_dir / "topics_vocabulary.parquet")
+ct = pd.read_parquet(curated_dir / "conversation_topics.parquet")
+
+# BUG no parquet de origem: enriched_projects.parquet tem rows literalmente duplicadas
+# (cada conv aparece 1-4x com mesmo group). Deduplica no carregamento.
+ep_raw = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+ep = ep_raw.drop_duplicates(subset=["conversation_id", "project_group"]).reset_index(drop=True)
+print(f"ep: dedup {len(ep_raw)} → {len(ep)} rows")
+
+# Conversation projects (plataforma → conversation_id)
+# BUG: tabela tem duplicatas (4x cada par). Dedup no carregamento.
+cp_raw = db.query("SELECT conversation_id, project_tag FROM conversation_projects")
+cp = cp_raw.drop_duplicates(subset=["conversation_id", "project_tag"]).reset_index(drop=True)
+print(f"cp: dedup {len(cp_raw)} → {len(cp)} rows")
+
+# Conversations com project nativo
+convs_proj_raw = db.query("""
+    SELECT conversation_id, source, project
+    FROM conversations
+    WHERE project IS NOT NULL AND project != ''
+""")
+convs_proj = convs_proj_raw.drop_duplicates(subset=["conversation_id", "project"]).reset_index(drop=True)
+
+# CRITICO: 1042 convs aparecem em AMBOS cp e convs_proj com mesmo tag.
+# Unificar numa única tabela (conv, tag) totalmente deduped pra evitar contagem dupla.
+convs_tags = (
+    pd.concat([
+        cp[["conversation_id", "project_tag"]],
+        convs_proj.rename(columns={"project": "project_tag"})[["conversation_id", "project_tag"]],
+    ])
+    .drop_duplicates(subset=["conversation_id", "project_tag"])
+    .reset_index(drop=True)
+)
+print(f"convs_tags unificado: {len(convs_tags)} rows ({convs_tags['conversation_id'].nunique()} convs únicas, {convs_tags['project_tag'].nunique()} tags únicas)")
+
+display(Markdown(
+    f"**Carregado:** {len(vocab)} topics · {len(ct)} atribuições · "
+    f"{len(ep)} conversas com group · {len(cp)} conversation_projects"
+))
+```
+
+::: {.column-page-inset}
+
+## Sankey 0 — Projetos da plataforma → Project Groups
+
+```{python}
+#| label: sankey-platform
+#| code-summary: "Projetos nativos → project_groups (rodada 1)"
+
+# Descobrir source de cada project_tag (a partir da tabela unificada)
+convs_source = db.query("SELECT conversation_id, source FROM conversations")
+tag_source_map = (convs_tags
+    .merge(convs_source, on="conversation_id", how="inner")
+    .groupby("project_tag")["source"]
+    .agg(lambda x: x.value_counts().index[0])
+    .to_dict()
+)
+
+# Tag → group: cada (conv, tag, group) único, contado uma vez
+all_tag_group = (convs_tags
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .drop_duplicates(subset=["conversation_id", "project_tag", "project_group"])
+    .groupby(["project_tag", "project_group"])
+    .size()
+    .reset_index(name="value")
+)
+all_tag_group = all_tag_group[all_tag_group["value"] >= 1].copy()
+
+# Cores por plataforma
+source_colors = {
+    "claude_ai":    "rgba(217, 119, 6, 0.6)",    # amber
+    "chatgpt":      "rgba(16, 163, 127, 0.6)",    # verde chatgpt
+    "claude_code":  "rgba(217, 70, 39, 0.6)",     # vermelho claude
+    "codex":        "rgba(99, 102, 241, 0.6)",     # indigo
+    "gemini_cli":   "rgba(59, 130, 246, 0.6)",     # azul
+    "qwen":         "rgba(139, 92, 246, 0.6)",     # roxo
+    "deepseek":     "rgba(6, 182, 212, 0.6)",      # cyan
+    "perplexity":   "rgba(236, 72, 153, 0.6)",     # pink
+    "gemini":       "rgba(34, 197, 94, 0.6)",      # green
+    "notebooklm":   "rgba(245, 158, 11, 0.6)",     # yellow
+}
+
+source_colors_light = {k: v.replace("0.6)", "0.4)") for k, v in source_colors.items()}
+
+# Nodes
+plat_tags = sorted(all_tag_group["project_tag"].unique())
+plat_groups = sorted(all_tag_group["project_group"].unique())
+
+nodes = [f"📁 {t}" for t in plat_tags] + [f"📦 {g}" for g in plat_groups]
+idx_tag = {t: i for i, t in enumerate(plat_tags)}
+idx_grp = {g: len(plat_tags) + i for i, g in enumerate(plat_groups)}
+
+# Cores dos nodes: tags pela plataforma, groups em azul
+node_colors = []
+for t in plat_tags:
+    src = tag_source_map.get(t, "?")
+    node_colors.append(source_colors.get(src, "rgba(158, 158, 158, 0.4)"))
+node_colors += ["rgba(33, 150, 243, 0.4)"] * len(plat_groups)
+
+# Cores dos links: herdam a cor da plataforma de origem
+link_colors = []
+for _, r in all_tag_group.iterrows():
+    src = tag_source_map.get(r["project_tag"], "?")
+    link_colors.append(source_colors_light.get(src, "rgba(200, 200, 200, 0.2)"))
+
+fig = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes,
+        color=node_colors,
+    ),
+    link=dict(
+        source=[idx_tag[r["project_tag"]] for _, r in all_tag_group.iterrows()],
+        target=[idx_grp[r["project_group"]] for _, r in all_tag_group.iterrows()],
+        value=[r["value"] for _, r in all_tag_group.iterrows()],
+        color=link_colors,
+    ),
+))
+
+fig.update_layout(
+    title_text="Projetos da Plataforma → Project Groups (cores = plataforma de origem)",
+    font_size=9,
+    height=3200,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig.show()
+
+# Legenda de cores
+_legend = " · ".join([f"<span style='color:{c.replace('0.6)', '1)')}'><b>{s}</b></span>" for s, c in source_colors.items() if s in tag_source_map.values()])
+display(HTML(f"<p style='font-size:12px; margin-top:8px'>{_legend}</p>"))
+```
+
+:::
+
+## Sankey — divergência: 1:1 (vermelho) vs reorganizado (verde)
+
+```{python}
+#| label: sankey-divergence
+#| code-summary: "Vermelho = 1:1 direto, Verde = divergiu/reorganizou"
+
+# Identificar mapeamentos 1:1:
+# - project_tag que mapeia pra exatamente 1 group
+# - E esse group recebe de exatamente 1 tag
+tags_per_group = all_tag_group.groupby("project_group")["project_tag"].nunique()
+groups_per_tag = all_tag_group.groupby("project_tag")["project_group"].nunique()
+
+# 1:1 = tag que vai pra 1 group E esse group vem de 1 tag
+onetoone_tags = set()
+onetoone_groups = set()
+for tag in plat_tags:
+    if groups_per_tag.get(tag, 0) == 1:
+        grp = all_tag_group[all_tag_group["project_tag"] == tag]["project_group"].values[0]
+        if tags_per_group.get(grp, 0) == 1:
+            onetoone_tags.add(tag)
+            onetoone_groups.add(grp)
+
+divergent_tags = set(plat_tags) - onetoone_tags
+divergent_groups = set(plat_groups) - onetoone_groups
+
+# Ordenar: divergentes (verde) primeiro, 1:1 (vermelho) depois
+sorted_tags = sorted(divergent_tags) + sorted(onetoone_tags)
+sorted_groups = sorted(divergent_groups) + sorted(onetoone_groups)
+
+nodes_d = [f"📁 {t}" for t in sorted_tags] + [f"📦 {g}" for g in sorted_groups]
+idx_tag_d = {t: i for i, t in enumerate(sorted_tags)}
+idx_grp_d = {g: len(sorted_tags) + i for i, g in enumerate(sorted_groups)}
+
+# Cores
+RED = "rgba(239, 68, 68, 0.6)"
+RED_LIGHT = "rgba(239, 68, 68, 0.15)"
+GREEN = "rgba(34, 197, 94, 0.6)"
+GREEN_LIGHT = "rgba(34, 197, 94, 0.15)"
+
+node_colors_d = []
+for t in sorted_tags:
+    node_colors_d.append(GREEN if t in divergent_tags else RED)
+for g in sorted_groups:
+    node_colors_d.append(GREEN if g in divergent_groups else RED)
+
+link_colors_d = []
+for _, r in all_tag_group.iterrows():
+    if r["project_tag"] in onetoone_tags:
+        link_colors_d.append(RED_LIGHT)
+    else:
+        link_colors_d.append(GREEN_LIGHT)
+
+fig_d = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes_d,
+        color=node_colors_d,
+    ),
+    link=dict(
+        source=[idx_tag_d[r["project_tag"]] for _, r in all_tag_group.iterrows()],
+        target=[idx_grp_d[r["project_group"]] for _, r in all_tag_group.iterrows()],
+        value=[r["value"] for _, r in all_tag_group.iterrows()],
+        color=link_colors_d,
+    ),
+))
+
+fig_d.update_layout(
+    title_text="Divergência: 🟢 verde = reorganizado (N:1 ou 1:N) · 🔴 vermelho = 1:1 direto",
+    font_size=9,
+    height=3200,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_d.show()
+
+display(Markdown(
+    f"**🟢 Divergentes:** {len(divergent_tags)} tags → {len(divergent_groups)} groups · "
+    f"**🔴 1:1 direto:** {len(onetoone_tags)} tags → {len(onetoone_groups)} groups"
+))
+```
+
+## Sankey — Project Groups → Topics (rodada 2)
+
+```{python}
+#| label: sankey-groups-topics
+#| code-summary: "Próxima etapa: groups → topics derivados"
+
+ct_ep = ct.merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+
+# Links: group → topic
+gt_links = (ct_ep
+    .groupby(["project_group", "topic"])
+    .size()
+    .reset_index(name="value")
+    .sort_values("value", ascending=False)
+)
+gt_links = gt_links[gt_links["value"] >= 1].copy()
+
+all_groups_gt = sorted(gt_links["project_group"].unique())
+all_topics_gt = sorted(gt_links["topic"].unique())
+
+# Prefixar pra evitar colisão
+group_labels_gt = [f"📦 {g}" for g in all_groups_gt]
+topic_labels_gt = [f"🏷️ {t}" for t in all_topics_gt]
+
+nodes_gt = group_labels_gt + topic_labels_gt
+idx_grp_gt = {g: i for i, g in enumerate(all_groups_gt)}
+idx_top_gt = {t: len(all_groups_gt) + i for i, t in enumerate(all_topics_gt)}
+
+node_colors_gt = (
+    ["rgba(33, 150, 243, 0.5)"] * len(all_groups_gt) +
+    ["rgba(156, 39, 176, 0.4)"] * len(all_topics_gt)
+)
+
+fig_gt = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes_gt,
+        color=node_colors_gt,
+    ),
+    link=dict(
+        source=[idx_grp_gt[r["project_group"]] for _, r in gt_links.iterrows()],
+        target=[idx_top_gt[r["topic"]] for _, r in gt_links.iterrows()],
+        value=[r["value"] for _, r in gt_links.iterrows()],
+        color="rgba(200, 200, 200, 0.3)",
+    ),
+))
+
+fig_gt.update_layout(
+    title_text="Project Groups (📦) → Topics (🏷️) — primários + secundários",
+    font_size=9,
+    height=3200,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_gt.show()
+```
+
+## Sankey — Projetos da plataforma → Topics (direto, sem o intermediário)
+
+```{python}
+#| label: sankey-platform-topics
+#| code-summary: "Pulando o nível de project_group"
+
+# Tag → topic via tabela unificada (sem dupla contagem)
+all_pt = (convs_tags
+    .merge(ct, on="conversation_id", how="inner")
+    .groupby(["project_tag", "topic"])
+    .size()
+    .reset_index(name="value")
+)
+all_pt = all_pt[all_pt["value"] >= 1].copy()
+
+plat_tags_pt = sorted(all_pt["project_tag"].unique())
+topics_pt = sorted(all_pt["topic"].unique())
+
+# Prefixar pra evitar colisão (projeto pode ter mesmo nome que topic)
+tag_labels_pt = [f"📁 {t}" for t in plat_tags_pt]
+topic_labels_pt = [f"🏷️ {t}" for t in topics_pt]
+
+nodes_pt = tag_labels_pt + topic_labels_pt
+idx_tag_pt = {t: i for i, t in enumerate(plat_tags_pt)}
+idx_top_pt = {t: len(plat_tags_pt) + i for i, t in enumerate(topics_pt)}
+
+# Cores: tags pela plataforma de origem, topics em roxo
+node_colors_pt = []
+for t in plat_tags_pt:
+    src = tag_source_map.get(t, "?")
+    node_colors_pt.append(source_colors.get(src, "rgba(158, 158, 158, 0.4)"))
+node_colors_pt += ["rgba(156, 39, 176, 0.4)"] * len(topics_pt)
+
+# Links coloridos pela plataforma de origem
+link_colors_pt = []
+for _, r in all_pt.iterrows():
+    src = tag_source_map.get(r["project_tag"], "?")
+    link_colors_pt.append(source_colors_light.get(src, "rgba(200, 200, 200, 0.2)"))
+
+fig_pt = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes_pt,
+        color=node_colors_pt,
+    ),
+    link=dict(
+        source=[idx_tag_pt[r["project_tag"]] for _, r in all_pt.iterrows()],
+        target=[idx_top_pt[r["topic"]] for _, r in all_pt.iterrows()],
+        value=[r["value"] for _, r in all_pt.iterrows()],
+        color=link_colors_pt,
+    ),
+))
+
+fig_pt.update_layout(
+    title_text="Projetos da Plataforma (📁) → Topics (🏷️) — pulando project_group",
+    font_size=9,
+    height=3600,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_pt.show()
+```
+
+## Sankey — Plataforma → Project Groups → Topics (3 camadas)
+
+```{python}
+#| label: sankey-3-layers
+#| code-summary: "Pipeline completa em 3 camadas"
+
+# Camada 1: tag → group (já temos: all_tag_group)
+# Camada 2: group → topic (já temos: gt_links)
+
+# Nodes únicos com prefixos
+tag_lbls_3 = [f"📁 {t}" for t in plat_tags]
+grp_lbls_3 = [f"📦 {g}" for g in plat_groups]
+top_lbls_3 = [f"🏷️ {t}" for t in sorted(gt_links["topic"].unique())]
+
+nodes_3 = tag_lbls_3 + grp_lbls_3 + top_lbls_3
+idx_tag_3 = {t: i for i, t in enumerate(plat_tags)}
+idx_grp_3 = {g: len(plat_tags) + i for i, g in enumerate(plat_groups)}
+idx_top_3 = {t: len(plat_tags) + len(plat_groups) + i for i, t in enumerate(sorted(gt_links["topic"].unique()))}
+
+# Cores: tags pela plataforma, groups em azul, topics em roxo
+node_colors_3 = []
+for t in plat_tags:
+    src = tag_source_map.get(t, "?")
+    node_colors_3.append(source_colors.get(src, "rgba(158, 158, 158, 0.4)"))
+node_colors_3 += ["rgba(33, 150, 243, 0.5)"] * len(plat_groups)
+node_colors_3 += ["rgba(156, 39, 176, 0.4)"] * len(top_lbls_3)
+
+# BUG FIX: usar ATRIBUIÇÕES como unidade consistente nas duas camadas
+# Cada (conv, topic, role) é uma "drop" que precisa fluir pelo Sankey inteiro
+
+# Pra cada conv, quantas atribuições (topics) ela tem em ct
+ct_per_conv = ct.groupby("conversation_id").size().rename("n_atrib")
+
+# Layer 1 corrigida: usar convs_tags unificada
+_l1_base = (convs_tags
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .drop_duplicates(["conversation_id", "project_tag", "project_group"])
+    .merge(ct_per_conv, on="conversation_id", how="left")
+    .fillna({"n_atrib": 0})
+)
+l1_links = (_l1_base
+    .groupby(["project_tag", "project_group"])["n_atrib"]
+    .sum()
+    .reset_index(name="value")
+)
+l1_links = l1_links[l1_links["value"] > 0]
+
+# Layer 2 já usa atribuições (gt_links)
+# gt_links = ct_ep groupby (group, topic) size — cada row de ct é uma atribuição
+
+# Garantir que groups e tags vêm dos dois layers
+plat_tags_3 = sorted(l1_links["project_tag"].unique())
+plat_groups_3 = sorted(set(l1_links["project_group"].unique()) | set(gt_links["project_group"].unique()))
+top_topics_3 = sorted(gt_links["topic"].unique())
+
+tag_lbls_3 = [f"📁 {t}" for t in plat_tags_3]
+grp_lbls_3 = [f"📦 {g}" for g in plat_groups_3]
+top_lbls_3 = [f"🏷️ {t}" for t in top_topics_3]
+
+nodes_3 = tag_lbls_3 + grp_lbls_3 + top_lbls_3
+idx_tag_3 = {t: i for i, t in enumerate(plat_tags_3)}
+idx_grp_3 = {g: len(plat_tags_3) + i for i, g in enumerate(plat_groups_3)}
+idx_top_3 = {t: len(plat_tags_3) + len(plat_groups_3) + i for i, t in enumerate(top_topics_3)}
+
+# Cores: tags pela plataforma, groups em azul, topics em roxo
+node_colors_3 = []
+for t in plat_tags_3:
+    src = tag_source_map.get(t, "?")
+    node_colors_3.append(source_colors.get(src, "rgba(158, 158, 158, 0.4)"))
+node_colors_3 += ["rgba(33, 150, 243, 0.5)"] * len(plat_groups_3)
+node_colors_3 += ["rgba(156, 39, 176, 0.4)"] * len(top_lbls_3)
+
+# Links
+sources_3, targets_3, values_3, link_colors_3 = [], [], [], []
+
+for _, r in l1_links.iterrows():
+    sources_3.append(idx_tag_3[r["project_tag"]])
+    targets_3.append(idx_grp_3[r["project_group"]])
+    values_3.append(r["value"])
+    src = tag_source_map.get(r["project_tag"], "?")
+    link_colors_3.append(source_colors_light.get(src, "rgba(200, 200, 200, 0.2)"))
+
+for _, r in gt_links.iterrows():
+    sources_3.append(idx_grp_3[r["project_group"]])
+    targets_3.append(idx_top_3[r["topic"]])
+    values_3.append(r["value"])
+    link_colors_3.append("rgba(200, 200, 200, 0.25)")
+
+# Forçar coordenadas X explícitas pra cada camada (Y fica livre pra plotly distribuir)
+node_x_3 = (
+    [0.001] * len(plat_tags_3) +
+    [0.5] * len(plat_groups_3) +
+    [0.999] * len(top_lbls_3)
+)
+
+fig_3 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes_3,
+        color=node_colors_3,
+        x=node_x_3,
+    ),
+    link=dict(
+        source=sources_3,
+        target=targets_3,
+        value=values_3,
+        color=link_colors_3,
+    ),
+))
+
+fig_3.update_layout(
+    title_text="Plataforma (📁) → Project Groups (📦) → Topics (🏷️)",
+    font_size=9,
+    height=4000,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_3.show()
+```
+
+## Sankey invertido — Project Groups → Plataforma → Topics
+
+```{python}
+#| label: sankey-3-inverted
+#| code-summary: "Groups primeiro, plataforma no meio, topics ao final"
+
+# Sem filtro: todas as 154 tags têm group + topic. Verificado.
+# Mas precisa usar ATRIBUIÇÕES como unidade pros dois lados pra balancear
+filtered_groups = plat_groups
+filtered_tags = plat_tags
+filtered_topics = sorted(set(all_pt["topic"].unique()) & set(gt_links["topic"].unique()))
+
+# Recalcular all_pt (tag → topic) usando atribuições deduplicadas
+# all_pt como está conta cada (conv, topic) pair via cp.merge(ct), o que já é atribuições
+# Mas precisa garantir que não há inflação pelo merge
+
+# Recalcular all_tag_group em UNIDADE DE ATRIBUIÇÕES (usando convs_tags unificada)
+_inv_l1_base = (convs_tags
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .drop_duplicates(["conversation_id", "project_tag", "project_group"])
+    .merge(ct.groupby("conversation_id").size().rename("n_atrib"), on="conversation_id", how="left")
+    .fillna({"n_atrib": 0})
+)
+all_tag_group_atrib = _inv_l1_base.groupby(["project_tag", "project_group"])["n_atrib"].sum().reset_index(name="value")
+all_tag_group_atrib = all_tag_group_atrib[all_tag_group_atrib["value"] > 0]
+
+grp_lbls_inv = [f"📦 {g}" for g in filtered_groups]
+tag_lbls_inv = [f"📁 {t}" for t in filtered_tags]
+top_lbls_inv = [f"🏷️ {t}" for t in filtered_topics]
+
+nodes_inv = grp_lbls_inv + tag_lbls_inv + top_lbls_inv
+idx_grp_inv = {g: i for i, g in enumerate(filtered_groups)}
+idx_tag_inv = {t: len(filtered_groups) + i for i, t in enumerate(filtered_tags)}
+idx_top_inv = {t: len(filtered_groups) + len(filtered_tags) + i for i, t in enumerate(filtered_topics)}
+
+node_colors_inv = ["rgba(33, 150, 243, 0.5)"] * len(filtered_groups)
+for t in filtered_tags:
+    src = tag_source_map.get(t, "?")
+    node_colors_inv.append(source_colors.get(src, "rgba(158, 158, 158, 0.4)"))
+node_colors_inv += ["rgba(156, 39, 176, 0.4)"] * len(filtered_topics)
+
+# Links
+# Camada 1: group → tag (invertido do original)
+# Camada 2: tag → topic (via JOIN com cp + ct)
+sources_inv, targets_inv, values_inv, link_colors_inv = [], [], [], []
+
+# Group → tag (usar versão em atribuições pra balancear)
+for _, r in all_tag_group_atrib.iterrows():
+    if r["project_tag"] not in idx_tag_inv or r["project_group"] not in idx_grp_inv:
+        continue
+    sources_inv.append(idx_grp_inv[r["project_group"]])
+    targets_inv.append(idx_tag_inv[r["project_tag"]])
+    values_inv.append(r["value"])
+    src = tag_source_map.get(r["project_tag"], "?")
+    link_colors_inv.append(source_colors_light.get(src, "rgba(200, 200, 200, 0.2)"))
+
+# Tag → topic (só pares válidos)
+for _, r in all_pt.iterrows():
+    if r["project_tag"] not in idx_tag_inv or r["topic"] not in idx_top_inv:
+        continue
+    sources_inv.append(idx_tag_inv[r["project_tag"]])
+    targets_inv.append(idx_top_inv[r["topic"]])
+    values_inv.append(r["value"])
+    src = tag_source_map.get(r["project_tag"], "?")
+    link_colors_inv.append(source_colors_light.get(src, "rgba(200, 200, 200, 0.2)"))
+
+# Forçar X explícito também no invertido (Y livre)
+node_x_inv = (
+    [0.001] * len(filtered_groups) +
+    [0.5] * len(filtered_tags) +
+    [0.999] * len(filtered_topics)
+)
+
+fig_inv = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes_inv,
+        color=node_colors_inv,
+        x=node_x_inv,
+    ),
+    link=dict(
+        source=sources_inv,
+        target=targets_inv,
+        value=values_inv,
+        color=link_colors_inv,
+    ),
+))
+
+fig_inv.update_layout(
+    title_text="Project Groups (📦) → Plataforma (📁) → Topics (🏷️) — invertido",
+    font_size=9,
+    height=4000,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig_inv.show()
+```
+
+:::
+
+## Detalhes por project_group
+
+Clique num group acima pra ver os detalhes abaixo.
+
+```{python}
+#| label: group-details
+#| code-summary: "Cada project_group: projetos de origem, conversas, topics derivados"
+
+# Contagem de conversas por group
+pg_counts = ep.groupby("project_group")["conversation_id"].nunique().rename("convs")
+
+# Topics por group (primary + secondary)
+ct_ep = ct.merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+
+# Projetos de plataforma por group
+tags_by_group = (all_tag_group
+    .groupby("project_group")
+    .apply(lambda g: ", ".join([f"{r['project_tag']} ({r['value']})" for _, r in g.sort_values("value", ascending=False).iterrows()]), include_groups=False)
+    .rename("projetos_plataforma")
+)
+
+# Topics primary por group
+primary_by_group = (ct_ep[ct_ep["role"] == "primary"]
+    .groupby("project_group")
+    .apply(lambda g: ", ".join([f"{t} ({c})" for t, c in g.groupby("topic").size().sort_values(ascending=False).items()]), include_groups=False)
+    .rename("topics_primary")
+)
+
+# Topics secondary por group
+secondary_by_group = (ct_ep[ct_ep["role"] == "secondary"]
+    .groupby("project_group")
+    .apply(lambda g: ", ".join([f"{t} ({c})" for t, c in g.groupby("topic").size().sort_values(ascending=False).items()]), include_groups=False)
+    .rename("topics_secondary")
+)
+
+# Juntar
+df_details = (pg_counts
+    .to_frame()
+    .join(tags_by_group, how="left")
+    .join(primary_by_group, how="left")
+    .join(secondary_by_group, how="left")
+    .fillna({"projetos_plataforma": "—", "topics_primary": "—", "topics_secondary": "—"})
+    .sort_values("convs", ascending=False)
+    .reset_index()
+)
+
+_styled = (df_details.style
+    .set_properties(**{"text-align": "left", "vertical-align": "top", "font-size": "12px"})
+    .set_properties(subset=["project_group"], **{"font-weight": "bold", "white-space": "nowrap"})
+    .set_properties(subset=["projetos_plataforma", "topics_primary", "topics_secondary"],
+                    **{"max-width": "300px", "word-wrap": "break-word"})
+    .set_properties(subset=["topics_secondary"], **{"color": "#555"})
+    .hide(axis="index")
+    .format({"convs": "{:,}"})
+)
+display(HTML(_styled.to_html()))
+```
+
+```{python}
+#| label: cleanup
+#| code-summary: "Fechar conexao"
+
+db.close()
+```

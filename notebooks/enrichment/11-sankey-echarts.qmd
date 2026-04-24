@@ -1,0 +1,1140 @@
+---
+title: "Sankey (ECharts) — teste: plataforma → projetos nativos → topics"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: full
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+import sys
+from pathlib import Path
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+from src.db import DuckDBManager
+from pyecharts.charts import Sankey
+from pyecharts import options as opts
+from pyecharts.globals import CurrentConfig
+CurrentConfig.ONLINE_HOST = "https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/"
+from IPython.display import HTML
+
+db = DuckDBManager(_project_root / "data" / "unified")
+
+PLATFORMS = ["notebooklm", "perplexity", "deepseek", "gemini", "qwen",
+             "chatgpt", "claude_ai", "claude_code", "codex", "gemini_cli"]
+PAL = {
+    "claude_ai":   "#d97757", "chatgpt":     "#10a37f",
+    "qwen":        "#7c3aed", "deepseek":    "#1e40af",
+    "perplexity":  "#0891b2", "gemini":      "#4285f4",
+    "notebooklm":  "#f59e0b", "claude_code": "#b8491a",
+    "codex":       "#6b7280", "gemini_cli":  "#1d4ed8",
+}
+```
+
+```{python}
+#| label: data
+plat_list = ','.join([f"'{p}'" for p in PLATFORMS])
+df = db.query(f"""
+    WITH native AS (
+        SELECT conversation_id, MIN(project_tag) AS project
+        FROM conversation_projects
+        WHERE tagged_by IN ('claude_ai_native', 'chatgpt_native')
+        GROUP BY conversation_id
+    )
+    SELECT
+        c.conversation_id,
+        c.source AS platform,
+        COALESCE(NULLIF(n.project, ''), NULLIF(c.project, ''), '__SEM_PROJETO__') AS project,
+        COUNT(m.message_id) AS msgs
+    FROM conversations c
+    JOIN messages m USING (conversation_id)
+    LEFT JOIN native n USING (conversation_id)
+    WHERE c.source IN ({plat_list})
+      AND COALESCE(c.interaction_type, 'human_ai') = 'human_ai'
+    GROUP BY 1, 2, 3
+""")
+topics = pd.read_parquet(_project_root / "data" / "curated" / "conversation_topics.parquet")
+topics = topics[topics["role"] == "primary"][["conversation_id", "topic"]].drop_duplicates("conversation_id")
+df = df.merge(topics, on="conversation_id", how="left")
+df["topic"] = df["topic"].fillna("__SEM_TOPIC__")
+df["proj_node"] = df.apply(
+    lambda r: "sem projeto" if r["project"] == "__SEM_PROJETO__"
+              else f"{r['platform']} :: {r['project']}", axis=1)
+df["topic_node"] = df["topic"].apply(lambda t: "sem topic" if t == "__SEM_TOPIC__" else t)
+```
+
+```{python}
+#| label: ordering
+# Ordem dos projetos: sem projeto > claude_ai > chatgpt > ... > gemini (final)
+_ORDER_PNT = ["notebooklm", "perplexity", "deepseek", "qwen", "chatgpt",
+              "claude_ai", "claude_code", "codex", "gemini_cli", "gemini"]
+
+totals_proj = df[df["proj_node"] != "sem projeto"].groupby("proj_node")["msgs"].sum()
+def proj_key(n):
+    plat = n.split(" :: ", 1)[0]
+    return (_ORDER_PNT.index(plat), -totals_proj[n])
+proj_col = ["sem projeto"] + sorted(totals_proj.index.tolist(), key=proj_key)
+
+# Topics: ordena pela posição do projeto dominante (o que mais contribui)
+# Empata com tiebreak pelo msgs desc dentro do mesmo projeto dominante
+proj_pos = {p: i for i, p in enumerate(proj_col)}
+pt = df.groupby(["topic_node", "proj_node"], as_index=False)["msgs"].sum()
+dom_proj = (pt.sort_values("msgs", ascending=False)
+              .drop_duplicates("topic_node")
+              .set_index("topic_node"))
+dom_proj["pos"] = dom_proj["proj_node"].map(proj_pos)
+dom_proj = dom_proj.drop("sem topic", errors="ignore")
+topic_col = ["sem topic"] + dom_proj.sort_values(
+    ["pos", "msgs"], ascending=[True, False]
+).index.tolist()
+```
+
+```{python}
+#| label: sankey
+#| column: screen-inset
+# Nós com nomes únicos entre colunas (ECharts exige)
+# prefixos: p: plataforma, j: projeto, t: topic
+def _label_proj(n):
+    return "sem projeto" if n == "sem projeto" else n.split(" :: ", 1)[1]
+
+plat_nodes = [{"name": f"p:{p}", "itemStyle": {"color": PAL[p]}} for p in PLATFORMS]
+proj_nodes = []
+for n in proj_col:
+    if n == "sem projeto":
+        color = "#cbd5e1"
+    else:
+        color = PAL[n.split(" :: ", 1)[0]]
+    proj_nodes.append({"name": f"j:{n}", "itemStyle": {"color": color}})
+topic_nodes = []
+for n in topic_col:
+    color = "#cbd5e1" if n == "sem topic" else "#0f766e"
+    topic_nodes.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes = plat_nodes + proj_nodes + topic_nodes
+
+# Display label: remove prefixo
+for nd in nodes:
+    raw = nd["name"]
+    if raw.startswith("p:"):
+        nd["label"] = {"formatter": raw[2:]}
+    elif raw.startswith("j:"):
+        disp = _label_proj(raw[2:])
+        nd["label"] = {"formatter": disp}
+    else:
+        nd["label"] = {"formatter": raw[2:]}
+
+# Links
+agg_pp = df.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pt = df.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+links = []
+for _, r in agg_pp.iterrows():
+    links.append({"source": f"p:{r['platform']}", "target": f"j:{r['proj_node']}", "value": int(r["msgs"])})
+for _, r in agg_pt.iterrows():
+    links.append({"source": f"j:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])})
+
+c = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="2600px", bg_color="white"))
+    .add(
+        "",
+        nodes,
+        links,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.3, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=10),
+        node_gap=8,
+        node_width=14,
+        layout_iterations=0,          # honra ordem exata da lista de nós
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title="Plataformas → projetos nativos → topics (ECharts, layout_iterations=0)"),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+
+out_path = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_chart.html"
+c.render(str(out_path))
+HTML(f'<iframe src="_sankey_echarts_chart.html" width="100%" height="2700" style="border:none;"></iframe>')
+```
+
+## Sankey limpo — top topics + "outros topics"
+
+Mesma lógica de ordenação (plataforma → projeto dominante → topic do projeto dominante), mas agregando topics de cauda longa em **"outros topics"** pra reduzir a poluição visual. Também agrega projetos pequenos em **"outros projetos"**.
+
+```{python}
+#| label: sankey-clean
+#| column: screen-inset
+TOP_PROJ = 25
+TOP_TOPIC = 25
+
+# Escolhe top-N projetos por msgs (fora sem projeto)
+proj_totals = df[df["proj_node"] != "sem projeto"].groupby("proj_node")["msgs"].sum()
+top_projs_set = set(proj_totals.nlargest(TOP_PROJ).index)
+
+# Top-N topics
+topic_totals = df[df["topic_node"] != "sem topic"].groupby("topic_node")["msgs"].sum()
+top_topics_set = set(topic_totals.nlargest(TOP_TOPIC).index)
+
+df2 = df.copy()
+df2["proj_node"] = df2["proj_node"].where(
+    df2["proj_node"].isin(top_projs_set) | (df2["proj_node"] == "sem projeto"),
+    other="outros projetos"
+)
+df2["topic_node"] = df2["topic_node"].where(
+    df2["topic_node"].isin(top_topics_set) | (df2["topic_node"] == "sem topic"),
+    other="outros topics"
+)
+
+# Ordena col 2: sem > plataforma order (chatgpt antes de claude_ai) > outros no final
+def proj_key2(n):
+    if n == "sem projeto": return (-1, 0)
+    if n == "outros projetos": return (999, 0)
+    plat = n.split(" :: ", 1)[0]
+    return (_ORDER_PNT.index(plat), -proj_totals.get(n, 0))
+proj_col2 = sorted(df2["proj_node"].unique(), key=proj_key2)
+
+# Col 3: por projeto dominante, outros topics no final
+proj_pos2 = {p: i for i, p in enumerate(proj_col2)}
+pt2 = df2.groupby(["topic_node", "proj_node"], as_index=False)["msgs"].sum()
+dom2 = (pt2.sort_values("msgs", ascending=False)
+            .drop_duplicates("topic_node")
+            .set_index("topic_node"))
+dom2["pos"] = dom2["proj_node"].map(proj_pos2)
+def topic_key2(t):
+    if t == "sem topic": return (-1, 0)
+    if t == "outros topics": return (9999, 0)
+    return (dom2.loc[t, "pos"], -topic_totals.get(t, 0))
+topic_col2 = sorted(df2["topic_node"].unique(), key=topic_key2)
+
+# Monta nós
+plat_nodes2 = [{"name": f"p:{p}", "itemStyle": {"color": PAL[p]}} for p in PLATFORMS]
+proj_nodes2 = []
+for n in proj_col2:
+    if n == "sem projeto": color = "#cbd5e1"
+    elif n == "outros projetos": color = "#94a3b8"
+    else: color = PAL[n.split(" :: ", 1)[0]]
+    proj_nodes2.append({"name": f"j:{n}", "itemStyle": {"color": color}})
+topic_nodes2 = []
+for n in topic_col2:
+    if n == "sem topic": color = "#cbd5e1"
+    elif n == "outros topics": color = "#94a3b8"
+    else: color = "#0f766e"
+    topic_nodes2.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes2 = plat_nodes2 + proj_nodes2 + topic_nodes2
+for nd in nodes2:
+    raw = nd["name"]
+    if raw.startswith("p:"):
+        nd["label"] = {"formatter": raw[2:]}
+    elif raw.startswith("j:"):
+        body = raw[2:]
+        disp = body if body in ("sem projeto", "outros projetos") else body.split(" :: ", 1)[1]
+        nd["label"] = {"formatter": disp}
+    else:
+        nd["label"] = {"formatter": raw[2:]}
+
+# Links agregados
+agg_pp2 = df2.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pt2 = df2.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+links2 = []
+for _, r in agg_pp2.iterrows():
+    links2.append({"source": f"p:{r['platform']}", "target": f"j:{r['proj_node']}", "value": int(r["msgs"])})
+for _, r in agg_pt2.iterrows():
+    links2.append({"source": f"j:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])})
+
+c2 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="1400px", bg_color="white"))
+    .add(
+        "",
+        nodes2,
+        links2,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.35, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=11),
+        node_gap=10,
+        node_width=16,
+        layout_iterations=0,
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(
+            title=f"Sankey limpo — top {TOP_PROJ} projetos + top {TOP_TOPIC} topics (cauda longa agregada)"
+        ),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path2 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_clean.html"
+c2.render(str(out_path2))
+HTML('<iframe src="_sankey_echarts_clean.html" width="100%" height="1500" style="border:none;"></iframe>')
+```
+
+## Sankey limpo v2 — projetos completos, só topics agregados
+
+Todos os 155 projetos mantidos; só os topics de cauda longa agregados em "outros topics".
+
+```{python}
+#| label: sankey-clean-v2
+#| column: screen-inset
+TOP_TOPIC_V2 = 25
+
+# Ordem local: claude_code no final (col 1 e col 2)
+PLATFORMS_V2 = ["notebooklm", "perplexity", "deepseek", "gemini", "qwen",
+                "chatgpt", "claude_ai", "codex", "gemini_cli", "claude_code"]
+_ORDER_PNT_V2 = ["notebooklm", "perplexity", "deepseek", "qwen", "chatgpt",
+                 "claude_ai", "codex", "gemini_cli", "gemini", "claude_code"]
+
+top_topics_v2 = set(topic_totals.nlargest(TOP_TOPIC_V2).index)
+
+df3 = df.copy()
+df3["topic_node"] = df3["topic_node"].where(
+    df3["topic_node"].isin(top_topics_v2) | (df3["topic_node"] == "sem topic"),
+    other="outros topics"
+)
+
+# Col 2: todos os projetos, ordem por plataforma (mesma lógica do primeiro)
+proj_totals_v2 = df3[df3["proj_node"] != "sem projeto"].groupby("proj_node")["msgs"].sum()
+def proj_key_v2(n):
+    if n == "sem projeto": return (-1, 0)
+    plat = n.split(" :: ", 1)[0]
+    # claude_code: ordem ascendente (menores em cima, maiores embaixo)
+    sign = 1 if plat == "claude_code" else -1
+    return (_ORDER_PNT_V2.index(plat), sign * proj_totals_v2.get(n, 0))
+proj_col3 = sorted(df3["proj_node"].unique(), key=proj_key_v2)
+
+# Col 3: por projeto dominante, "outros topics" no final
+proj_pos3 = {p: i for i, p in enumerate(proj_col3)}
+pt3 = df3.groupby(["topic_node", "proj_node"], as_index=False)["msgs"].sum()
+dom3 = (pt3.sort_values("msgs", ascending=False)
+            .drop_duplicates("topic_node")
+            .set_index("topic_node"))
+dom3["pos"] = dom3["proj_node"].map(proj_pos3)
+def topic_key_v2(t):
+    if t == "sem topic": return (-1, 0)
+    if t == "outros topics": return (9999, 0)
+    return (dom3.loc[t, "pos"], -topic_totals.get(t, 0))
+topic_col3 = sorted(df3["topic_node"].unique(), key=topic_key_v2)
+
+plat_nodes3 = [{"name": f"p:{p}", "itemStyle": {"color": PAL[p]}} for p in PLATFORMS_V2]
+proj_nodes3 = []
+for n in proj_col3:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    proj_nodes3.append({"name": f"j:{n}", "itemStyle": {"color": color}})
+topic_nodes3 = []
+for n in topic_col3:
+    if n == "sem topic": color = "#cbd5e1"
+    elif n == "outros topics": color = "#94a3b8"
+    else: color = "#0f766e"
+    topic_nodes3.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes3 = plat_nodes3 + proj_nodes3 + topic_nodes3
+for nd in nodes3:
+    raw = nd["name"]
+    if raw.startswith("p:"):
+        nd["label"] = {"formatter": raw[2:]}
+    elif raw.startswith("j:"):
+        body = raw[2:]
+        disp = "sem projeto" if body == "sem projeto" else body.split(" :: ", 1)[1]
+        nd["label"] = {"formatter": disp}
+    else:
+        nd["label"] = {"formatter": raw[2:]}
+
+agg_pp3 = df3.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pt3 = df3.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+links3 = []
+for _, r in agg_pp3.iterrows():
+    links3.append({"source": f"p:{r['platform']}", "target": f"j:{r['proj_node']}", "value": int(r["msgs"])})
+for _, r in agg_pt3.iterrows():
+    links3.append({"source": f"j:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])})
+
+c3 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="2400px", bg_color="white"))
+    .add(
+        "",
+        nodes3,
+        links3,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.35, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=10),
+        node_gap=8,
+        node_width=14,
+        layout_iterations=0,
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(
+            title=f"Sankey limpo v2 — 155 projetos + top {TOP_TOPIC_V2} topics"
+        ),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path3 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_v2.html"
+c3.render(str(out_path3))
+HTML('<iframe src="_sankey_echarts_v2.html" width="100%" height="2500" style="border:none;"></iframe>')
+```
+
+## Sankey granular — 130 topics completos, sem agregação
+
+Mesma ordenação da col 1 e col 2 do v2 (claude_code no final, ascendente), mas na col 3 **todos os 130 topics** aparecem. Ordenação dos topics por **baricentro ponderado** da col 2 (posição média dos projetos que apontam pra ele, ponderada por msgs) — minimiza cruzamentos sem agregar.
+
+```{python}
+#| label: sankey-granular
+#| column: screen-inset
+df4 = df.copy()
+
+# Col 2: reaproveita lógica do v2 (claude_code ascendente, no final)
+proj_totals_v4 = df4[df4["proj_node"] != "sem projeto"].groupby("proj_node")["msgs"].sum()
+def proj_key_v4(n):
+    if n == "sem projeto": return (-1, 0)
+    plat = n.split(" :: ", 1)[0]
+    sign = 1 if plat == "claude_code" else -1
+    return (_ORDER_PNT_V2.index(plat), sign * proj_totals_v4.get(n, 0))
+proj_col4 = sorted(df4["proj_node"].unique(), key=proj_key_v4)
+
+# Sugiyama iterativo: alterna sort col 3 por col 2 e col 2 (claude_code) por col 3
+pt4 = df4.groupby(["topic_node", "proj_node"], as_index=False)["msgs"].sum()
+
+def _sort_topics_by_proj(proj_col_cur):
+    pos = {p: i for i, p in enumerate(proj_col_cur)}
+    dom = (pt4.sort_values("msgs", ascending=False)
+               .drop_duplicates("topic_node")
+               .set_index("topic_node"))
+    dom["pos"] = dom["proj_node"].map(pos)
+    dom = dom.drop("sem topic", errors="ignore")
+    return ["sem topic"] + dom.sort_values(
+        ["pos", "msgs"], ascending=[True, False]
+    ).index.tolist()
+
+def _sort_ccode_by_topic(topic_col_cur, proj_col_cur):
+    """Re-ordena só os projetos claude_code pela y do topic dominante."""
+    tpos = {t: i for i, t in enumerate(topic_col_cur)}
+    # dominant topic por projeto
+    dom_t = (pt4.sort_values("msgs", ascending=False)
+                 .drop_duplicates("proj_node")
+                 .set_index("proj_node"))
+    dom_t["tpos"] = dom_t["topic_node"].map(tpos)
+    # separa ccode dos outros preservando posições relativas
+    new_order = []
+    ccode_items = []
+    for p in proj_col_cur:
+        if p != "sem projeto" and p.startswith("claude_code :: "):
+            ccode_items.append(p)
+        else:
+            new_order.append(p)
+    # ordena ccode pela tpos do topic dominante
+    ccode_sorted = sorted(
+        ccode_items,
+        key=lambda p: (dom_t.loc[p, "tpos"] if p in dom_t.index else 9999,
+                       -proj_totals_v4.get(p, 0))
+    )
+    # insere no lugar original do bloco claude_code (no fim, antes de "outros")
+    # aqui claude_code é a última plataforma em _ORDER_PNT_V2, então vai no fim
+    return new_order + ccode_sorted
+
+# Iteração
+for _ in range(3):
+    topic_col4 = _sort_topics_by_proj(proj_col4)
+    proj_col4 = _sort_ccode_by_topic(topic_col4, proj_col4)
+topic_col4 = _sort_topics_by_proj(proj_col4)
+
+plat_nodes4 = [{"name": f"p:{p}", "itemStyle": {"color": PAL[p]}} for p in PLATFORMS_V2]
+proj_nodes4 = []
+for n in proj_col4:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    proj_nodes4.append({"name": f"j:{n}", "itemStyle": {"color": color}})
+topic_nodes4 = []
+for n in topic_col4:
+    color = "#cbd5e1" if n == "sem topic" else "#0f766e"
+    topic_nodes4.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes4 = plat_nodes4 + proj_nodes4 + topic_nodes4
+for nd in nodes4:
+    raw = nd["name"]
+    if raw.startswith("p:"):
+        nd["label"] = {"formatter": raw[2:]}
+    elif raw.startswith("j:"):
+        body = raw[2:]
+        disp = "sem projeto" if body == "sem projeto" else body.split(" :: ", 1)[1]
+        nd["label"] = {"formatter": disp}
+    else:
+        nd["label"] = {"formatter": raw[2:]}
+
+agg_pp4 = df4.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pt4 = df4.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+links4 = []
+for _, r in agg_pp4.iterrows():
+    links4.append({"source": f"p:{r['platform']}", "target": f"j:{r['proj_node']}", "value": int(r["msgs"])})
+for _, r in agg_pt4.iterrows():
+    links4.append({"source": f"j:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])})
+
+c4 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="3200px", bg_color="white"))
+    .add(
+        "",
+        nodes4,
+        links4,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.3, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=10),
+        node_gap=6,
+        node_width=14,
+        layout_iterations=0,
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(
+            title="Sankey granular — 155 projetos + 130 topics (baricentro ponderado)"
+        ),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path4 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_granular.html"
+c4.render(str(out_path4))
+HTML('<iframe src="_sankey_echarts_granular.html" width="100%" height="3300" style="border:none;"></iframe>')
+```
+
+## Sankey v3 — col 2 puro msgs desc
+
+Sem agrupamento por plataforma: col 2 ordenada só por msgs (maior → menor, topo → base). Col 3 segue por projeto dominante.
+
+```{python}
+#| label: sankey-msgs-desc
+#| column: screen-inset
+df5 = df.copy()
+proj_totals_v5 = df5[df5["proj_node"] != "sem projeto"].groupby("proj_node")["msgs"].sum()
+
+# col 1: claude_code primeiro, depois plataformas com projetos, no-project no fim
+PLATFORMS_V5 = ["codex", "gemini_cli", "claude_code", "claude_ai", "chatgpt",
+                "notebooklm", "perplexity", "deepseek", "gemini", "qwen"]
+
+# col 2: agrupada por plataforma. Claude_code com override manual no topo.
+CCODE_TOP = [
+    "claude_code :: /Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-mirror-notes",
+    "claude_code :: /Users/mosx/Desktop/obsidian-plugins-workbench/.obsidian/plugins/obsidian-qualia-coding",
+    "claude_code :: /Users/mosx/Desktop/local-workbench/dev/obsidian/plugins/Main",
+    "claude_code :: /Users/mosx/Desktop/code-maker_v2",
+    "claude_code :: /Users/mosx/Desktop/qualia-coding",
+    "claude_code :: /Users/mosx",
+    "claude_code :: /Users/mosx/Desktop",
+]
+ccode_top_rank = {p: i for i, p in enumerate(CCODE_TOP)}
+
+def proj_key5(n):
+    plat = n.split(" :: ", 1)[0]
+    try:
+        plat_idx = PLATFORMS_V5.index(plat)
+    except ValueError:
+        return (999, 0, 0)
+    if n in ccode_top_rank:
+        return (plat_idx, 0, ccode_top_rank[n])
+    return (plat_idx, 1, -proj_totals_v5.get(n, 0))
+proj_col5 = sorted(proj_totals_v5.index.tolist(), key=proj_key5) + ["sem projeto"]
+
+proj_pos5 = {p: i for i, p in enumerate(proj_col5)}
+pt5 = df5.groupby(["topic_node", "proj_node"], as_index=False)["msgs"].sum()
+dom5 = (pt5.sort_values("msgs", ascending=False)
+            .drop_duplicates("topic_node")
+            .set_index("topic_node"))
+dom5["pos"] = dom5["proj_node"].map(proj_pos5)
+dom5 = dom5.drop("sem topic", errors="ignore")
+topic_col5 = dom5.sort_values(
+    ["pos", "msgs"], ascending=[True, False]
+).index.tolist() + ["sem topic"]
+
+plat_nodes5 = [{"name": f"p:{p}", "itemStyle": {"color": PAL[p]}} for p in PLATFORMS_V5]
+proj_nodes5 = []
+for n in proj_col5:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    proj_nodes5.append({"name": f"j:{n}", "itemStyle": {"color": color}})
+topic_nodes5 = []
+for n in topic_col5:
+    color = "#cbd5e1" if n == "sem topic" else "#0f766e"
+    topic_nodes5.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes5 = plat_nodes5 + proj_nodes5 + topic_nodes5
+for nd in nodes5:
+    raw = nd["name"]
+    if raw.startswith("p:"):
+        nd["label"] = {"formatter": raw[2:]}
+    elif raw.startswith("j:"):
+        body = raw[2:]
+        disp = "sem projeto" if body == "sem projeto" else body.split(" :: ", 1)[1]
+        nd["label"] = {"formatter": disp}
+    else:
+        nd["label"] = {"formatter": raw[2:]}
+
+agg_pp5 = df5.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pt5 = df5.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+links5 = []
+for _, r in agg_pp5.iterrows():
+    links5.append({"source": f"p:{r['platform']}", "target": f"j:{r['proj_node']}", "value": int(r["msgs"])})
+for _, r in agg_pt5.iterrows():
+    links5.append({"source": f"j:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])})
+
+c5 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="3200px", bg_color="white"))
+    .add(
+        "",
+        nodes5,
+        links5,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.3, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=10),
+        node_gap=6, node_width=14,
+        layout_iterations=0,
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title="Sankey — col 2 ordenada por msgs desc (maiores em cima)"),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path5 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_msgsdesc.html"
+c5.render(str(out_path5))
+HTML('<iframe src="_sankey_echarts_msgsdesc.html" width="100%" height="3300" style="border:none;"></iframe>')
+```
+
+## Sankey 2 colunas — projetos → topics (Sugiyama iterativo)
+
+Sem coluna de plataforma. Só projetos → topics. Ordenação por **barycenter iterativo**: alterna sort de topics pelas posições dos projetos e projetos pelas posições dos topics, até estabilizar. Isso minimiza cruzamentos sem se importar com plataforma ou tamanho.
+
+```{python}
+#| label: sankey-2col-clean
+#| column: screen-inset
+df6 = df.copy()
+pt6 = df6.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+# inicial: projetos por msgs desc, sem projeto no fim
+proj_totals_v6 = df6[df6["proj_node"] != "sem projeto"].groupby("proj_node")["msgs"].sum()
+proj_col6 = proj_totals_v6.sort_values(ascending=False).index.tolist() + ["sem projeto"]
+
+def _bary(target_col_values, src_col, src_pos):
+    """Para cada valor em target_col_values, calcula barycenter ponderado pela posição dos src."""
+    sub = pt6[pt6[src_col].isin(src_pos)].copy()
+    sub["pos"] = sub[src_col].map(src_pos)
+    sub["wpos"] = sub["pos"] * sub["msgs"]
+    grp = sub.groupby([c for c in pt6.columns if c not in (src_col, "msgs")]).agg(
+        num=("wpos", "sum"), den=("msgs", "sum")
+    )
+    grp["bc"] = grp["num"] / grp["den"]
+    return grp["bc"].to_dict()
+
+def sort_topics(proj_col_cur):
+    pos = {p: i for i, p in enumerate(proj_col_cur)}
+    sub = pt6.copy()
+    sub["pos"] = sub["proj_node"].map(pos)
+    sub["wpos"] = sub["pos"] * sub["msgs"]
+    bc = (sub.groupby("topic_node")
+              .agg(num=("wpos", "sum"), den=("msgs", "sum")))
+    bc["bc"] = bc["num"] / bc["den"]
+    bc = bc.drop("sem topic", errors="ignore")
+    return bc.sort_values("bc").index.tolist() + ["sem topic"]
+
+def sort_projs(topic_col_cur):
+    pos = {t: i for i, t in enumerate(topic_col_cur)}
+    sub = pt6.copy()
+    sub["pos"] = sub["topic_node"].map(pos)
+    sub["wpos"] = sub["pos"] * sub["msgs"]
+    bc = (sub.groupby("proj_node")
+              .agg(num=("wpos", "sum"), den=("msgs", "sum")))
+    bc["bc"] = bc["num"] / bc["den"]
+    bc = bc.drop("sem projeto", errors="ignore")
+    return bc.sort_values("bc").index.tolist() + ["sem projeto"]
+
+# Fase 0: separa pares 1-pra-1 (projeto com 1 só topic E topic com 1 só projeto)
+proj_topic_count = pt6.groupby("proj_node")["topic_node"].nunique()
+topic_proj_count = pt6.groupby("topic_node")["proj_node"].nunique()
+one_to_one_pairs = []
+for _, r in pt6.iterrows():
+    if (proj_topic_count[r["proj_node"]] == 1
+        and topic_proj_count[r["topic_node"]] == 1
+        and r["proj_node"] != "sem projeto"
+        and r["topic_node"] != "sem topic"):
+        one_to_one_pairs.append((r["proj_node"], r["topic_node"], r["msgs"]))
+# ordena por msgs desc
+one_to_one_pairs.sort(key=lambda x: -x[2])
+o2o_projs = [p for p, _, _ in one_to_one_pairs]
+o2o_topics = [t for _, t, _ in one_to_one_pairs]
+o2o_proj_set = set(o2o_projs)
+o2o_topic_set = set(o2o_topics)
+
+# Resto: many-to-many
+rest_projs = [p for p in proj_col6 if p not in o2o_proj_set and p != "sem projeto"]
+rest_topics_all = pt6[~pt6["topic_node"].isin(o2o_topic_set | {"sem topic"})]["topic_node"].unique().tolist()
+
+# Fase 1: barycenter iterativo SÓ no resto many-to-many
+pt_rest = pt6[~pt6["proj_node"].isin(o2o_proj_set)
+              & ~pt6["topic_node"].isin(o2o_topic_set)
+              & (pt6["proj_node"] != "sem projeto")
+              & (pt6["topic_node"] != "sem topic")]
+
+def sort_topics_rest(proj_cur):
+    pos = {p: i for i, p in enumerate(proj_cur)}
+    sub = pt_rest.copy()
+    sub["pos"] = sub["proj_node"].map(pos)
+    sub["wpos"] = sub["pos"] * sub["msgs"]
+    bc = sub.groupby("topic_node").agg(num=("wpos", "sum"), den=("msgs", "sum"))
+    bc["bc"] = bc["num"] / bc["den"]
+    return bc.sort_values("bc").index.tolist()
+
+def sort_projs_rest(topic_cur):
+    pos = {t: i for i, t in enumerate(topic_cur)}
+    sub = pt_rest.copy()
+    sub["pos"] = sub["topic_node"].map(pos)
+    sub["wpos"] = sub["pos"] * sub["msgs"]
+    bc = sub.groupby("proj_node").agg(num=("wpos", "sum"), den=("msgs", "sum"))
+    bc["bc"] = bc["num"] / bc["den"]
+    return bc.sort_values("bc").index.tolist()
+
+rest_proj_col = rest_projs[:]
+for _ in range(20):
+    rest_topic_col = sort_topics_rest(rest_proj_col)
+    new_proj = sort_projs_rest(rest_topic_col)
+    if new_proj == rest_proj_col:
+        break
+    rest_proj_col = new_proj
+rest_topic_col = sort_topics_rest(rest_proj_col)
+
+# Combina: pares 1:1 no topo, depois many-to-many, depois sem
+proj_col6 = o2o_projs + rest_proj_col + ["sem projeto"]
+topic_col6 = o2o_topics + rest_topic_col + ["sem topic"]
+
+# Fase 2: refinement por adjacent swap
+# Conta cruzamentos entre dois nós adjacentes (a acima de b) na col src,
+# olhando seus links pra col tgt
+def _count_crossings_pair(a, b, a_links, b_links, tgt_pos):
+    """Conta cruzamentos entre pares de links de a e b."""
+    cnt = 0
+    for ta, va in a_links:
+        pa = tgt_pos.get(ta)
+        if pa is None: continue
+        for tb, vb in b_links:
+            pb = tgt_pos.get(tb)
+            if pb is None: continue
+            if pa > pb:  # link de a vai pra baixo de link de b → cruza
+                cnt += va * vb
+    return cnt
+
+def _adj_swap_pass(src_col, tgt_col, src_key, tgt_key):
+    """Uma passada de adjacent swap em src_col."""
+    tgt_pos = {t: i for i, t in enumerate(tgt_col)}
+    # links por src
+    by_src = {}
+    for _, r in pt6.iterrows():
+        s, t, v = r[src_key], r[tgt_key], r["msgs"]
+        by_src.setdefault(s, []).append((t, v))
+    changed = True
+    src_col = list(src_col)
+    while changed:
+        changed = False
+        for i in range(len(src_col) - 1):
+            a, b = src_col[i], src_col[i+1]
+            # nao mexer no "sem" do fim
+            if a in ("sem projeto", "sem topic") or b in ("sem projeto", "sem topic"):
+                continue
+            la = by_src.get(a, [])
+            lb = by_src.get(b, [])
+            cab = _count_crossings_pair(a, b, la, lb, tgt_pos)
+            cba = _count_crossings_pair(b, a, lb, la, tgt_pos)
+            if cba < cab:
+                src_col[i], src_col[i+1] = b, a
+                changed = True
+    return src_col
+
+for _ in range(5):
+    new_proj = _adj_swap_pass(proj_col6, topic_col6, "proj_node", "topic_node")
+    new_topic = _adj_swap_pass(topic_col6, new_proj, "topic_node", "proj_node")
+    if new_proj == proj_col6 and new_topic == topic_col6:
+        break
+    proj_col6, topic_col6 = new_proj, new_topic
+
+# Nodes
+proj_nodes6 = []
+for n in proj_col6:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    proj_nodes6.append({"name": f"j:{n}", "itemStyle": {"color": color}})
+topic_nodes6 = []
+for n in topic_col6:
+    color = "#cbd5e1" if n == "sem topic" else "#0f766e"
+    topic_nodes6.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes6 = proj_nodes6 + topic_nodes6
+for nd in nodes6:
+    raw = nd["name"]
+    if raw.startswith("j:"):
+        body = raw[2:]
+        disp = "sem projeto" if body == "sem projeto" else body.split(" :: ", 1)[1]
+        nd["label"] = {"formatter": disp}
+    else:
+        nd["label"] = {"formatter": raw[2:]}
+
+links6 = []
+for _, r in pt6.iterrows():
+    links6.append({"source": f"j:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])})
+
+c6 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="3200px", bg_color="white"))
+    .add(
+        "",
+        nodes6,
+        links6,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.3, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=10),
+        node_gap=6, node_width=14,
+        layout_iterations=0,
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title="Projetos nativos → topics (Sugiyama iterativo, sem plataforma)"),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path6 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_2col.html"
+c6.render(str(out_path6))
+HTML('<iframe src="_sankey_echarts_2col.html" width="100%" height="3300" style="border:none;"></iframe>')
+```
+
+## Sankey limpo final — agrupamento por topic dominante + filtro de ruído
+
+Estratégia depois de olhar os dados:
+
+- **Vilões identificados**: `chatgpt::Studies` (37 topics), `claude_code::/Users/mosx/Desktop` (8), `chatgpt::MOSx` (4) — projetos espalhadores que geram a teia
+- **Hub topics**: Obsidian Qualia Coding (20 contribuintes), Notion Projects (15), Observatorio VoC (14)
+- **Solução**:
+  1. Filtra links < `MIN_MSGS` (default 50) → elimina ruído de cauda
+  2. Agrupa projetos por topic dominante → blocos compactos
+  3. Topic posicionado junto do seu maior contribuinte
+  4. Topics sem projetos relevantes (após filtro) ficam por último
+
+```{python}
+#| label: sankey-grouped-clean
+#| column: screen-inset
+MIN_MSGS = 50
+
+df7 = df.copy()
+pt7 = df7.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+# filtra ruído (mantém só links acima do threshold OU pares onde proj/topic é "sem")
+pt7 = pt7[(pt7["msgs"] >= MIN_MSGS)
+          | (pt7["proj_node"] == "sem projeto")
+          | (pt7["topic_node"] == "sem topic")]
+
+# topic dominante de cada projeto (após filtro)
+proj_dom_topic = (pt7[(pt7["proj_node"] != "sem projeto") & (pt7["topic_node"] != "sem topic")]
+                    .sort_values("msgs", ascending=False)
+                    .drop_duplicates("proj_node")
+                    .set_index("proj_node")["topic_node"]
+                    .to_dict())
+
+# Ordem dos topics: por msgs total desc (no subset filtrado)
+topic_totals_v7 = (pt7[(pt7["topic_node"] != "sem topic")]
+                     .groupby("topic_node")["msgs"].sum()
+                     .sort_values(ascending=False))
+topic_order_v7 = topic_totals_v7.index.tolist()
+topic_pos_v7 = {t: i for i, t in enumerate(topic_order_v7)}
+
+# Para cada projeto, sua "banda" = posição do topic dominante
+# Sort: (topic_pos do dominante, -msgs do projeto)
+proj_totals_v7 = (pt7[(pt7["proj_node"] != "sem projeto")]
+                    .groupby("proj_node")["msgs"].sum())
+
+def proj_key7(p):
+    dom = proj_dom_topic.get(p)
+    if dom is None:
+        return (9999, 0)
+    return (topic_pos_v7.get(dom, 9999), -proj_totals_v7.get(p, 0))
+
+projs_active = [p for p in proj_totals_v7.index if p in proj_dom_topic]
+proj_col7 = sorted(projs_active, key=proj_key7) + ["sem projeto"]
+
+# Topic_col: ordenado pra ficar adjacente aos projetos do bloco
+# Usa a posição do PRIMEIRO projeto de cada bloco (o maior do bloco)
+proj_pos_v7 = {p: i for i, p in enumerate(proj_col7)}
+topic_first_proj_pos = {}
+for p in proj_col7:
+    if p == "sem projeto":
+        continue
+    dom = proj_dom_topic.get(p)
+    if dom and dom not in topic_first_proj_pos:
+        topic_first_proj_pos[dom] = proj_pos_v7[p]
+
+topic_col7 = sorted(topic_order_v7, key=lambda t: topic_first_proj_pos.get(t, 9999))
+topic_col7 = topic_col7 + ["sem topic"]
+
+# Nodes
+proj_nodes7 = []
+for n in proj_col7:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    proj_nodes7.append({"name": f"j:{n}", "itemStyle": {"color": color}})
+topic_nodes7 = []
+for n in topic_col7:
+    color = "#cbd5e1" if n == "sem topic" else "#0f766e"
+    topic_nodes7.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes7 = proj_nodes7 + topic_nodes7
+for nd in nodes7:
+    raw = nd["name"]
+    if raw.startswith("j:"):
+        body = raw[2:]
+        disp = "sem projeto" if body == "sem projeto" else body.split(" :: ", 1)[1]
+        nd["label"] = {"formatter": disp}
+    else:
+        nd["label"] = {"formatter": raw[2:]}
+
+# Links: só os filtrados, e só se source/target estão presentes nos nodes
+present_p = set(proj_col7)
+present_t = set(topic_col7)
+links7 = []
+for _, r in pt7.iterrows():
+    if r["proj_node"] in present_p and r["topic_node"] in present_t:
+        links7.append({
+            "source": f"j:{r['proj_node']}",
+            "target": f"t:{r['topic_node']}",
+            "value": int(r["msgs"]),
+        })
+
+c7 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="2400px", bg_color="white"))
+    .add(
+        "",
+        nodes7,
+        links7,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.35, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=11),
+        node_gap=8, node_width=14,
+        layout_iterations=0,
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(
+            title=f"Sankey limpo — projetos agrupados por topic dominante (links ≥ {MIN_MSGS} msgs)"
+        ),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path7 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_grouped.html"
+c7.render(str(out_path7))
+HTML('<iframe src="_sankey_echarts_grouped.html" width="100%" height="2500" style="border:none;"></iframe>')
+
+# resumo do que sobrou
+print(f"Projetos: {len(proj_col7)-1}, Topics: {len(topic_col7)-1}")
+print(f"Links: {len(links7)} (filtrados de {len(pt6)})")
+print(f"Msgs cobertas: {sum(l['value'] for l in links7):,}")
+```
+
+## Sankey 2-col — ECharts otimizador nativo
+
+Sem filtro, sem manipulação manual de ordem. Como não tem coluna de plataforma pra "proteger", deixo o próprio ECharts rodar Sugiyama nativo (`layoutIterations=32`) — ele minimiza cruzamentos sozinho com todos os dados.
+
+```{python}
+#| label: sankey-native
+#| column: screen-inset
+df8 = df.copy()
+pt8 = df8.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+# Estratégia: agrupar projetos pelo TOPIC DOMINANTE deles. Todos os projetos
+# que alimentam o mesmo topic ficam adjacentes. Topics ordenados por msgs desc.
+
+proj_msgs8 = pt8.groupby("proj_node")["msgs"].sum().to_dict()
+topic_msgs8 = pt8.groupby("topic_node")["msgs"].sum().to_dict()
+
+# Estratégia: barycenter iterativo no SUBSET sem "sem projeto"/"sem topic"
+pt8_clean = pt8[(pt8["proj_node"] != "sem projeto") & (pt8["topic_node"] != "sem topic")].copy()
+
+# Inicial: topics por msgs desc
+topic_order8 = sorted(
+    pt8_clean["topic_node"].unique(),
+    key=lambda t: -topic_msgs8.get(t, 0)
+)
+
+def bary_projs_by_topics(topic_cur):
+    pos = {t: i for i, t in enumerate(topic_cur)}
+    sub = pt8_clean.copy()
+    sub["pos"] = sub["topic_node"].map(pos)
+    sub["wpos"] = sub["pos"] * sub["msgs"]
+    bc = sub.groupby("proj_node").agg(num=("wpos", "sum"), den=("msgs", "sum"))
+    bc["bc"] = bc["num"] / bc["den"]
+    return bc.sort_values("bc").index.tolist()
+
+def bary_topics_by_projs(proj_cur):
+    pos = {p: i for i, p in enumerate(proj_cur)}
+    sub = pt8_clean.copy()
+    sub["pos"] = sub["proj_node"].map(pos)
+    sub["wpos"] = sub["pos"] * sub["msgs"]
+    bc = sub.groupby("topic_node").agg(num=("wpos", "sum"), den=("msgs", "sum"))
+    bc["bc"] = bc["num"] / bc["den"]
+    return bc.sort_values("bc").index.tolist()
+
+proj_order8 = bary_projs_by_topics(topic_order8)
+for _ in range(30):
+    new_topics = bary_topics_by_projs(proj_order8)
+    new_projs = bary_projs_by_topics(new_topics)
+    if new_topics == topic_order8 and new_projs == proj_order8:
+        break
+    topic_order8, proj_order8 = new_topics, new_projs
+
+all_projs = proj_order8 + (["sem projeto"] if "sem projeto" in pt8["proj_node"].values else [])
+all_topics = topic_order8 + (["sem topic"] if "sem topic" in pt8["topic_node"].values else [])
+
+nodes8 = []
+for n in all_projs:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    nodes8.append({
+        "name": f"j:{n}",
+        "itemStyle": {"color": color},
+        "label": {"formatter": "sem projeto" if n == "sem projeto" else n.split(" :: ", 1)[1]},
+    })
+for n in all_topics:
+    color = "#cbd5e1" if n == "sem topic" else "#0f766e"
+    nodes8.append({
+        "name": f"t:{n}",
+        "itemStyle": {"color": color},
+        "label": {"formatter": n},
+    })
+
+links8 = [
+    {"source": f"j:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])}
+    for _, r in pt8.iterrows()
+]
+
+c8 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="3200px", bg_color="white"))
+    .add(
+        "",
+        nodes8,
+        links8,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.3, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=10),
+        node_gap=6, node_width=14,
+        layout_iterations=0,          # honra ordem manual (single-topic no topo)
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(title="Projetos → topics — ECharts native (layoutIterations=32)"),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path8 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_native.html"
+c8.render(str(out_path8))
+HTML('<iframe src="_sankey_echarts_native.html" width="100%" height="3300" style="border:none;"></iframe>')
+```
+
+## Sankey 4 colunas — plataforma → projetos (granular) → projetos (barycenter) → topics
+
+Compara visualmente as duas ordenações de projetos: a do "granular" (col 2, agrupado por plataforma + Sugiyama no claude_code) e a do "barycenter iterativo" (col 3, otimizado para minimizar curvas até os topics). Col 2 e Col 3 contêm os mesmos projetos, só em ordens diferentes — duplicação proposital pra visualizar o re-arranjo.
+
+```{python}
+#| label: sankey-4col-compare
+#| column: screen-inset
+df9 = df.copy()
+pt9 = df9.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+# === Col 1: PLATFORMS_V2 (do granular) ===
+plats9 = PLATFORMS_V2
+
+# === Col 2: ordem do "sankey granular" (proj_col4 já calculado) ===
+# proj_col4 já existe no kernel da execução do c4
+proj_col2 = [p for p in proj_col4 if p in pt9["proj_node"].values]
+if "sem projeto" not in proj_col2 and "sem projeto" in pt9["proj_node"].values:
+    proj_col2.append("sem projeto")
+
+# === Col 3: ordem do barycenter (proj_order8) ===
+proj_col3 = [p for p in proj_order8 if p in pt9["proj_node"].values]
+if "sem projeto" not in proj_col3 and "sem projeto" in pt9["proj_node"].values:
+    proj_col3.append("sem projeto")
+
+# === Col 4: ordem dos topics do barycenter (topic_order8) ===
+topic_col9 = topic_order8 + (["sem topic"] if "sem topic" in pt9["topic_node"].values else [])
+
+# Nodes (col 2 e col 3 precisam de prefixos diferentes pra echarts não duplicar)
+plat_nodes9 = [{"name": f"p:{p}", "itemStyle": {"color": PAL[p]}} for p in plats9]
+
+proj_nodes_a = []
+for n in proj_col2:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    proj_nodes_a.append({"name": f"a:{n}", "itemStyle": {"color": color}})
+
+proj_nodes_b = []
+for n in proj_col3:
+    color = "#cbd5e1" if n == "sem projeto" else PAL[n.split(" :: ", 1)[0]]
+    proj_nodes_b.append({"name": f"b:{n}", "itemStyle": {"color": color}})
+
+topic_nodes9 = []
+for n in topic_col9:
+    color = "#cbd5e1" if n == "sem topic" else "#0f766e"
+    topic_nodes9.append({"name": f"t:{n}", "itemStyle": {"color": color}})
+
+nodes9 = plat_nodes9 + proj_nodes_a + proj_nodes_b + topic_nodes9
+for nd in nodes9:
+    raw = nd["name"]
+    pfx = raw[0]
+    body = raw[2:]
+    if pfx == "p":
+        nd["label"] = {"formatter": body}
+    elif pfx in ("a", "b"):
+        disp = "sem projeto" if body == "sem projeto" else body.split(" :: ", 1)[1]
+        nd["label"] = {"formatter": disp, "fontSize": 9}
+    else:
+        nd["label"] = {"formatter": body}
+
+# Links
+agg_pp9 = df9.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+proj_msgs9 = pt9.groupby("proj_node")["msgs"].sum().to_dict()
+
+links9 = []
+# col1 → col2 (plataforma → proj_a)
+for _, r in agg_pp9.iterrows():
+    links9.append({"source": f"p:{r['platform']}", "target": f"a:{r['proj_node']}", "value": int(r["msgs"])})
+# col2 → col3 (proj_a → proj_b, mesmo projeto, valor = total do projeto)
+for p in proj_col2:
+    if p in proj_col3:
+        links9.append({"source": f"a:{p}", "target": f"b:{p}", "value": int(proj_msgs9.get(p, 0))})
+# col3 → col4 (proj_b → topic)
+for _, r in pt9.iterrows():
+    links9.append({"source": f"b:{r['proj_node']}", "target": f"t:{r['topic_node']}", "value": int(r["msgs"])})
+
+c9 = (
+    Sankey(init_opts=opts.InitOpts(width="100%", height="3600px", bg_color="white"))
+    .add(
+        "",
+        nodes9,
+        links9,
+        linestyle_opt=opts.LineStyleOpts(opacity=0.3, curve=0.5, color="source"),
+        label_opts=opts.LabelOpts(position="right", font_size=10),
+        node_gap=5, node_width=12,
+        layout_iterations=0,
+        orient="horizontal",
+        is_draggable=True,
+    )
+    .set_global_opts(
+        title_opts=opts.TitleOpts(
+            title="4 colunas — plataforma → projetos (granular) → projetos (barycenter) → topics"
+        ),
+        tooltip_opts=opts.TooltipOpts(trigger="item", trigger_on="mousemove"),
+    )
+)
+out_path9 = _project_root / "notebooks" / "enrichment" / "_sankey_echarts_4col.html"
+c9.render(str(out_path9))
+HTML('<iframe src="_sankey_echarts_4col.html" width="100%" height="3700" style="border:none;"></iframe>')
+```
+
+```{python}
+db.close()
+```

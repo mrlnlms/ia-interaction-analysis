@@ -1,0 +1,1627 @@
+---
+title: "Consolidação — Topics → Domains (modelo V3)"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: article
+    grid:
+      body-width: 1200px
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+from IPython.display import Markdown, HTML
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+curated_dir = _project_root / "data" / "curated"
+
+# Parquets R2 (input)
+vocab = pd.read_parquet(curated_dir / "topics_vocabulary.parquet")
+ct = pd.read_parquet(curated_dir / "conversation_topics.parquet")
+ep = pd.read_parquet(curated_dir / "enriched_projects.parquet")
+
+# Conversations
+convs = db.query("SELECT conversation_id, source, title, created_at, message_count, interaction_type FROM conversations")
+
+# group_type criado na etapa 1 da rodada 2
+_group_type_map = {
+    "obsidian-e2e-visual-test-kit": "micro-projeto",
+    "Youtube_Gemini Skill": "micro-projeto",
+    "Obsidian Qualia Coding": "projeto",
+    "Obsidian Mirror Plugin": "projeto",
+    "Sicredi": "macro-projeto",
+    "Caju": "projeto",
+    "Dasa": "org-projeto",
+    "Qualia Core (+transcript)": "projeto",
+    "Eduzz NPS": "projeto",
+    "Indrive Try": "projeto",
+    "Estapar": "projeto",
+    "Print Meiuca": "projeto",
+    "Whatsapp Interaction": "project",
+    "Unimed Meiuca": "projeto",
+    "AI Interaction Analysis": "projeto",
+    "GT Mixed Analysis": "tema",
+    "Estatistica e Teoria": "tema",
+    "Heatmap": "tema",
+    "DataLab GAS": "macro-projeto",
+    "Onboarding Smiles": "atividade",
+    "Onboarding Môre": "atividade",
+    "Ernesto": "tema",
+    "TQSA": "smiles-projeto",
+    "Club Smiles": "smiles-projeto",
+    "Observatorio": "smiles-projeto",
+    "DeepVoC": "smiles-projeto",
+    "TCC Mercado Pet": "projeto-academico",
+    "CLI Exploration": "exploracao",
+    "Obsidian Vault Exploration": "exploracao",
+    "Studies": "studies-research-topics",
+    "Academics": "studies-research-topics",
+    "Portfolio": "portfolio",
+    "Personal": "personal",
+    "Work and Jobs": "work-and-jobs",
+    "Smiles, Whatsapp Interaction": "smiles-projeto",
+    "Obsidian Qualia Coding, Obsidian Mirror Plugin": "multi-membership",
+    "DataLab GAS, Estapar, Eduzz NPS": "multi-membership",
+}
+
+display(Markdown(
+    f"**Input:** {len(vocab)} topics no vocabulário R2 · "
+    f"{len(ct)} registros em conversation_topics · "
+    f"{len(ep)} conversas com project_group"
+))
+```
+
+## Modelo V3 — Area → Domain → Codes
+
+Referência: `docs/research/diagnostico-taxonomia-topics.md` (seção 5) e `notebooks/enrichment/07-ontology-brainstorm.qmd` (V3).
+
+Cada topic da rodada 2 será reclassificado como:
+
+- **Domain** (mantém como domain) — com natureza: projeto | assunto | area | atividade
+- **Code** (vira code no codebook) — ex: dev, documentation, UX Research
+- **Descartado** — ex: trash (vira flag de qualidade)
+
+## 1. Decisões de reclassificação
+
+```{python}
+#| label: reclassification
+#| code-summary: "Reclassificação dos topics R2 → domains/codes/descartados"
+
+# ============================================================
+# RECLASSIFICAÇÃO — preenchido pelo pesquisador
+# Cada topic recebe: destino (domain | code | descartado) +
+#   natureza (se domain: projeto | assunto | area | atividade) +
+#   parent (se tiver) +
+#   area_topo (Work | Learning | Personal | Projects)
+# ============================================================
+
+reclassification = {
+    # --- DOMAINS: projetos de Work ---
+    "Obsidian Qualia Coding": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Projects"},
+    "Obsidian Mirror Plugin": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Projects"},
+    "Observatorio VoC": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work"},
+    "Indrive Try": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work"},
+    "renderYAML": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Projects"},
+    "Onboarding Smiles": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work"},
+    "Club Smiles": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work"},
+    "Print Meiuca": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work"},
+    "Eduzz NPS": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work"},
+    "DataLab GAS": {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work"},
+
+    # --- ADICIONAR AQUI conforme o pesquisador decide ---
+    # Formato:
+    # "Nome do Topic": {"destino": "domain|code|descartado", "natureza": "projeto|assunto|area|atividade|—", "parent": "NomeParent ou None", "area_topo": "Work|Learning|Personal|Projects|—"},
+}
+
+n_decided = len(reclassification)
+n_total = len(vocab)
+n_domains = sum(1 for v in reclassification.values() if v["destino"] == "domain")
+n_codes = sum(1 for v in reclassification.values() if v["destino"] == "code")
+n_descartados = sum(1 for v in reclassification.values() if v["destino"] == "descartado")
+
+display(Markdown(
+    f"**Progresso:** {n_decided} de {n_total} topics reclassificados · "
+    f"{n_domains} domains · {n_codes} codes · {n_descartados} descartados"
+))
+```
+
+## 2. Visão por area — o que já foi decidido
+
+```{python}
+#| label: by-area
+#| code-summary: "Domains decididos, agrupados por area"
+
+if reclassification:
+    rows = []
+    for topic, info in reclassification.items():
+        if info["destino"] == "domain":
+            # Contagem de conversas (primary)
+            n_primary = len(ct[(ct["topic"] == topic) & (ct["role"] == "primary")])
+            n_secondary = len(ct[(ct["topic"] == topic) & (ct["role"] == "secondary")])
+            rows.append({
+                "area_topo": info["area_topo"],
+                "domain": topic,
+                "natureza": info["natureza"],
+                "parent": info["parent"] or "—",
+                "convs_primary": n_primary,
+                "convs_secondary": n_secondary,
+            })
+
+    if rows:
+        df_decided = pd.DataFrame(rows).sort_values(["area_topo", "parent", "domain"]).reset_index(drop=True)
+
+        area_colors = {
+            "Work": "#e8f4fd",
+            "Learning": "#e8f8e8",
+            "Personal": "#fff8e1",
+            "Projects": "#f3e5f5",
+        }
+
+        def _color_area(row):
+            bg = area_colors.get(row["area_topo"], "")
+            return [f"background-color: {bg}"] * len(row) if bg else [""] * len(row)
+
+        _styled = (df_decided.style
+            .apply(_color_area, axis=1)
+            .hide(axis="index")
+            .format({"convs_primary": "{:,}", "convs_secondary": "{:,}"})
+        )
+        display(_styled)
+    else:
+        display(Markdown("Nenhum domain decidido ainda."))
+else:
+    display(Markdown("Nenhuma decisão registrada ainda."))
+```
+
+## 3. Topics pendentes de decisão
+
+```{python}
+#| label: pending
+#| code-summary: "Topics ainda não reclassificados"
+
+decided_topics = set(reclassification.keys())
+pending = vocab[~vocab["topic"].isin(decided_topics)].copy()
+
+# Enriquecer com contagens
+primary = ct[ct["role"] == "primary"].groupby("topic").size().rename("primary")
+secondary = ct[ct["role"] == "secondary"].groupby("topic").size().rename("secondary")
+
+pending = (pending
+    .merge(primary, left_on="topic", right_index=True, how="left")
+    .merge(secondary, left_on="topic", right_index=True, how="left")
+    .fillna({"primary": 0, "secondary": 0})
+    .assign(
+        primary=lambda x: x["primary"].astype(int),
+        secondary=lambda x: x["secondary"].astype(int),
+        total=lambda x: x["primary"] + x["secondary"],
+    )
+    .sort_values("total", ascending=False)
+    .reset_index(drop=True)
+)
+
+display(Markdown(f"**{len(pending)} topics pendentes** de {n_total} total"))
+
+# Agrupar por topic_type atual pra facilitar decisão
+for ttype in pending["topic_type"].unique():
+    subset = pending[pending["topic_type"] == ttype].copy()
+    display(Markdown(f"### topic_type atual: `{ttype}` ({len(subset)} topics)"))
+    _styled = (subset[["topic", "topic_type", "primary", "secondary", "total"]].style
+        .hide(axis="index")
+        .format({"primary": "{:,}", "secondary": "{:,}", "total": "{:,}"})
+    )
+    display(_styled)
+```
+
+## 4. Codebook (codes extraídos)
+
+```{python}
+#| label: codebook
+#| code-summary: "Codes — topics reclassificados como code"
+
+codes_list = [
+    {"code": topic, "parent_code": info.get("parent_code"), "origem": f"ex-topic (R2 type: {vocab[vocab['topic']==topic]['topic_type'].values[0] if topic in vocab['topic'].values else '?'})"}
+    for topic, info in reclassification.items()
+    if info["destino"] == "code"
+]
+
+if codes_list:
+    df_codes = pd.DataFrame(codes_list)
+    _styled = (df_codes.style
+        .set_properties(**{"text-align": "left"})
+        .hide(axis="index")
+    )
+    display(_styled)
+else:
+    display(Markdown("Nenhum code registrado ainda. Topics secondary-only (dev, documentation, UX Research...) são candidatos naturais."))
+```
+
+---
+
+## Abordagem alternativa: topics = codes
+
+Ideia: em vez de separar topics em "domains" e "codes", tratar **todos os 152 topics como codes**. A hierarquia do codebook se constrói em cima deles. Domains não são uma tabela separada — são codes que têm filhos.
+
+**Vantagens:**
+
+- Preserva as 3.535 atribuições existentes (conversation_topics vira conversation_codes)
+- Sem migração, sem decisão "isso é domain ou code?"
+- O trabalho é só construir a hierarquia (parent, area_topo, natureza)
+- Codes finos (nível 3) se adicionam na rodada 3, por cima do que existe
+
+```{python}
+#| label: alt-hierarchy
+#| code-summary: "Abordagem alternativa — todos os topics como codes"
+
+# Reconstruir contagens pra usar aqui (db já foi fechado acima? reabrir)
+db2 = DuckDBManager(_project_root / "data" / "unified")
+
+primary = ct[ct["role"] == "primary"].groupby("topic").size().rename("primary")
+secondary = ct[ct["role"] == "secondary"].groupby("topic").size().rename("secondary")
+
+all_codes = (vocab
+    .merge(primary, left_on="topic", right_index=True, how="left")
+    .merge(secondary, left_on="topic", right_index=True, how="left")
+    .fillna({"primary": 0, "secondary": 0})
+    .assign(
+        primary=lambda x: x["primary"].astype(int),
+        secondary=lambda x: x["secondary"].astype(int),
+        total=lambda x: x["primary"] + x["secondary"],
+        secondary_only=lambda x: (x["primary"] == 0) & (x["secondary"] > 0),
+    )
+    .sort_values("total", ascending=False)
+    .reset_index(drop=True)
+)
+
+display(Markdown(
+    f"**{len(all_codes)} codes** (ex-topics) · "
+    f"{all_codes['secondary_only'].sum()} são secondary-only (candidatos a codes folha sem filhos)"
+))
+```
+
+### Hierarquia proposta (parcial)
+
+Cada code recebe: `parent_code`, `natureza`, `area_topo`. Codes sem parent são raízes de suas sub-árvores.
+
+```{python}
+#| label: alt-codebook
+#| code-summary: "Codebook hierárquico — atribuições do pesquisador"
+
+# ============================================================
+# CODEBOOK — preenchido pelo pesquisador
+# Cada topic (agora code) recebe parent, natureza, area_topo
+# ============================================================
+
+codebook_assignments = {
+    # === AREA: Projects ===
+    "Obsidian Qualia Coding":               {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "Obsidian Mirror Plugin":               {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "AI Interaction Analysis":              {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "/insights":                            {"parent": "AI Interaction Analysis",  "natureza": "projeto",   "area_topo": "Projects"},
+    "telemetry-exploration":                {"parent": "AI Interaction Analysis",  "natureza": "projeto",   "area_topo": "Projects"},
+    "Profile Backup":                       {"parent": "AI Interaction Analysis",  "natureza": "projeto",   "area_topo": "Projects"},
+    "renderYAML":                           {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "Qualia Core":                          {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "Notion Projects":                      {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "Notion Project Management":            {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "Chrome Bookmarks Exporter":            {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "DaVinci Resolve":                      {"parent": None,                       "natureza": "assunto",   "area_topo": "Projects"},
+    "Figma Plugin":                         {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "Simulador de Mentes Sintéticas":       {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "obsidian-e2e-visual-test-kit":         {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+    "Youtube_Gemini Skill":                 {"parent": None,                       "natureza": "projeto",   "area_topo": "Projects"},
+
+    # === AREA: Work ===
+    # Sicredi e sub-projetos
+    "Sicredi - Desk Research":              {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Sicredi - Análise Heurística":         {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Sicredi - Plano de Pesquisa":          {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Sicredi - Territórios de Experiência": {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Sicredi - Portfolio Case":             {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    # Dasa
+    "Dasa_UX Roadmap":                      {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Dasa_Nav Pro":                         {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Dasa_Painel Médico":                   {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Dasa_Labels":                          {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Dasa_Notificações":                    {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Dasa_Engajamento Médico":              {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Dasa_Hotjar":                          {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Dasa_PDI":                             {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    # Outros Work
+    "Indrive Try":                          {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Club Smiles":                          {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Print Meiuca":                         {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Eduzz NPS":                            {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "DataLab GAS":                          {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Estapar":                              {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Onboarding Smiles":                    {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Onboarding Môre":                      {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Caju":                                 {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Unimed Meiuca":                        {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Observatorio VoC":                     {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Whatsapp Interaction":                 {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Briefing":                             {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "SENAC Teaching":                       {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+    "Meiuca":                               {"parent": None,                       "natureza": "projeto",   "area_topo": "Work"},
+
+    # === AREA: Learning ===
+    # Estatística e filhos
+    "Statistics":                           {"parent": None,                       "natureza": "assunto",   "area_topo": "Learning"},
+    "MCA":                                  {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "Amostragem":                           {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "Bayesian Inference":                   {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "Basic Statistics":                     {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "Probability Distributions":            {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "Regression and Factor Analysis":       {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "EDA":                                  {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "Small Sample UX":                      {"parent": "Statistics",               "natureza": "assunto",   "area_topo": "Learning"},
+    "Estatistica_ESPM":                     {"parent": "Statistics",               "natureza": "projeto",   "area_topo": "Learning"},
+    # Filosofia e filhos
+    "Filosofia":                            {"parent": None,                       "natureza": "assunto",   "area_topo": "Learning"},
+    "Ontologia do Design":                  {"parent": "Filosofia",                "natureza": "assunto",   "area_topo": "Learning"},
+    "Epistemologia da Ciência":             {"parent": "Filosofia",                "natureza": "assunto",   "area_topo": "Learning"},
+    # Projetos de Learning
+    "GT Mixed Analysis":                    {"parent": None,                       "natureza": "projeto",   "area_topo": "Learning"},
+    "Pre-GT Mixed Analysis":                {"parent": "GT Mixed Analysis",        "natureza": "projeto",   "area_topo": "Learning"},
+    "Isomorphism and Mixed Methods":        {"parent": "GT Mixed Analysis",        "natureza": "assunto",   "area_topo": "Learning"},
+    "Heatmap":                              {"parent": None,                       "natureza": "assunto",   "area_topo": "Learning"},
+    "Mestrado":                             {"parent": None,                       "natureza": "projeto",   "area_topo": "Learning"},
+    "PKM":                                  {"parent": None,                       "natureza": "assunto",   "area_topo": "Learning"},
+    "Research Methods":                     {"parent": None,                       "natureza": "assunto",   "area_topo": "Learning"},
+    "Research Planning":                    {"parent": None,                       "natureza": "assunto",   "area_topo": "Learning"},
+
+    # === AREA: Work (atividades/temas) ===
+    "Job Search":                           {"parent": None,                       "natureza": "atividade", "area_topo": "Work"},
+    "CV & LinkedIn":                        {"parent": "Job Search",               "natureza": "atividade", "area_topo": "Work"},
+
+    # === AREA: Personal ===
+    "Finances C6 GAS":                      {"parent": None,                       "natureza": "projeto",   "area_topo": "Personal"},
+    "Google Photos Organize":               {"parent": None,                       "natureza": "projeto",   "area_topo": "Personal"},
+
+    # === Atividades (secondary-only → codes folha) ===
+    "dev":                                  {"parent": None,                       "natureza": "atividade", "area_topo": None},
+    "UX Research":                          {"parent": None,                       "natureza": "atividade", "area_topo": None},
+    "documentation":                        {"parent": None,                       "natureza": "atividade", "area_topo": None},
+    "data-analysis":                        {"parent": None,                       "natureza": "atividade", "area_topo": None},
+    "desk-research":                        {"parent": "UX Research",              "natureza": "atividade", "area_topo": None},
+    "heuristics-evaluation":                {"parent": "UX Research",              "natureza": "atividade", "area_topo": None},
+    "portfolio-organization":               {"parent": None,                       "natureza": "atividade", "area_topo": None},
+
+    # === Qualidade (sai do codebook) ===
+    "trash":                                {"parent": None,                       "natureza": "qualidade", "area_topo": None},
+
+    # === ADICIONAR AQUI conforme o pesquisador decide ===
+}
+
+n_assigned = len(codebook_assignments)
+n_total = len(vocab)
+by_area = {}
+for code, info in codebook_assignments.items():
+    area = info["area_topo"] or "(transversal)"
+    by_area[area] = by_area.get(area, 0) + 1
+
+display(Markdown(
+    f"**Progresso:** {n_assigned} de {n_total} codes com hierarquia atribuída"
+))
+display(Markdown(" · ".join([f"**{k}:** {v}" for k, v in sorted(by_area.items())])))
+```
+
+### Visualização por area
+
+```{python}
+#| label: alt-by-area
+#| code-summary: "Codes organizados por area e hierarquia"
+
+if codebook_assignments:
+    rows = []
+    for code, info in codebook_assignments.items():
+        n_pri = int(all_codes.loc[all_codes["topic"] == code, "primary"].values[0]) if code in all_codes["topic"].values else 0
+        n_sec = int(all_codes.loc[all_codes["topic"] == code, "secondary"].values[0]) if code in all_codes["topic"].values else 0
+        # Tem filhos?
+        has_children = any(v.get("parent") == code for v in codebook_assignments.values())
+        rows.append({
+            "area_topo": info["area_topo"] or "(transversal)",
+            "code": ("  └── " + code) if info["parent"] else code,
+            "natureza": info["natureza"],
+            "parent": info["parent"] or "—",
+            "primary": n_pri,
+            "secondary": n_sec,
+            "tem_filhos": "sim" if has_children else "—",
+        })
+
+    df_cb = pd.DataFrame(rows)
+
+    # Ordenar: por area, depois parent (raízes primeiro), depois código
+    df_cb["_sort_parent"] = df_cb["parent"].replace("—", "")
+    df_cb = df_cb.sort_values(["area_topo", "_sort_parent", "code"]).drop(columns=["_sort_parent"]).reset_index(drop=True)
+
+    area_colors = {
+        "Work": "#e8f4fd",
+        "Learning": "#e8f8e8",
+        "Personal": "#fff8e1",
+        "Projects": "#f3e5f5",
+        "(transversal)": "#f0f0f0",
+    }
+
+    def _color_cb(row):
+        bg = area_colors.get(row["area_topo"], "")
+        styles = [f"background-color: {bg}"] * len(row) if bg else [""] * len(row)
+        if row["natureza"] == "qualidade":
+            styles = ["background-color: #f5f5f5; color: #999"] * len(row)
+        return styles
+
+    for area in ["Projects", "Work", "Learning", "Personal", "(transversal)"]:
+        subset = df_cb[df_cb["area_topo"] == area]
+        if len(subset) == 0:
+            continue
+        display(Markdown(f"#### {area}"))
+        display_cols = ["code", "natureza", "parent", "primary", "secondary", "tem_filhos"]
+        bg = area_colors.get(area, "")
+        _styled = (subset[display_cols].style
+            .set_properties(**{"background-color": bg} if bg else {})
+            .hide(axis="index")
+            .format({"primary": "{:,}", "secondary": "{:,}"})
+            .set_properties(subset=["natureza"], **{"font-weight": "bold"})
+            .set_properties(subset=["code"], **{"text-align": "left", "font-family": "monospace"})
+        )
+        display(_styled)
+```
+
+### Pendentes nesta abordagem
+
+```{python}
+#| label: alt-pending
+#| code-summary: "Codes sem hierarquia atribuída"
+
+assigned_codes = set(codebook_assignments.keys())
+alt_pending = all_codes[~all_codes["topic"].isin(assigned_codes)].copy()
+
+display(Markdown(f"**{len(alt_pending)} codes pendentes** de {n_total}"))
+
+if len(alt_pending) > 0:
+    _styled = (alt_pending[["topic", "topic_type", "primary", "secondary", "total", "secondary_only"]].style
+        .hide(axis="index")
+        .format({"primary": "{:,}", "secondary": "{:,}", "total": "{:,}"})
+    )
+    display(_styled)
+```
+
+### Schema simplificado
+
+```{mermaid}
+%%| fig-width: 10
+erDiagram
+    codebook {
+        string code PK
+        string parent_code FK "null = raiz"
+        string natureza "projeto | assunto | area | atividade"
+        string area_topo "Work | Learning | Personal | Projects | null"
+    }
+
+    conversation_codes {
+        string conversation_id FK
+        string code FK "1..N por conversa"
+    }
+
+    conversation_quality {
+        string conversation_id FK
+        string flag "trash | duplicada"
+    }
+
+    codebook ||--o{ conversation_codes : "code"
+    codebook ||--o| codebook : "parent_code"
+```
+
+De 5 tabelas (V3 original) para 3. `domain_hierarchy` e `conversation_domains` desaparecem — o codebook faz tudo.
+
+```{python}
+#| label: cleanup-alt
+#| code-summary: "Fechar conexao"
+
+db2.close()
+```
+
+---
+
+## Abordagem 3: migração R2 → V3
+
+O schema V3 (5 tabelas) é o destino. Os dados R2 (152 topics, 3.535 atribuições) são a fonte. O trabalho é decidir: cada topic vai pra `domain_hierarchy` ou pro `codebook`? Cada atribuição vai pra `conversation_domains` ou `conversation_codes`?
+
+```{python}
+#| label: migration-setup
+#| code-summary: "Setup migração"
+
+db3 = DuckDBManager(_project_root / "data" / "unified")
+
+# Contagens por topic e role
+topic_stats = (ct
+    .groupby(["topic", "role"])
+    .size()
+    .unstack(fill_value=0)
+    .reset_index()
+)
+if "primary" not in topic_stats.columns:
+    topic_stats["primary"] = 0
+if "secondary" not in topic_stats.columns:
+    topic_stats["secondary"] = 0
+topic_stats["total"] = topic_stats["primary"] + topic_stats["secondary"]
+topic_stats = topic_stats.merge(vocab, on="topic", how="left")
+
+# Groups onde cada topic aparece
+ct_groups = ct.merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="left")
+topic_groups = (ct_groups
+    .dropna(subset=["project_group"])
+    .groupby("topic")["project_group"]
+    .apply(lambda x: ", ".join(sorted(x.unique())))
+    .rename("groups")
+)
+topic_stats = topic_stats.merge(topic_groups, on="topic", how="left").fillna({"groups": "—"})
+
+display(Markdown(
+    f"**Fonte:** {len(topic_stats)} topics R2 · "
+    f"{len(ct)} atribuições · "
+    f"**Destino:** 5 tabelas V3"
+))
+```
+
+### Mapeamento R2 → V3
+
+```{python}
+#| label: migration-map
+#| code-summary: "Cada topic: vai pra domain_hierarchy ou codebook?"
+
+# ============================================================
+# MAPEAMENTO R2 → V3
+# Cada topic recebe:
+#   destino_tabela: "domain" ou "code" ou "quality"
+#   natureza: projeto | assunto | area | atividade | —
+#   parent: parent domain/code ou None
+#   area_topo: Work | Learning | Personal | Projects | None
+# ============================================================
+
+migration_map = {
+    # === DOMAINS — Projects ===
+    "Obsidian Qualia Coding":               {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Projects"},
+    "Obsidian Mirror Plugin":               {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Projects"},
+    "AI Interaction Analysis":              {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Projects"},
+    "/insights":                            {"destino": "domain", "natureza": "projeto",   "parent": "AI Interaction Analysis",  "area_topo": "Projects"},
+    "telemetry-exploration":                {"destino": "domain", "natureza": "projeto",   "parent": "AI Interaction Analysis",  "area_topo": "Projects"},
+    "Profile Backup":                       {"destino": "domain", "natureza": "projeto",   "parent": "AI Interaction Analysis",  "area_topo": "Projects"},
+    "renderYAML":                           {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Projects"},
+    "Qualia Core":                          {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Projects"},
+    "Notion Projects":                      {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Projects"},
+
+    # === DOMAINS — Work ===
+    "Indrive Try":                          {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Caju":                                 {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Onboarding Smiles":                    {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Club Smiles":                          {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Observatorio VoC":                     {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Sicredi - Desk Research":              {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Sicredi - Análise Heurística":         {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Sicredi - Plano de Pesquisa":          {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Sicredi - Territórios de Experiência": {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Sicredi - Portfolio Case":             {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Eduzz NPS":                            {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "DataLab GAS":                          {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Estapar":                              {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Print Meiuca":                         {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Unimed Meiuca":                        {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Whatsapp Interaction":                 {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_UX Roadmap":                      {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_Nav Pro":                         {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_Painel Médico":                   {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_Labels":                          {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_Notificações":                    {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_Engajamento Médico":              {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_Hotjar":                          {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Dasa_PDI":                             {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "SENAC Teaching":                        {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Work"},
+    "Job Search":                           {"destino": "domain", "natureza": "atividade", "parent": None,                      "area_topo": "Work"},
+
+    # === DOMAINS — Learning ===
+    "GT Mixed Analysis":                    {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Learning"},
+    "Pre-GT Mixed Analysis":                {"destino": "domain", "natureza": "projeto",   "parent": "GT Mixed Analysis",       "area_topo": "Learning"},
+    "Isomorphism and Mixed Methods":        {"destino": "domain", "natureza": "assunto",   "parent": "GT Mixed Analysis",       "area_topo": "Learning"},
+    "Statistics":                           {"destino": "domain", "natureza": "assunto",   "parent": None,                      "area_topo": "Learning"},
+    "MCA":                                  {"destino": "domain", "natureza": "assunto",   "parent": "Statistics",              "area_topo": "Learning"},
+    "Amostragem":                           {"destino": "domain", "natureza": "assunto",   "parent": "Statistics",              "area_topo": "Learning"},
+    "Bayesian Inference":                   {"destino": "domain", "natureza": "assunto",   "parent": "Statistics",              "area_topo": "Learning"},
+    "PKM":                                  {"destino": "domain", "natureza": "assunto",   "parent": None,                      "area_topo": "Learning"},
+    "Filosofia":                            {"destino": "domain", "natureza": "assunto",   "parent": None,                      "area_topo": "Learning"},
+    "Ontologia do Design":                  {"destino": "domain", "natureza": "assunto",   "parent": "Filosofia",               "area_topo": "Learning"},
+    "Epistemologia da Ciência":             {"destino": "domain", "natureza": "assunto",   "parent": "Filosofia",               "area_topo": "Learning"},
+    "Research Methods":                     {"destino": "domain", "natureza": "assunto",   "parent": None,                      "area_topo": "Learning"},
+    "Heatmap":                              {"destino": "domain", "natureza": "assunto",   "parent": None,                      "area_topo": "Learning"},
+    "Mestrado":                             {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Learning"},
+    "Livros e Resumos":                     {"destino": "domain", "natureza": "atividade", "parent": None,                      "area_topo": "Learning"},
+
+    # === DOMAINS — Personal ===
+    "Finances C6 GAS":                      {"destino": "domain", "natureza": "projeto",   "parent": None,                      "area_topo": "Personal"},
+    "Financeiro":                           {"destino": "domain", "natureza": "area",      "parent": None,                      "area_topo": "Personal"},
+
+    # === CODES — atividades transversais (ex secondary-only) ===
+    "dev":                                  {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "UX Research":                          {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "documentation":                        {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "data-analysis":                        {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "desk-research":                        {"destino": "code", "natureza": "atividade",   "parent": "UX Research",             "area_topo": None},
+    "heuristics-evaluation":                {"destino": "code", "natureza": "atividade",   "parent": "UX Research",             "area_topo": None},
+    "portfolio-organization":               {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "career-development":                   {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "data-visualization":                   {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "research-analysis-discussions":        {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+    "mba-data-science":                     {"destino": "code", "natureza": "atividade",   "parent": None,                      "area_topo": None},
+
+    # === QUALITY (sai das duas tabelas) ===
+    "trash":                                {"destino": "quality", "natureza": "—",        "parent": None,                      "area_topo": None},
+
+    # === ADICIONAR AQUI ===
+}
+
+# Contagem
+n_map = len(migration_map)
+n_domains = sum(1 for v in migration_map.values() if v["destino"] == "domain")
+n_codes = sum(1 for v in migration_map.values() if v["destino"] == "code")
+n_quality = sum(1 for v in migration_map.values() if v["destino"] == "quality")
+n_pending = len(vocab) - n_map
+
+display(Markdown(
+    f"**Mapeados:** {n_map} de {len(vocab)} · "
+    f"**{n_domains} → domain_hierarchy** · "
+    f"**{n_codes} → codebook** · "
+    f"**{n_quality} → quality** · "
+    f"**{n_pending} pendentes**"
+))
+```
+
+### Destino: domain_hierarchy
+
+```{python}
+#| label: mig-domains
+#| code-summary: "Topics que viram domains"
+
+domain_rows = []
+for topic, info in migration_map.items():
+    if info["destino"] != "domain":
+        continue
+    stats = topic_stats[topic_stats["topic"] == topic]
+    n_pri = int(stats["primary"].values[0]) if len(stats) else 0
+    n_sec = int(stats["secondary"].values[0]) if len(stats) else 0
+    grps = stats["groups"].values[0] if len(stats) else "—"
+    domain_rows.append({
+        "area_topo": info["area_topo"],
+        "domain": topic,
+        "natureza": info["natureza"],
+        "parent": info["parent"] or "—",
+        "convs_R2": n_pri + n_sec,
+        "atrib_primary": n_pri,
+        "atrib_secondary": n_sec,
+        "groups_R2": grps,
+    })
+
+df_domains = pd.DataFrame(domain_rows).sort_values(["area_topo", "parent", "domain"]).reset_index(drop=True)
+
+area_colors = {"Work": "#e8f4fd", "Learning": "#e8f8e8", "Personal": "#fff8e1", "Projects": "#f3e5f5"}
+
+for area in ["Projects", "Work", "Learning", "Personal"]:
+    subset = df_domains[df_domains["area_topo"] == area]
+    if len(subset) == 0:
+        continue
+    display(Markdown(f"#### {area} ({len(subset)} domains)"))
+    bg = area_colors.get(area, "")
+    _styled = (subset[["domain", "natureza", "parent", "convs_R2", "atrib_primary", "atrib_secondary"]].style
+        .set_properties(**{"background-color": bg} if bg else {})
+        .set_properties(subset=["natureza"], **{"font-weight": "bold"})
+        .hide(axis="index")
+        .format({"convs_R2": "{:,}", "atrib_primary": "{:,}", "atrib_secondary": "{:,}"})
+    )
+    display(_styled)
+```
+
+### Destino: codebook
+
+```{python}
+#| label: mig-codes
+#| code-summary: "Topics que viram codes"
+
+code_rows = []
+for topic, info in migration_map.items():
+    if info["destino"] != "code":
+        continue
+    stats = topic_stats[topic_stats["topic"] == topic]
+    n_pri = int(stats["primary"].values[0]) if len(stats) else 0
+    n_sec = int(stats["secondary"].values[0]) if len(stats) else 0
+    old_type = stats["topic_type"].values[0] if len(stats) else "?"
+    code_rows.append({
+        "code": topic,
+        "parent_code": info["parent"] or "—",
+        "atrib_R2": n_pri + n_sec,
+        "como_primary": n_pri,
+        "como_secondary": n_sec,
+        "topic_type_R2": old_type,
+        "nota": "migra: conversation_topics(secondary) → conversation_codes" if n_sec > n_pri else "migra: conversation_topics → conversation_codes",
+    })
+
+df_codes_mig = pd.DataFrame(code_rows).sort_values("atrib_R2", ascending=False).reset_index(drop=True)
+
+_styled = (df_codes_mig.style
+    .set_properties(**{"background-color": "#f0f0f0", "text-align": "left"})
+    .set_properties(subset=["code"], **{"font-weight": "bold", "font-family": "monospace"})
+    .hide(axis="index")
+    .format({"atrib_R2": "{:,}", "como_primary": "{:,}", "como_secondary": "{:,}"})
+)
+display(_styled)
+
+display(Markdown(
+    f"**{df_codes_mig['atrib_R2'].sum():,} atribuições R2** migram pra conversation_codes"
+))
+```
+
+### O que sobra da migração automática
+
+```{python}
+#| label: mig-auto
+#| code-summary: "Migração automática — o que já fica preenchido"
+
+# Conversas com domain (via primary topics que viraram domain)
+domain_topics = {t for t, v in migration_map.items() if v["destino"] == "domain"}
+code_topics = {t for t, v in migration_map.items() if v["destino"] == "code"}
+
+ct_domains = ct[(ct["topic"].isin(domain_topics)) & (ct["role"] == "primary")]
+ct_codes = ct[ct["topic"].isin(code_topics)]
+
+# Conversas que teriam domain
+convs_with_domain = ct_domains["conversation_id"].nunique()
+# Conversas que teriam pelo menos 1 code
+convs_with_code = ct_codes["conversation_id"].nunique()
+# Total de conversas únicas cobertas
+all_covered = set(ct_domains["conversation_id"]) | set(ct_codes["conversation_id"])
+
+display(Markdown(f"""
+**Migração automática com o que temos:**
+
+| Tabela V3 | Preenchido | Fonte R2 |
+|---|---|---|
+| `domain_hierarchy` | {n_domains} domains com natureza, parent, area | topics mapeados acima |
+| `codebook` | {n_codes} codes com parent_code | topics mapeados acima |
+| `conversation_domains` | {convs_with_domain:,} conversas com domain | primary topics que viraram domain |
+| `conversation_codes` | {ct_codes.shape[0]:,} atribuições ({convs_with_code:,} conversas) | topics que viraram code |
+| `conversation_quality` | (depende de curadoria) | trash flag |
+
+**Cobertura:** {len(all_covered):,} conversas únicas teriam pelo menos domain ou code.
+**Órfãs R2:** ~{len(convs) - len(all_covered) - ct[ct['topic']=='trash'].conversation_id.nunique():,} conversas sem mapeamento.
+"""))
+```
+
+### Pendentes — topics sem decisão
+
+```{python}
+#| label: mig-pending
+#| code-summary: "Topics que ainda não têm destino"
+
+mapped = set(migration_map.keys())
+pending_mig = topic_stats[~topic_stats["topic"].isin(mapped)].sort_values("total", ascending=False).reset_index(drop=True)
+
+display(Markdown(f"**{len(pending_mig)} topics pendentes de decisão:**"))
+
+_styled = (pending_mig[["topic", "topic_type", "primary", "secondary", "total", "groups"]].style
+    .hide(axis="index")
+    .format({"primary": "{:,}", "secondary": "{:,}", "total": "{:,}"})
+)
+display(_styled)
+```
+
+### Schema V3 (destino)
+
+```{mermaid}
+%%| fig-width: 12
+erDiagram
+    domain_hierarchy {
+        string domain PK
+        string parent FK "null = raiz"
+        string natureza "projeto | assunto | area | atividade"
+        string area_topo "Work | Learning | Personal | Projects"
+    }
+
+    codebook {
+        string code PK
+        string parent_code FK "null = code raiz"
+    }
+
+    conversation_domains {
+        string conversation_id FK
+        string domain FK
+    }
+
+    conversation_codes {
+        string conversation_id FK
+        string code FK "1..N por conversa"
+    }
+
+    conversation_quality {
+        string conversation_id FK
+        string flag "trash | duplicada"
+    }
+
+    domain_hierarchy ||--o{ conversation_domains : "domain"
+    domain_hierarchy ||--o| domain_hierarchy : "parent"
+    codebook ||--o{ conversation_codes : "code"
+    codebook ||--o| codebook : "parent_code"
+```
+
+---
+
+## Exploração: R2 → V3 lado a lado
+
+Cada topic com tudo que sabemos da R2 (tipo, contagem, role, groups) + sugestão de destino V3 e de onde veio a sugestão.
+
+```{python}
+#| label: side-by-side
+#| code-summary: "R2 vs V3 sugerido — todos os topics"
+
+db4 = DuckDBManager(_project_root / "data" / "unified")
+
+# Heurísticas de sugestão baseadas nos dados R2
+def suggest_v3(topic, ttype, n_pri, n_sec, groups):
+    """Sugere destino V3 com base nos dados R2. Retorna dict + razão."""
+    secondary_only = n_pri == 0 and n_sec > 0
+
+    # Secondary-only com muitas ocorrências → code (atividade transversal)
+    if secondary_only and n_sec >= 5:
+        return {"destino": "code", "natureza": "atividade", "parent": None, "area_topo": None,
+                "razao": f"secondary-only ({n_sec}x) — atividade transversal"}
+
+    # Secondary-only com poucas ocorrências → code (candidato)
+    if secondary_only:
+        return {"destino": "code", "natureza": "atividade", "parent": None, "area_topo": None,
+                "razao": f"secondary-only ({n_sec}x) — code candidato"}
+
+    # grunt-work → code
+    if ttype == "grunt-work":
+        return {"destino": "code", "natureza": "atividade", "parent": None, "area_topo": None,
+                "razao": f"topic_type=grunt-work"}
+
+    # project → domain projeto
+    if ttype == "project":
+        area = "Work"  # default
+        if any(g in (groups or "") for g in ["Obsidian", "Qualia", "Mirror", "render", "Portfolio"]):
+            area = "Projects"
+        if any(g in (groups or "") for g in ["Personal"]):
+            area = "Personal"
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": area,
+                "razao": f"topic_type=project → domain projeto ({area})"}
+
+    # sub-project → domain projeto (com parent provável)
+    if ttype == "sub-project":
+        parent = None
+        if "Sicredi" in topic:
+            parent = "(Sicredi)"
+        return {"destino": "domain", "natureza": "projeto", "parent": parent, "area_topo": "Work",
+                "razao": f"topic_type=sub-project → domain com parent"}
+
+    # learning → domain assunto
+    if ttype in ("learning", "deep-dive"):
+        return {"destino": "domain", "natureza": "assunto", "parent": None, "area_topo": "Learning",
+                "razao": f"topic_type={ttype} → domain assunto"}
+
+    # exploring-ideas → domain projeto (embrionário)
+    if ttype == "exploring-ideas":
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Projects",
+                "razao": f"topic_type=exploring-ideas → projeto embrionário"}
+
+    # exploration → depende
+    if ttype == "exploration":
+        if secondary_only:
+            return {"destino": "code", "natureza": "atividade", "parent": None, "area_topo": None,
+                    "razao": f"topic_type=exploration + secondary-only → code"}
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Projects",
+                "razao": f"topic_type=exploration → domain"}
+
+    # theme → depende do conteúdo
+    if ttype == "theme":
+        if secondary_only:
+            return {"destino": "code", "natureza": "atividade", "parent": None, "area_topo": None,
+                    "razao": f"topic_type=theme + secondary-only → code"}
+        return {"destino": "domain", "natureza": "atividade", "parent": None, "area_topo": "Work",
+                "razao": f"topic_type=theme → domain atividade"}
+
+    # study → domain projeto
+    if ttype == "study":
+        if secondary_only:
+            return {"destino": "code", "natureza": "atividade", "parent": None, "area_topo": None,
+                    "razao": f"topic_type=study + secondary-only → code contexto institucional"}
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Learning",
+                "razao": f"topic_type=study → domain projeto acadêmico"}
+
+    # personal → domain
+    if ttype == "personal":
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Personal",
+                "razao": f"topic_type=personal → domain"}
+
+    # survey-critique → domain
+    if ttype == "survey-critique":
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work",
+                "razao": f"topic_type=survey-critique → domain projeto"}
+
+    # career → domain
+    if ttype == "career":
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Work",
+                "razao": f"topic_type=career → domain projeto"}
+
+    # micro-project → domain
+    if ttype == "micro-project":
+        return {"destino": "domain", "natureza": "projeto", "parent": None, "area_topo": "Projects",
+                "razao": f"topic_type=micro-project → domain projeto"}
+
+    # fallback
+    return {"destino": "?", "natureza": "?", "parent": None, "area_topo": "?",
+            "razao": f"topic_type={ttype} — sem heurística"}
+
+
+rows = []
+for _, r in topic_stats.sort_values("total", ascending=False).iterrows():
+    topic = r["topic"]
+    ttype = r["topic_type"]
+    n_pri = int(r["primary"])
+    n_sec = int(r["secondary"])
+    grps = r["groups"]
+
+    # Se já tem no migration_map, usa a decisão manual
+    if topic in migration_map:
+        info = migration_map[topic]
+        suggestion = {
+            "destino": info["destino"],
+            "natureza": info["natureza"],
+            "parent": info["parent"],
+            "area_topo": info["area_topo"],
+            "razao": "decisão manual (migration_map)",
+        }
+        status = "decidido"
+    else:
+        suggestion = suggest_v3(topic, ttype, n_pri, n_sec, grps)
+        status = "sugestão"
+
+    rows.append({
+        # R2
+        "topic": topic,
+        "tipo_antigo": ttype,
+        "primary": n_pri,
+        "secondary": n_sec,
+        "groups_R2": grps if len(str(grps)) < 50 else str(grps)[:47] + "...",
+        # V3 sugerido
+        "destino": suggestion["destino"],
+        "natureza": suggestion["natureza"],
+        "parent_V3": suggestion["parent"] or "—",
+        "area_topo": suggestion["area_topo"] or "—",
+        "status": status,
+        "razao": suggestion["razao"],
+    })
+
+df_side = pd.DataFrame(rows)
+
+# Separar decididos e sugestões
+display(Markdown(f"**{(df_side['status']=='decidido').sum()} decididos · {(df_side['status']=='sugestão').sum()} sugestões**"))
+```
+
+```{python}
+#| label: project-to-v3
+#| code-summary: "Project group → topics desmembrados → cadeia V3"
+
+# Construir: project_group → topics que surgiram dele
+# JOIN ep (conversation_id → project_group) com ct (conversation_id → topic)
+pg_topics = (ct
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .groupby(["project_group", "topic", "role"])
+    .size()
+    .reset_index(name="n")
+)
+
+# Contagem de conversas por project_group
+pg_counts = ep.groupby("project_group")["conversation_id"].nunique().rename("convs")
+
+# Montar tabela: cada linha = um topic dentro de um project_group
+rows_pg = []
+for pg, grp in pg_topics.groupby("project_group"):
+    n_convs = int(pg_counts.get(pg, 0))
+    pg_label = f"{pg} ({n_convs})"
+
+    # Topics únicos neste group
+    topics_in_group = grp.groupby("topic")["n"].sum().sort_values(ascending=False)
+
+    for topic, count in topics_in_group.items():
+        # Tipo antigo
+        ttype = vocab.loc[vocab["topic"] == topic, "topic_type"].values
+        ttype = ttype[0] if len(ttype) else "?"
+
+        # Sugestão V3
+        if topic in migration_map:
+            info = migration_map[topic]
+            destino = info["destino"]
+            natureza = info["natureza"]
+            parent = info["parent"] or "—"
+            area = info["area_topo"] or "—"
+            status = "decidido"
+        else:
+            n_pri = int(topic_stats.loc[topic_stats["topic"] == topic, "primary"].values[0]) if topic in topic_stats["topic"].values else 0
+            n_sec = int(topic_stats.loc[topic_stats["topic"] == topic, "secondary"].values[0]) if topic in topic_stats["topic"].values else 0
+            sug = suggest_v3(topic, ttype, n_pri, n_sec, pg)
+            destino = sug["destino"]
+            natureza = sug["natureza"]
+            parent = sug["parent"] or "—"
+            area = sug["area_topo"] or "—"
+            status = "sugestão"
+
+        rows_pg.append({
+            "project_group": pg_label,
+            "topic": topic,
+            "tipo_antigo": ttype,
+            "destino": destino,
+            "natureza": natureza,
+            "parent_V3": parent,
+            "area_topo": area,
+            "status": status,
+        })
+
+df_pg = pd.DataFrame(rows_pg)
+
+# Colorir por status + area
+def _color_row(row):
+    if row["status"] == "decidido":
+        return ["background-color: #d4edda"] * len(row)
+    if row["destino"] == "code":
+        return ["background-color: #f0f0f0"] * len(row)
+    area_colors = {"Work": "#e8f4fd", "Learning": "#e8f8e8", "Personal": "#fff8e1", "Projects": "#f3e5f5"}
+    bg = area_colors.get(row["area_topo"], "")
+    return [f"background-color: {bg}"] * len(row) if bg else [""] * len(row)
+
+display(Markdown(f"**{len(df_pg)} linhas** — cada topic dentro do project_group onde aparece"))
+
+_styled = (df_pg.style
+    .apply(_color_row, axis=1)
+    .set_properties(**{"text-align": "left", "font-size": "12px"})
+    .set_properties(subset=["destino", "natureza"], **{"font-weight": "bold"})
+    .set_properties(subset=["project_group"], **{"font-weight": "bold", "white-space": "nowrap"})
+    .hide(axis="index")
+)
+display(_styled)
+```
+
+### Visão consolidada: project_group → primários + secundários → V3
+
+```{python}
+#| label: consolidated-view
+#| code-summary: "Project group com topics primários e secundários lado a lado"
+
+db5 = DuckDBManager(_project_root / "data" / "unified")
+
+# JOIN ct com ep pra saber quais topics (primary e secondary) cada group tem
+ct_ep = ct.merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+
+# Agregar por group + role: lista de topics com contagem
+def _topic_list(grp):
+    """Retorna string formatada: topic (N), topic (N), ..."""
+    counts = grp.groupby("topic").size().sort_values(ascending=False)
+    return ", ".join([f"{t} ({c})" for t, c in counts.items()])
+
+def _group_with_type(pg):
+    """Retorna project_group [group_type]"""
+    gt = _group_type_map.get(pg, "?")
+    return f"{pg} [{gt}]"
+
+pg_primary = (ct_ep[ct_ep["role"] == "primary"]
+    .groupby("project_group")
+    .apply(_topic_list, include_groups=False)
+    .rename("topics_primarios")
+)
+
+pg_secondary = (ct_ep[ct_ep["role"] == "secondary"]
+    .groupby("project_group")
+    .apply(_topic_list, include_groups=False)
+    .rename("topics_secundarios")
+)
+
+# Contagem de conversas por group
+pg_n = ep.groupby("project_group")["conversation_id"].nunique().rename("convs")
+
+# Juntar tudo
+df_consol = (pg_n
+    .to_frame()
+    .join(pg_primary, how="left")
+    .join(pg_secondary, how="left")
+    .fillna({"topics_primarios": "—", "topics_secundarios": "—"})
+    .sort_values("convs", ascending=False)
+    .reset_index()
+)
+
+# Coluna project_group com contagem
+df_consol["pg_raw"] = df_consol["project_group"]
+df_consol["project_group"] = df_consol.apply(lambda r: f"{r['pg_raw']} ({r['convs']})", axis=1)
+
+# Adicionar group_type
+df_consol["group_type"] = df_consol["pg_raw"].map(_group_type_map).fillna("—")
+
+# Sugestão de area_topo dominante por group (baseada nos topics decididos)
+def _suggest_area(topics_str):
+    if topics_str == "—":
+        return "?"
+    topics = [t.split(" (")[0].strip() for t in topics_str.split(",")]
+    areas = []
+    for t in topics:
+        if t in migration_map:
+            a = migration_map[t].get("area_topo")
+            if a:
+                areas.append(a)
+    if areas:
+        # Mais frequente
+        from collections import Counter
+        return Counter(areas).most_common(1)[0][0]
+    return "?"
+
+df_consol["area_V3"] = df_consol["topics_primarios"].apply(_suggest_area)
+
+display(Markdown(f"**{len(df_consol)} project_groups** — topics primários e secundários consolidados"))
+
+_styled = (df_consol[["project_group", "group_type", "topics_primarios", "topics_secundarios", "area_V3"]].style
+    .set_properties(**{"text-align": "left", "vertical-align": "top", "font-size": "12px"})
+    .set_properties(subset=["project_group"], **{"font-weight": "bold", "white-space": "nowrap"})
+    .set_properties(subset=["topics_primarios"], **{"max-width": "350px", "word-wrap": "break-word"})
+    .set_properties(subset=["topics_secundarios"], **{"max-width": "350px", "word-wrap": "break-word", "color": "#555"})
+    .hide(axis="index")
+)
+display(HTML(_styled.to_html()))
+```
+
+### Visão por code: de quais projects cada topic vem
+
+```{python}
+#| label: code-origin
+#| code-summary: "Cada topic (futuro code) e os project_groups onde aparece"
+
+# Para cada topic: em quais project_groups aparece, com contagem
+topic_origins = (ct_ep
+    .groupby(["topic", "project_group"])
+    .size()
+    .reset_index(name="n")
+)
+
+# Agregar: lista de groups por topic, incluindo group_type
+topic_groups_list = (topic_origins
+    .sort_values(["topic", "n"], ascending=[True, False])
+    .groupby("topic")
+    .apply(lambda g: ", ".join([
+        f"{r['project_group']} [{_group_type_map.get(r['project_group'], '?')}] ({r['n']})"
+        for _, r in g.iterrows()
+    ]), include_groups=False)
+    .rename("vem_de")
+)
+
+# Merge com vocab pra ter tipo antigo
+df_code_view = (vocab
+    .merge(topic_groups_list, left_on="topic", right_index=True, how="left")
+    .fillna({"vem_de": "(sem group)"})
+)
+
+# Adicionar contagens
+df_code_view = (df_code_view
+    .merge(primary, left_on="topic", right_index=True, how="left")
+    .merge(secondary, left_on="topic", right_index=True, how="left")
+    .fillna({"primary": 0, "secondary": 0})
+    .assign(
+        primary=lambda x: x["primary"].astype(int),
+        secondary=lambda x: x["secondary"].astype(int),
+        total=lambda x: x["primary"] + x["secondary"],
+    )
+    .sort_values("total", ascending=False)
+    .reset_index(drop=True)
+)
+
+display(Markdown(f"**{len(df_code_view)} topics** — cada um com os project_groups de origem"))
+
+_styled = (df_code_view[["vem_de", "topic", "topic_type", "total"]].style
+    .set_properties(**{"text-align": "left", "vertical-align": "top", "font-size": "12px"})
+    .set_properties(subset=["topic"], **{"font-weight": "bold", "white-space": "nowrap"})
+    .set_properties(subset=["vem_de"], **{"max-width": "450px", "word-wrap": "break-word", "color": "#555"})
+    .hide(axis="index")
+    .format({"total": "{:,}"})
+)
+display(HTML(_styled.to_html()))
+```
+
+::: {.column-page-inset}
+
+### Sankey 0: projetos da plataforma → project_groups (rodada 1)
+
+```{python}
+#| label: sankey-0
+#| code-summary: "Fluxo: projetos nativos das plataformas → project_groups"
+#| fig-height: 18
+
+import plotly.graph_objects as go
+
+# conversation_projects: project_tag → conversation_id
+# enriched_projects: conversation_id → project_group
+cp = db3.query("SELECT conversation_id, project_tag FROM conversation_projects")
+
+# JOIN: project_tag → project_group (via conversation_id)
+tag_to_group = (cp
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .groupby(["project_tag", "project_group"])
+    .size()
+    .reset_index(name="value")
+)
+
+# Também incluir conversas que entraram por source/project direto (sem conversation_projects)
+# Essas vieram do mapeamento manual no notebook 04
+convs_with_project = db3.query("""
+    SELECT conversation_id, source, project
+    FROM conversations
+    WHERE project IS NOT NULL AND project != ''
+""")
+
+direct_to_group = (convs_with_project
+    .merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+    .groupby(["project", "project_group"])
+    .size()
+    .reset_index(name="value")
+)
+direct_to_group.columns = ["project_tag", "project_group", "value"]
+
+# Combinar (sem duplicar)
+all_tag_group = pd.concat([tag_to_group, direct_to_group]).groupby(["project_tag", "project_group"])["value"].sum().reset_index()
+
+# Filtrar links pequenos
+all_tag_group = all_tag_group[all_tag_group["value"] >= 2].copy()
+
+# Nodes
+plat_tags = sorted(all_tag_group["project_tag"].unique())
+plat_groups = sorted(all_tag_group["project_group"].unique())
+
+nodes0 = [f"📁 {t}" for t in plat_tags] + [f"📦 {g}" for g in plat_groups]
+node_idx0_tag = {t: i for i, t in enumerate(plat_tags)}
+node_idx0_grp = {g: len(plat_tags) + i for i, g in enumerate(plat_groups)}
+
+node_colors0 = (
+    ["rgba(255, 152, 0, 0.4)"] * len(plat_tags) +  # tags = laranja
+    ["rgba(33, 150, 243, 0.4)"] * len(plat_groups)   # groups = azul
+)
+
+fig0 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=6,
+        thickness=12,
+        line=dict(color="white", width=0.5),
+        label=nodes0,
+        color=node_colors0,
+    ),
+    link=dict(
+        source=[node_idx0_tag[r["project_tag"]] for _, r in all_tag_group.iterrows()],
+        target=[node_idx0_grp[r["project_group"]] for _, r in all_tag_group.iterrows()],
+        value=[r["value"] for _, r in all_tag_group.iterrows()],
+        color="rgba(200, 200, 200, 0.3)",
+    ),
+))
+
+fig0.update_layout(
+    title_text="Projetos da Plataforma (📁) → Project Groups (📦) — rodada 1",
+    font_size=9,
+    height=1600,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig0.show()
+```
+
+### Sankey 1: project_groups → topics (primários + secundários flat)
+
+```{python}
+#| label: sankey-1
+#| code-summary: "Fluxo: project_groups → todos os topics derivados"
+#| fig-height: 20
+
+import plotly.graph_objects as go
+
+# Construir links: project_group → topic (tanto primary quanto secondary)
+_links = (ct_ep
+    .groupby(["project_group", "topic"])
+    .size()
+    .reset_index(name="value")
+    .sort_values("value", ascending=False)
+)
+
+# Filtrar links muito pequenos pra legibilidade (min 2 atribuições)
+_links = _links[_links["value"] >= 2].copy()
+
+# Nodes: project_groups (prefixados) + topics (únicos)
+all_pgs = sorted(_links["project_group"].unique())
+all_topics = sorted(_links["topic"].unique())
+
+# Prefixar groups pra evitar colisão com topics de mesmo nome
+pg_labels = [f"[PG] {pg}" for pg in all_pgs]
+nodes = pg_labels + all_topics
+node_idx_pg = {pg: i for i, pg in enumerate(pg_labels)}
+node_idx_topic = {t: len(pg_labels) + i for i, t in enumerate(all_topics)}
+
+# Cores: project_groups em azul, topics por destino V3
+pg_color = "rgba(33, 150, 243, 0.4)"
+topic_colors = {
+    "domain": "rgba(76, 175, 80, 0.4)",
+    "code": "rgba(158, 158, 158, 0.4)",
+    "quality": "rgba(244, 67, 54, 0.3)",
+}
+
+node_colors = []
+for n in nodes:
+    if n.startswith("[PG] "):
+        node_colors.append(pg_color)
+    elif n in migration_map:
+        node_colors.append(topic_colors.get(migration_map[n]["destino"], "rgba(255, 193, 7, 0.4)"))
+    else:
+        node_colors.append("rgba(255, 193, 7, 0.4)")  # pendente = amarelo
+
+fig1 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=8,
+        thickness=15,
+        line=dict(color="white", width=0.5),
+        label=nodes,
+        color=node_colors,
+    ),
+    link=dict(
+        source=[node_idx_pg[f"[PG] {r['project_group']}"] for _, r in _links.iterrows()],
+        target=[node_idx_topic[r["topic"]] for _, r in _links.iterrows()],
+        value=[r["value"] for _, r in _links.iterrows()],
+        color="rgba(200, 200, 200, 0.3)",
+    ),
+))
+
+fig1.update_layout(
+    title_text="Project Groups → Topics (primários + secundários)",
+    font_size=10,
+    height=1800,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig1.show()
+```
+
+### Sankey 2: topics → destino V3 → area
+
+```{python}
+#| label: sankey-2
+#| code-summary: "Fluxo: topics → destino (domain/code) → area V3"
+#| fig-height: 16
+
+# Nodes: topics + destinos + areas
+destinos = ["domain", "code", "quality", "?"]
+areas = ["Work", "Learning", "Personal", "Projects", "(sem area)"]
+
+# Pra cada topic, determinar destino e area
+_topic_flows = []
+for topic in all_topics:
+    if topic in migration_map:
+        info = migration_map[topic]
+        dest = info["destino"]
+        area = info["area_topo"] or "(sem area)"
+    else:
+        ttype = vocab.loc[vocab["topic"] == topic, "topic_type"].values
+        ttype = ttype[0] if len(ttype) else "?"
+        n_pri = int(topic_stats.loc[topic_stats["topic"] == topic, "primary"].values[0]) if topic in topic_stats["topic"].values else 0
+        n_sec = int(topic_stats.loc[topic_stats["topic"] == topic, "secondary"].values[0]) if topic in topic_stats["topic"].values else 0
+        sug = suggest_v3(topic, ttype, n_pri, n_sec, "")
+        dest = sug["destino"]
+        area = sug["area_topo"] or "(sem area)"
+
+    # Contagem total de atribuições desse topic
+    total = int(topic_stats.loc[topic_stats["topic"] == topic, "total"].values[0]) if topic in topic_stats["topic"].values else 1
+
+    _topic_flows.append({"topic": topic, "destino": dest, "area": area, "value": total})
+
+df_flows = pd.DataFrame(_topic_flows)
+
+# Nodes: topics + destinos + areas
+nodes2 = all_topics + destinos + areas
+node_idx2 = {n: i for i, n in enumerate(nodes2)}
+
+# Cores
+area_colors_map = {
+    "Work": "rgba(33, 150, 243, 0.5)",
+    "Learning": "rgba(76, 175, 80, 0.5)",
+    "Personal": "rgba(255, 193, 7, 0.5)",
+    "Projects": "rgba(156, 39, 176, 0.5)",
+    "(sem area)": "rgba(158, 158, 158, 0.3)",
+}
+destino_colors_map = {
+    "domain": "rgba(76, 175, 80, 0.6)",
+    "code": "rgba(158, 158, 158, 0.6)",
+    "quality": "rgba(244, 67, 54, 0.5)",
+    "?": "rgba(255, 193, 7, 0.5)",
+}
+
+node_colors2 = []
+for n in nodes2:
+    if n in all_topics:
+        node_colors2.append("rgba(200, 200, 200, 0.4)")
+    elif n in destino_colors_map:
+        node_colors2.append(destino_colors_map[n])
+    elif n in area_colors_map:
+        node_colors2.append(area_colors_map[n])
+    else:
+        node_colors2.append("rgba(200, 200, 200, 0.4)")
+
+# Links: topic → destino + destino → area
+sources2 = []
+targets2 = []
+values2 = []
+colors2 = []
+
+for _, r in df_flows.iterrows():
+    # topic → destino
+    sources2.append(node_idx2[r["topic"]])
+    targets2.append(node_idx2[r["destino"]])
+    values2.append(r["value"])
+    colors2.append("rgba(200, 200, 200, 0.2)")
+
+    # destino → area (só pra domains)
+    if r["destino"] == "domain":
+        sources2.append(node_idx2[r["destino"]])
+        targets2.append(node_idx2[r["area"]])
+        values2.append(r["value"])
+        colors2.append(area_colors_map.get(r["area"], "rgba(200,200,200,0.2)"))
+
+fig2 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        pad=8,
+        thickness=15,
+        line=dict(color="white", width=0.5),
+        label=nodes2,
+        color=node_colors2,
+    ),
+    link=dict(
+        source=sources2,
+        target=targets2,
+        value=values2,
+        color=colors2,
+    ),
+))
+
+fig2.update_layout(
+    title_text="Topics → Destino (domain/code/quality) → Area V3",
+    font_size=10,
+    height=1400,
+    margin=dict(l=10, r=10, t=40, b=10),
+)
+fig2.show()
+```
+
+:::
+
+### Linha a linha: project_group → cada topic derivado → destino V3
+
+```{python}
+#| label: line-by-line
+#| code-summary: "Uma linha por topic, com project_group e group_type de origem"
+
+# Uma linha por combinação project_group × topic
+# Mostra a linhagem: de onde veio → o que virou → pra onde vai → codes
+
+# Pré-calcular: para cada topic+group, quais secondaries as conversas desse topic nesse group têm
+# (secondaries = proto-codes)
+_ct_with_pg = ct.merge(ep[["conversation_id", "project_group"]], on="conversation_id", how="inner")
+
+# Conversas que têm primary = topic X no group Y
+_primary_convs = _ct_with_pg[_ct_with_pg["role"] == "primary"][["conversation_id", "topic", "project_group"]]
+_primary_convs.columns = ["conversation_id", "primary_topic", "project_group"]
+
+# Secondaries dessas mesmas conversas
+_secondary_convs = _ct_with_pg[_ct_with_pg["role"] == "secondary"][["conversation_id", "topic"]]
+_secondary_convs.columns = ["conversation_id", "secondary_topic"]
+
+# JOIN: pra cada primary_topic+group, quais secondaries aparecem
+_proto_codes = (
+    _primary_convs
+    .merge(_secondary_convs, on="conversation_id", how="inner")
+    .groupby(["project_group", "primary_topic"])["secondary_topic"]
+    .apply(lambda x: ", ".join(sorted(x.value_counts().head(5).index)))
+    .reset_index()
+)
+_proto_codes.columns = ["project_group", "primary_topic", "codes_existentes"]
+
+rows_ll = []
+for _, r in topic_origins.sort_values(["project_group", "n"], ascending=[True, False]).iterrows():
+    pg = r["project_group"]
+    topic = r["topic"]
+    gt = _group_type_map.get(pg, "?")
+    ttype = vocab.loc[vocab["topic"] == topic, "topic_type"].values
+    ttype = ttype[0] if len(ttype) else "?"
+    n_convs = int(pg_counts.get(pg, 0))
+
+    # Destino V3
+    if topic in migration_map:
+        info = migration_map[topic]
+        destino = info["destino"]
+        natureza = info["natureza"]
+        parent = info["parent"] or "—"
+        area = info["area_topo"] or "—"
+    else:
+        n_pri = int(topic_stats.loc[topic_stats["topic"] == topic, "primary"].values[0]) if topic in topic_stats["topic"].values else 0
+        n_sec = int(topic_stats.loc[topic_stats["topic"] == topic, "secondary"].values[0]) if topic in topic_stats["topic"].values else 0
+        sug = suggest_v3(topic, ttype, n_pri, n_sec, pg)
+        destino = sug["destino"]
+        natureza = sug["natureza"]
+        parent = sug["parent"] or "—"
+        area = sug["area_topo"] or "—"
+
+    # Proto-codes (secondaries associados a esse topic nesse group)
+    codes_match = _proto_codes[(_proto_codes["project_group"] == pg) & (_proto_codes["primary_topic"] == topic)]
+    codes = codes_match["codes_existentes"].values[0] if len(codes_match) else "—"
+
+    rows_ll.append({
+        "project_group": f"{pg} ({n_convs})",
+        "group_type": gt,
+        "→": "→",
+        "topic": topic,
+        "tipo_antigo": ttype,
+        "→→": "→",
+        "destino": destino,
+        "natureza": natureza,
+        "parent_V3": parent,
+        "area_V3": area,
+        "→→→": "→",
+        "codes (existentes)": codes,
+    })
+
+df_ll = pd.DataFrame(rows_ll)
+
+def _color_ll(row):
+    if row["destino"] == "code":
+        return ["background-color: #f0f0f0"] * len(row)
+    if row["destino"] == "quality":
+        return ["background-color: #f5f5f5; color: #999"] * len(row)
+    area_colors = {"Work": "#e8f4fd", "Learning": "#e8f8e8", "Personal": "#fff8e1", "Projects": "#f3e5f5"}
+    bg = area_colors.get(row["area_V3"], "")
+    return [f"background-color: {bg}"] * len(row) if bg else [""] * len(row)
+
+display(Markdown(f"**{len(df_ll)} linhas** — cada topic dentro do project_group de origem → destino V3"))
+
+_styled = (df_ll.style
+    .apply(_color_ll, axis=1)
+    .set_properties(**{"text-align": "left", "font-size": "12px"})
+    .set_properties(subset=["project_group"], **{"font-weight": "bold", "white-space": "nowrap"})
+    .set_properties(subset=["group_type"], **{"color": "#888", "font-style": "italic"})
+    .set_properties(subset=["→", "→→", "→→→"], **{"color": "#ccc", "text-align": "center", "padding": "0 2px"})
+    .set_properties(subset=["codes (existentes)"], **{"font-style": "italic", "color": "#555", "font-size": "11px", "max-width": "250px", "word-wrap": "break-word"})
+    .set_properties(subset=["destino", "natureza"], **{"font-weight": "bold"})
+    .set_properties(subset=["tipo_antigo"], **{"color": "#888"})
+    .hide(axis="index")
+)
+display(HTML(_styled.to_html()))
+```
+
+```{python}
+#| label: cleanup-final
+#| code-summary: "Fechar conexao"
+
+db4.close()
+db5.close()
+```

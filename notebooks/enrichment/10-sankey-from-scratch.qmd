@@ -1,0 +1,467 @@
+---
+title: "Sankey — Do zero: plataformas → projetos nativos"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    page-layout: full
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import plotly.graph_objects as go
+from IPython.display import Markdown
+from src.db import DuckDBManager
+
+db = DuckDBManager(_project_root / "data" / "unified")
+```
+
+## Sankey 1 — Plataformas → projetos nativos
+
+Mostra o ponto de partida: mensagens de cada plataforma (claude.ai, chatgpt, codex, gemini, claude_code), agrupadas pelo projeto nativo (o campo `project` da própria plataforma). Mensagens sem projeto caem em **"sem projeto"** — é aí que aparece o bloco "não vai pra lugar nenhum".
+
+Contagem = mensagens (`human_ai` apenas, pra não inflar com subagents do Claude Code).
+
+```{python}
+#| label: data
+PLATFORMS = ["notebooklm", "perplexity", "deepseek", "gemini", "qwen",
+             "claude_ai", "chatgpt", "claude_code", "codex", "gemini_cli"]
+
+plat_list = ','.join([f"'{p}'" for p in PLATFORMS])
+df = db.query(f"""
+    WITH native AS (
+        SELECT conversation_id, MIN(project_tag) AS project
+        FROM conversation_projects
+        WHERE tagged_by IN ('claude_ai_native', 'chatgpt_native')
+        GROUP BY conversation_id
+    )
+    SELECT
+        c.source AS platform,
+        COALESCE(
+            NULLIF(n.project, ''),
+            NULLIF(c.project, ''),
+            '__SEM_PROJETO__'
+        ) AS project,
+        COUNT(m.message_id) AS msgs
+    FROM conversations c
+    JOIN messages m USING (conversation_id)
+    LEFT JOIN native n USING (conversation_id)
+    WHERE c.source IN ({plat_list})
+      AND COALESCE(c.interaction_type, 'human_ai') = 'human_ai'
+    GROUP BY 1, 2
+""")
+
+# Totais por plataforma
+tot = df.groupby("platform")["msgs"].sum().reindex(PLATFORMS).fillna(0).astype(int)
+sem = df[df["project"] == "__SEM_PROJETO__"].groupby("platform")["msgs"].sum().reindex(PLATFORMS).fillna(0).astype(int)
+resumo = pd.DataFrame({
+    "msgs_total": tot,
+    "msgs_sem_projeto": sem,
+    "pct_sem_projeto": (sem / tot * 100).round(1),
+})
+resumo
+```
+
+```{python}
+#| label: sankey
+#| column: screen-inset
+# "sem projeto" vira UM nó único global; projetos reais ficam por plataforma
+df = df.copy()
+df["is_sem"] = df["project"] == "__SEM_PROJETO__"
+df["proj_node"] = df.apply(
+    lambda r: "__SEM__" if r["is_sem"] else f"{r['platform']} :: {r['project']}",
+    axis=1,
+)
+
+platform_nodes = PLATFORMS
+# Ordem dos projetos: sem projeto > claude_ai > chatgpt > resto (por PLATFORMS)
+# Dentro de cada plataforma: por msgs desc
+PROJ_PLAT_ORDER = ["claude_ai", "chatgpt"] + [p for p in PLATFORMS if p not in ("claude_ai", "chatgpt")]
+def _order_projs(frame):
+    totals = frame[frame["proj_node"] != "__SEM__"].groupby("proj_node")["msgs"].sum()
+    def key(n):
+        plat = n.split(" :: ", 1)[0]
+        return (PROJ_PLAT_ORDER.index(plat), -totals[n])
+    return ["__SEM__"] + sorted(totals.index.tolist(), key=key)
+
+def _order_by_platform(frame, col, sem_key):
+    sub = frame[frame[col] != sem_key]
+    if sub.empty:
+        return [sem_key]
+    dom = (sub.groupby([col, "platform"])["msgs"].sum()
+              .reset_index()
+              .sort_values("msgs", ascending=False)
+              .drop_duplicates(col))
+    dom_map = dict(zip(dom[col], dom["platform"]))
+    totals = sub.groupby(col)["msgs"].sum()
+    def key(n):
+        return (PROJ_PLAT_ORDER.index(dom_map[n]), -totals[n])
+    return [sem_key] + sorted(totals.index.tolist(), key=key)
+
+def _order_groups(frame):
+    """Ordena groups pela plataforma dominante (msgs desc), seguindo PROJ_PLAT_ORDER."""
+    sub = frame[frame["group_node"] != "__SEMG__"]
+    if sub.empty:
+        return ["__SEMG__"]
+    dom = (sub.groupby(["group_node", "platform"])["msgs"].sum()
+              .reset_index()
+              .sort_values("msgs", ascending=False)
+              .drop_duplicates("group_node"))
+    dom_map = dict(zip(dom["group_node"], dom["platform"]))
+    totals = sub.groupby("group_node")["msgs"].sum()
+    def key(n):
+        return (PROJ_PLAT_ORDER.index(dom_map[n]), -totals[n])
+    return ["__SEMG__"] + sorted(totals.index.tolist(), key=key)
+
+proj_nodes = _order_projs(df)
+
+nodes = platform_nodes + proj_nodes
+idx = {n: i for i, n in enumerate(nodes)}
+
+display_labels = platform_nodes + [
+    "sem projeto" if n == "__SEM__" else n.split(" :: ", 1)[1]
+    for n in proj_nodes
+]
+
+# Posicoes manuais: plataformas na ordem de PLATFORMS
+def _spread(n):
+    if n == 1: return [0.5]
+    return [0.001 + i * (0.998 / (n - 1)) for i in range(n)]
+
+node_x = [0.01] * len(platform_nodes) + [0.99] * len(proj_nodes)
+node_y = _spread(len(platform_nodes)) + _spread(len(proj_nodes))
+
+# Cores por plataforma
+PAL = {
+    "claude_ai":   "#d97757",
+    "chatgpt":     "#10a37f",
+    "qwen":        "#7c3aed",
+    "deepseek":    "#1e40af",
+    "perplexity":  "#0891b2",
+    "gemini":      "#4285f4",
+    "notebooklm":  "#f59e0b",
+    "claude_code": "#b8491a",
+    "codex":       "#6b7280",
+    "gemini_cli":  "#1d4ed8",
+}
+node_colors = [PAL[p] for p in platform_nodes]
+for n in proj_nodes:
+    if n == "__SEM__":
+        node_colors.append("#cbd5e1")
+    else:
+        node_colors.append(PAL[n.split(" :: ", 1)[0]])
+
+# Links
+sources = [idx[p] for p in df["platform"]]
+targets = [idx[n] for n in df["proj_node"]]
+values  = df["msgs"].tolist()
+def _hex_to_rgba(h, a):
+    h = h.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r},{g},{b},{a})"
+
+link_colors = [
+    ("rgba(203,213,225,0.55)" if df.iloc[i]["is_sem"]
+     else _hex_to_rgba(PAL[df.iloc[i]["platform"]], 0.35))
+    for i in range(len(df))
+]
+
+fig = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(
+        label=display_labels,
+        color=node_colors,
+        x=node_x, y=node_y,
+        pad=12,
+        thickness=14,
+        line=dict(color="rgba(0,0,0,0.2)", width=0.5),
+    ),
+    link=dict(source=sources, target=targets, value=values, color=link_colors),
+))
+fig.update_layout(
+    height=1100,
+    margin=dict(l=10, r=10, t=30, b=10),
+    font=dict(size=11),
+    title="Plataformas → projetos nativos (mensagens human_ai)",
+)
+fig.show()
+```
+
+```{python}
+#| label: top-sem-projeto
+# Ranking de "sem projeto" por plataforma
+Markdown("### Quanto fica sem projeto, por plataforma")
+```
+
+```{python}
+resumo.style.format({
+    "msgs_total": "{:,}",
+    "msgs_sem_projeto": "{:,}",
+    "pct_sem_projeto": "{:.1f}%",
+})
+```
+
+## Sankey 2 — Plataformas → projetos nativos → project_group
+
+Terceira coluna: `project_group` (de `enriched_projects.parquet`, rodada 1 de enrichment). Mostra quanto do "sem projeto" nativo foi resgatado pelo agrupamento semântico — e quanto continua órfão.
+
+```{python}
+#| label: data-3col
+ep = pd.read_parquet(_project_root / "data" / "curated" / "enriched_projects.parquet")
+ep = ep.drop_duplicates(subset=["conversation_id", "project_group"])[["conversation_id", "project_group"]]
+
+df3 = db.query(f"""
+    WITH native AS (
+        SELECT conversation_id, MIN(project_tag) AS project
+        FROM conversation_projects
+        WHERE tagged_by IN ('claude_ai_native', 'chatgpt_native')
+        GROUP BY conversation_id
+    )
+    SELECT
+        c.conversation_id,
+        c.source AS platform,
+        COALESCE(NULLIF(n.project, ''), NULLIF(c.project, ''), '__SEM_PROJETO__') AS project,
+        COUNT(m.message_id) AS msgs
+    FROM conversations c
+    JOIN messages m USING (conversation_id)
+    LEFT JOIN native n USING (conversation_id)
+    WHERE c.source IN ({plat_list})
+      AND COALESCE(c.interaction_type, 'human_ai') = 'human_ai'
+    GROUP BY 1, 2, 3
+""")
+df3 = df3.merge(ep, on="conversation_id", how="left")
+df3["project_group"] = df3["project_group"].fillna("__SEM_GROUP__")
+df3["is_sem_proj"] = df3["project"] == "__SEM_PROJETO__"
+df3["is_sem_group"] = df3["project_group"] == "__SEM_GROUP__"
+df3["proj_node"]  = df3.apply(lambda r: "__SEM__" if r["is_sem_proj"] else f"{r['platform']} :: {r['project']}", axis=1)
+df3["group_node"] = df3.apply(lambda r: "__SEMG__" if r["is_sem_group"] else f"g::{r['project_group']}", axis=1)
+```
+
+```{python}
+#| label: sankey-3col
+#| column: screen-inset
+# Agregacoes
+agg_pp = df3.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pg = df3.groupby(["proj_node", "group_node"], as_index=False)["msgs"].sum()
+
+plat_col = PLATFORMS
+proj_col = _order_projs(df3)
+group_col = _order_groups(df3)
+
+nodes3 = plat_col + proj_col + group_col
+idx3 = {n: i for i, n in enumerate(nodes3)}
+
+labels3 = (plat_col
+           + ["sem projeto" if n == "__SEM__" else n.split(" :: ", 1)[1] for n in proj_col]
+           + ["sem group"   if n == "__SEMG__" else n[3:] for n in group_col])
+
+colors3 = [PAL[p] for p in plat_col]
+for n in proj_col:
+    colors3.append("#cbd5e1" if n == "__SEM__" else PAL[n.split(" :: ", 1)[0]])
+for n in group_col:
+    colors3.append("#cbd5e1" if n == "__SEMG__" else "#475569")
+
+node_x3 = [0.01]*len(plat_col) + [0.5]*len(proj_col) + [0.99]*len(group_col)
+node_y3 = _spread(len(plat_col)) + _spread(len(proj_col)) + _spread(len(group_col))
+
+src3, tgt3, val3, lcol3 = [], [], [], []
+for _, r in agg_pp.iterrows():
+    src3.append(idx3[r["platform"]]); tgt3.append(idx3[r["proj_node"]]); val3.append(int(r["msgs"]))
+    lcol3.append("rgba(203,213,225,0.55)" if r["proj_node"] == "__SEM__"
+                 else _hex_to_rgba(PAL[r["platform"]], 0.35))
+for _, r in agg_pg.iterrows():
+    src3.append(idx3[r["proj_node"]]); tgt3.append(idx3[r["group_node"]]); val3.append(int(r["msgs"]))
+    if r["group_node"] == "__SEMG__":
+        lcol3.append("rgba(203,213,225,0.55)")
+    elif r["proj_node"] == "__SEM__":
+        lcol3.append("rgba(100,116,139,0.35)")
+    else:
+        lcol3.append(_hex_to_rgba(PAL[r["proj_node"].split(" :: ",1)[0]], 0.35))
+
+fig3 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(label=labels3, color=colors3, x=node_x3, y=node_y3,
+              pad=12, thickness=14,
+              line=dict(color="rgba(0,0,0,0.2)", width=0.5)),
+    link=dict(source=src3, target=tgt3, value=val3, color=lcol3),
+))
+fig3.update_layout(
+    height=2200,
+    margin=dict(l=10, r=10, t=30, b=10),
+    font=dict(size=11),
+    title="Plataformas → projetos nativos → project_group (mensagens human_ai)",
+)
+fig3.show()
+```
+
+## Sankey 3 — Plataformas → projetos nativos → project_group → topic
+
+Quarta coluna: `topic` (de `conversation_topics.parquet`, role=primary). Revela onde cada grupo se decompõe tematicamente — e quanto continua sem topic atribuído.
+
+```{python}
+#| label: data-4col
+topics = pd.read_parquet(_project_root / "data" / "curated" / "conversation_topics.parquet")
+topics = topics[topics["role"] == "primary"][["conversation_id", "topic"]].drop_duplicates("conversation_id")
+
+df4 = df3.merge(topics, on="conversation_id", how="left")
+df4["topic"] = df4["topic"].fillna("__SEM_TOPIC__")
+df4["is_sem_topic"] = df4["topic"] == "__SEM_TOPIC__"
+df4["topic_node"] = df4.apply(lambda r: "__SEMT__" if r["is_sem_topic"] else f"t::{r['topic']}", axis=1)
+```
+
+```{python}
+#| label: sankey-4col
+#| column: screen-inset
+agg_pp = df4.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pg = df4.groupby(["proj_node", "group_node"], as_index=False)["msgs"].sum()
+agg_gt = df4.groupby(["group_node", "topic_node"], as_index=False)["msgs"].sum()
+
+plat_col = PLATFORMS
+proj_col = _order_projs(df4)
+group_col = _order_groups(df4)
+topic_col = _order_by_platform(df4, "topic_node", "__SEMT__")
+
+nodes4 = plat_col + proj_col + group_col + topic_col
+idx4 = {n: i for i, n in enumerate(nodes4)}
+
+labels4 = (plat_col
+           + ["sem projeto" if n == "__SEM__" else n.split(" :: ", 1)[1] for n in proj_col]
+           + ["sem group"   if n == "__SEMG__" else n[3:] for n in group_col]
+           + ["sem topic"   if n == "__SEMT__" else n[3:] for n in topic_col])
+
+colors4 = [PAL[p] for p in plat_col]
+for n in proj_col:
+    colors4.append("#cbd5e1" if n == "__SEM__" else PAL[n.split(" :: ", 1)[0]])
+for n in group_col:
+    colors4.append("#cbd5e1" if n == "__SEMG__" else "#475569")
+for n in topic_col:
+    colors4.append("#cbd5e1" if n == "__SEMT__" else "#0f766e")
+
+node_x4 = ([0.01]*len(plat_col) + [0.34]*len(proj_col)
+           + [0.67]*len(group_col) + [0.99]*len(topic_col))
+node_y4 = (_spread(len(plat_col)) + _spread(len(proj_col))
+           + _spread(len(group_col)) + _spread(len(topic_col)))
+
+src4, tgt4, val4, lcol4 = [], [], [], []
+for _, r in agg_pp.iterrows():
+    src4.append(idx4[r["platform"]]); tgt4.append(idx4[r["proj_node"]]); val4.append(int(r["msgs"]))
+    lcol4.append("rgba(203,213,225,0.55)" if r["proj_node"] == "__SEM__"
+                 else _hex_to_rgba(PAL[r["platform"]], 0.35))
+for _, r in agg_pg.iterrows():
+    src4.append(idx4[r["proj_node"]]); tgt4.append(idx4[r["group_node"]]); val4.append(int(r["msgs"]))
+    if r["group_node"] == "__SEMG__":
+        lcol4.append("rgba(203,213,225,0.55)")
+    elif r["proj_node"] == "__SEM__":
+        lcol4.append("rgba(100,116,139,0.35)")
+    else:
+        lcol4.append(_hex_to_rgba(PAL[r["proj_node"].split(" :: ",1)[0]], 0.35))
+for _, r in agg_gt.iterrows():
+    src4.append(idx4[r["group_node"]]); tgt4.append(idx4[r["topic_node"]]); val4.append(int(r["msgs"]))
+    if r["topic_node"] == "__SEMT__":
+        lcol4.append("rgba(203,213,225,0.55)")
+    else:
+        lcol4.append("rgba(15,118,110,0.35)")
+
+fig4 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(label=labels4, color=colors4, x=node_x4, y=node_y4,
+              pad=12, thickness=14,
+              line=dict(color="rgba(0,0,0,0.2)", width=0.5)),
+    link=dict(source=src4, target=tgt4, value=val4, color=lcol4),
+))
+fig4.update_layout(
+    height=2600,
+    margin=dict(l=10, r=10, t=30, b=10),
+    font=dict(size=11),
+    title="Plataformas → projetos nativos → project_group → topic (mensagens human_ai)",
+)
+fig4.show()
+```
+
+## Sankey 4 — Plataformas → projetos nativos → topics
+
+Sem a camada de `project_group`. Liga direto o projeto nativo (ou "sem projeto") ao topic — útil pra ver qual topic domina dentro de cada projeto sem a mediação do agrupamento semântico.
+
+```{python}
+#| label: sankey-pnt
+#| column: screen-inset
+agg_pp = df4.groupby(["platform", "proj_node"], as_index=False)["msgs"].sum()
+agg_pt = df4.groupby(["proj_node", "topic_node"], as_index=False)["msgs"].sum()
+
+plat_col = PLATFORMS
+# Sankey 4: gemini vai pro final dos projetos nativos
+_ORDER_PNT = ["claude_ai", "chatgpt", "notebooklm", "perplexity", "deepseek",
+              "qwen", "claude_code", "codex", "gemini_cli", "gemini"]
+def _order_projs_pnt(frame):
+    totals = frame[frame["proj_node"] != "__SEM__"].groupby("proj_node")["msgs"].sum()
+    def key(n):
+        return (_ORDER_PNT.index(n.split(" :: ", 1)[0]), -totals[n])
+    return ["__SEM__"] + sorted(totals.index.tolist(), key=key)
+proj_col = _order_projs_pnt(df4)
+topic_col = _order_by_platform(df4, "topic_node", "__SEMT__")
+
+nodes5 = plat_col + proj_col + topic_col
+idx5 = {n: i for i, n in enumerate(nodes5)}
+
+labels5 = (plat_col
+           + ["sem projeto" if n == "__SEM__" else n.split(" :: ", 1)[1] for n in proj_col]
+           + ["sem topic"   if n == "__SEMT__" else n[3:] for n in topic_col])
+
+colors5 = [PAL[p] for p in plat_col]
+for n in proj_col:
+    colors5.append("#cbd5e1" if n == "__SEM__" else PAL[n.split(" :: ", 1)[0]])
+for n in topic_col:
+    colors5.append("#cbd5e1" if n == "__SEMT__" else "#0f766e")
+
+node_x5 = [0.01]*len(plat_col) + [0.5]*len(proj_col) + [0.99]*len(topic_col)
+node_y5 = _spread(len(plat_col)) + _spread(len(proj_col)) + _spread(len(topic_col))
+
+src5, tgt5, val5, lcol5 = [], [], [], []
+for _, r in agg_pp.iterrows():
+    src5.append(idx5[r["platform"]]); tgt5.append(idx5[r["proj_node"]]); val5.append(int(r["msgs"]))
+    lcol5.append("rgba(203,213,225,0.55)" if r["proj_node"] == "__SEM__"
+                 else _hex_to_rgba(PAL[r["platform"]], 0.35))
+for _, r in agg_pt.iterrows():
+    src5.append(idx5[r["proj_node"]]); tgt5.append(idx5[r["topic_node"]]); val5.append(int(r["msgs"]))
+    if r["topic_node"] == "__SEMT__":
+        lcol5.append("rgba(203,213,225,0.55)")
+    elif r["proj_node"] == "__SEM__":
+        lcol5.append("rgba(100,116,139,0.35)")
+    else:
+        lcol5.append(_hex_to_rgba(PAL[r["proj_node"].split(" :: ",1)[0]], 0.35))
+
+fig5 = go.Figure(go.Sankey(
+    arrangement="snap",
+    node=dict(label=labels5, color=colors5, x=node_x5, y=node_y5,
+              pad=6, thickness=12,
+              line=dict(color="rgba(0,0,0,0.2)", width=0.5)),
+    link=dict(source=src5, target=tgt5, value=val5, color=lcol5),
+))
+fig5.update_layout(
+    height=4500,
+    margin=dict(l=10, r=10, t=30, b=10),
+    font=dict(size=11),
+    title="Plataformas → projetos nativos → topic (mensagens human_ai)",
+)
+fig5.show()
+```
+
+```{python}
+#| label: cleanup
+db.close()
+```
