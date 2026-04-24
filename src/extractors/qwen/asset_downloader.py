@@ -63,6 +63,7 @@ def _collect_urls(raw_dir: Path) -> dict[str, dict]:
                     "file_name": f.get("name"),
                     "file_class": f.get("file_class"),
                     "size_hint": f.get("size"),
+                    "file_id": f.get("id"),
                 })
             # 2) generated content (t2i/t2v)
             for cl in msg.get("content_list") or []:
@@ -104,6 +105,13 @@ async def download_assets(
     concurrency: int = 5,
     skip_existing: bool = True,
 ) -> dict:
+    # Abre uma page pra ter acesso ao endpoint /api/v1/files/{id}/content
+    # como fallback quando a URL direta do CDN retorna 404.
+    page = await context.new_page()
+    await page.goto("https://chat.qwen.ai/", wait_until="domcontentloaded", timeout=60000)
+    await page.wait_for_timeout(3000)
+    download_assets._page = page  # type: ignore[attr-defined]
+
     urls_info = _collect_urls(raw_dir)
     print(f"Encontradas {len(urls_info)} URLs unicas de asset")
 
@@ -123,6 +131,35 @@ async def download_assets(
     done = 0
     total = len(urls_info)
 
+    async def _try_api_content_fallback(file_id: str) -> tuple[bytes, str] | None:
+        """Fallback: GET /api/v1/files/{id}/content via page.evaluate.
+
+        Retorna (blob, content_type) ou None se falhar.
+        """
+        try:
+            # page precisa estar disponivel. Se nao tiver, pula.
+            page = getattr(download_assets, "_page", None)
+            if page is None:
+                return None
+            result = await page.evaluate("""async (fid) => {
+                const res = await fetch(`/api/v1/files/${fid}/content`, {
+                    headers: {'source': 'web', 'bx-v': '2.5.36'}
+                });
+                if (!res.ok) return {error: res.status};
+                const buf = await res.arrayBuffer();
+                // Converte pra base64 pra passar via string
+                const bytes = new Uint8Array(buf);
+                let bin = '';
+                for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+                return {b64: btoa(bin), content_type: res.headers.get('content-type') || 'application/octet-stream'};
+            }""", file_id)
+            if isinstance(result, dict) and result.get("b64"):
+                import base64
+                return base64.b64decode(result["b64"]), result.get("content_type", "application/octet-stream")
+        except Exception:
+            pass
+        return None
+
     async def _one(url: str, info: dict):
         nonlocal done
         h = hashlib.sha1(url.encode()).hexdigest()[:16]
@@ -133,14 +170,31 @@ async def download_assets(
                     stats["skipped"] += 1
                     done += 1
                     return
+            blob = None
+            ct = "application/octet-stream"
+            # 1) Tenta URL direta
             try:
                 resp = await context.request.get(url, timeout=60000)
-                if not resp.ok:
-                    stats["errors"].append((url[:100], f"HTTP {resp.status}"))
-                    done += 1
-                    return
-                blob = await resp.body()
-                ct = resp.headers.get("content-type", "application/octet-stream")
+                if resp.ok:
+                    blob = await resp.body()
+                    ct = resp.headers.get("content-type", ct)
+                else:
+                    # 2) Fallback /api/v1/files/{id}/content pra user_uploads
+                    file_id = info.get("file_id")
+                    if info["source_type"] == "user_upload" and file_id:
+                        fb = await _try_api_content_fallback(file_id)
+                        if fb:
+                            blob, ct = fb
+                    if blob is None:
+                        stats["errors"].append((url[:100], f"HTTP {resp.status} (fallback api/v1 also failed)"))
+                        done += 1
+                        return
+            except Exception as e:
+                stats["errors"].append((url[:100], str(e)[:200]))
+                done += 1
+                return
+
+            try:
                 target = _target_path(assets_dir, url, info, ct)
                 target.write_bytes(blob)
                 relpath = target.relative_to(assets_dir).as_posix()
@@ -150,19 +204,21 @@ async def download_assets(
                     "source_type": info["source_type"],
                     "file_class": info.get("file_class"),
                     "file_name": info.get("file_name"),
+                    "file_id": info.get("file_id"),
                     "content_type": ct,
                     "size": len(blob),
                     "relpath": relpath,
                 }
                 stats["downloaded"] += 1
             except Exception as e:
-                stats["errors"].append((url[:100], str(e)[:200]))
+                stats["errors"].append((url[:100], f"write: {str(e)[:150]}"))
             done += 1
             if done % 20 == 0:
                 print(f"  [{done}/{total}] dl={stats['downloaded']} "
                       f"skip={stats['skipped']} err={len(stats['errors'])}")
 
     await asyncio.gather(*(_one(u, i) for u, i in urls_info.items()))
+    await page.close()
 
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
     print(f"  [{done}/{total}] dl={stats['downloaded']} "
