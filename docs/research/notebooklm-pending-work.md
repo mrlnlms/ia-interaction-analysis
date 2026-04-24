@@ -81,18 +81,19 @@ NotebookLM em 2026 pode gerar outros artefatos além de Audio/Video Overview: in
 - Clicar em cada botão "Generate" e capturar o rpcid
 - Listar tudo e incluir no `api_client.py`
 
-### 7. Source binaries originais
+### 7. ~~Source binaries originais~~ — inviável
 
-Hoje capturamos via `fetch_source_content` (`hizoJc`) só:
-- Texto extraído do PDF/áudio (chunks)
-- URLs de thumbnails de páginas renderizadas
+NotebookLM **não preserva** o binário original (PDF/áudio/link/etc). Ao upload, converte tudo em texto pro RAG deles. Só arquivos text-native (.txt, .md) ficam íntegros porque já são texto. Não é limitação do extractor — é limitação da plataforma.
 
-Não capturamos:
-- **PDF original** que o user uploadou (pra saber qual doc é, reabrir fora)
-- **Áudio original** (os user uploads pra transcrição RAG)
-- **Arquivos Docs / Slides / Sheets** do Google Drive linkados
+### 7b. Source text reconstruction (novo)
 
-Endpoint candidato: algum `download` RPC com source_uuid. Investigar via DevTools clicando "Download" no source da sidebar.
+Pra sources text-native (.txt, .md, .rtf), o `hizoJc` retorna o conteúdo completo em chunks. Dá pra reconstruir o arquivo:
+
+- Varrer chunks do `hizoJc` em ordem (`start_offset` ascendente)
+- Concatenar o texto → salvar em `assets/source_texts/<notebook_uuid>/<source_uuid>_<source_name>.md`
+- Pra sources PDF/áudio/link: mesma técnica dá a extração textual que o RAG usa (perde formatação, mas é o conteúdo que o Gemini viu)
+
+Impacto: recupera o texto "original" dos inputs que o user subiu. Pra análise da interação, é o dado que importa — o user **não tem mais o binário na plataforma** mesmo.
 
 ### 8. Backfill de contas antigas
 

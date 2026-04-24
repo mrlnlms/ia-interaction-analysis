@@ -41,7 +41,11 @@ class NotebookLMClient:
     # --- Discovery ---
 
     async def list_notebooks(self) -> list[dict]:
-        """Lista 'My Notebooks' via wXbhsf. Payload [null,1,null,[2]] = todos."""
+        """Lista 'My Notebooks' via wXbhsf. Payload [null,1,null,[2]] = todos.
+
+        Extrai timestamps de nb[5][5] (update) e nb[5][8] (create) — formato
+        [epoch_seconds, nanos]. Sao usados pelo reconciler pra decidir refetch.
+        """
         data = await self._call(RPC_LIST_NOTEBOOKS, [None, 1, None, [2]])
         if not data or not isinstance(data, list):
             return []
@@ -54,10 +58,21 @@ class NotebookLMClient:
             uuid = nb[2] if len(nb) > 2 and isinstance(nb[2], str) else None
             if not uuid:
                 continue
+            # Timestamps em nb[5] — lista de atributos do notebook
+            update_time = None
+            create_time = None
+            if len(nb) > 5 and isinstance(nb[5], list):
+                attrs = nb[5]
+                if len(attrs) > 5 and isinstance(attrs[5], list) and len(attrs[5]) >= 1:
+                    update_time = attrs[5][0]  # epoch seconds
+                if len(attrs) > 8 and isinstance(attrs[8], list) and len(attrs[8]) >= 1:
+                    create_time = attrs[8][0]
             parsed.append({
                 "uuid": uuid,
                 "title": title,
                 "emoji": nb[3] if len(nb) > 3 and isinstance(nb[3], str) else "",
+                "update_time": update_time,
+                "create_time": create_time,
                 "raw": nb,
             })
         return parsed
