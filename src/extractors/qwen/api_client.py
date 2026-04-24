@@ -80,11 +80,50 @@ class QwenAPIClient:
             raise RuntimeError(f"list_chats page={page_num} failed: {resp}")
         return resp.get("data", []) or []
 
-    async def list_all_chats(self) -> list[dict]:
-        """Pagina ate retorno vazio. Inclui tudo (projects e fora)."""
+    async def list_chats_in_project(self, project_id: str) -> list[dict]:
+        """Lista chats dentro de um project especifico (paginado)."""
         all_chats: list[dict] = []
         seen: set[str] = set()
-        for page in range(1, 200):  # safety cap
+        for page in range(1, 200):
+            path = f"{API_BASE}/v2/chats/?page={page}&project_id={project_id}"
+            resp = await self._fetch(path)
+            if not resp.get("success"):
+                break
+            batch = resp.get("data", []) or []
+            if not batch:
+                break
+            new = 0
+            for c in batch:
+                cid = c.get("id")
+                if cid and cid not in seen:
+                    seen.add(cid)
+                    all_chats.append(c)
+                    new += 1
+            if new == 0:
+                break
+        return all_chats
+
+    async def list_project_files(self, project_id: str) -> list[dict]:
+        """Lista files anexados a um project (sources/knowledge)."""
+        try:
+            resp = await self._fetch(f"{API_BASE}/v2/projects/{project_id}/files")
+            if not resp.get("success"):
+                return []
+            data = resp.get("data", {})
+            return data.get("files", []) or []
+        except Exception:
+            return []
+
+    async def list_all_chats(self) -> list[dict]:
+        """Pagina ate retorno vazio. Inclui chats fora de project + dentro de cada project.
+
+        /api/v2/chats/?page=N sem project_id filter retorna SO chats fora de project.
+        Pra pegar chats em projects, precisa iterar projects e chamar com ?project_id=X.
+        """
+        all_chats: list[dict] = []
+        seen: set[str] = set()
+        # 1) Chats fora de project
+        for page in range(1, 200):
             batch = await self.list_chats_page(page, include_projects=True)
             if not batch:
                 break
@@ -97,7 +136,22 @@ class QwenAPIClient:
                     new += 1
             if new == 0:
                 break
-        # Tambem pega pinned (pode ter algo novo, mas duplicata-safe)
+        # 2) Chats dentro de cada project
+        projects = await self.list_projects()
+        for proj in projects:
+            pid = proj.get("id")
+            if not pid:
+                continue
+            try:
+                proj_chats = await self.list_chats_in_project(pid)
+                for c in proj_chats:
+                    cid = c.get("id")
+                    if cid and cid not in seen:
+                        seen.add(cid)
+                        all_chats.append(c)
+            except Exception as e:
+                print(f"  warn: list project={pid[:8]} failed: {str(e)[:100]}")
+        # 3) Pinned
         try:
             pinned_resp = await self._fetch(f"{API_BASE}/v2/chats/pinned")
             for c in pinned_resp.get("data", []) or []:

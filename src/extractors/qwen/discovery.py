@@ -11,9 +11,15 @@ async def discover(client: QwenAPIClient, output_dir: Path) -> list[dict]:
     chats = await client.list_all_chats()
     print(f"  {len(chats)} chats")
 
-    print("Listando projects...")
+    print("Listando projects + files por project...")
     projects = await client.list_projects()
-    print(f"  {len(projects)} projects")
+    # Enriquece cada project com os files (sources anexados)
+    for p in projects:
+        pid = p.get("id")
+        if pid:
+            p["_files"] = await client.list_project_files(pid)
+    total_pfiles = sum(len(p.get("_files") or []) for p in projects)
+    print(f"  {len(projects)} projects, {total_pfiles} project files")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     summary = [

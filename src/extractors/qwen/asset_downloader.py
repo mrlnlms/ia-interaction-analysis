@@ -28,17 +28,45 @@ from playwright.async_api import BrowserContext
 CDN_UPLOAD_RE = re.compile(r'^https://cdn\.qwenlm\.ai/[0-9a-f\-]{36}/[0-9a-f\-]{36}_')
 CDN_OUTPUT_RE = re.compile(r'^https://cdn\.qwenlm\.ai/output/')
 
+# Regex pra achar qualquer URL qwen/alibaba no JSON serializado — pega tb
+# artefatos gerados em campos aninhados (image_list, slide_pages, deep_research).
+ANY_ASSET_URL_RE = re.compile(
+    r'https://(?:cdn\.qwenlm\.ai|[a-z0-9\-]+\.oss[a-z0-9\-]*\.aliyuncs\.com)/[^"\\\s]+'
+)
+
 
 def _collect_urls(raw_dir: Path) -> dict[str, dict]:
     """Varre raw, retorna {url: {conv_id, source_type, file_name?}}.
 
-    source_type: user_upload | generated
+    source_type: user_upload | generated | project_file
     """
     conv_dir = raw_dir / "conversations"
-    if not conv_dir.exists():
-        return {}
-
     urls: dict[str, dict] = {}
+
+    # 0) Files anexados a projects (via projects.json._files[*].path)
+    projects_path = raw_dir / "projects.json"
+    if projects_path.exists():
+        try:
+            projects = json.loads(projects_path.read_text(encoding="utf-8"))
+        except Exception:
+            projects = []
+        for p in projects:
+            pid = p.get("id")
+            for f in p.get("_files") or []:
+                url = f.get("path")
+                if not isinstance(url, str) or not url.startswith("https://"):
+                    continue
+                urls.setdefault(url, {
+                    "conv_id": f"_project_{pid}",
+                    "source_type": "project_file",
+                    "file_name": f.get("file_name"),
+                    "file_class": None,
+                    "file_id": f.get("file_id"),
+                    "project_id": pid,
+                })
+
+    if not conv_dir.exists():
+        return urls
     for jp in conv_dir.glob("*.json"):
         try:
             with open(jp, encoding="utf-8") as f:
@@ -65,18 +93,36 @@ def _collect_urls(raw_dir: Path) -> dict[str, dict]:
                     "size_hint": f.get("size"),
                     "file_id": f.get("id"),
                 })
-            # 2) generated content (t2i/t2v)
-            for cl in msg.get("content_list") or []:
-                content = cl.get("content")
-                if not isinstance(content, str):
+            # 2) generated content (t2i/t2v/image_gen/slides/PdfMdGen/etc)
+            # Serializa msg inteira e pesca URLs qwen/aliyun. Captura tb
+            # URLs em campos aninhados (extra.image_list, extra.slides.slide_pages,
+            # extra.deep_research.pdf.link, extra.tool_result, etc).
+            try:
+                serialized = json.dumps(msg, ensure_ascii=False)
+            except Exception:
+                serialized = ""
+            for match in ANY_ASSET_URL_RE.finditer(serialized):
+                url = match.group(0)
+                # Skip files ja coletados como user_upload (tem UUID_UUID_ no path)
+                if CDN_UPLOAD_RE.match(url):
                     continue
-                if not CDN_OUTPUT_RE.match(content):
-                    continue
-                urls.setdefault(content, {
+                # Classifica por phase do content_list pai (aproximado) ou pelo path
+                file_class = "generated"
+                if "/image_gen/" in url:
+                    file_class = "image_gen"
+                elif "/t2i/" in url:
+                    file_class = "t2i"
+                elif "/t2v/" in url:
+                    file_class = "t2v"
+                elif ".pdf" in url.lower():
+                    file_class = "deep_research_pdf"
+                elif url.endswith(".md") or ".md?" in url:
+                    file_class = "deep_research_md"
+                urls.setdefault(url, {
                     "conv_id": conv_id,
                     "source_type": "generated",
                     "file_name": None,
-                    "file_class": cl.get("phase"),  # image_gen, video_gen, etc
+                    "file_class": file_class,
                 })
     return urls
 
@@ -90,12 +136,18 @@ def _target_path(assets_dir: Path, url: str, info: dict, content_type: str) -> P
     conv_id = info["conv_id"]
     folder = assets_dir / conv_id
     folder.mkdir(parents=True, exist_ok=True)
-    if info["source_type"] == "user_upload" and info.get("file_name"):
+    if info["source_type"] in ("user_upload", "project_file") and info.get("file_name"):
         return folder / _safe_filename(info["file_name"])
-    # Fallback: hash + ext do content-type
+    # Pra generated: tenta pegar nome do path (ex: deep research PDF tem titulo no URL)
+    from urllib.parse import urlparse, unquote
     h = hashlib.sha1(url.encode()).hexdigest()[:12]
+    path_name = urlparse(url).path.rsplit("/", 1)[-1]
+    if path_name and "." in path_name and len(path_name) < 180:
+        # Decode URL encoding (titulos em portugues vem encoded)
+        name = _safe_filename(unquote(path_name))
+        return folder / f"{info.get('file_class', 'gen')}_{h}_{name}"
     ext = mimetypes.guess_extension(content_type.split(";")[0].strip()) or ".bin"
-    prefix = "gen" if info["source_type"] == "generated" else "file"
+    prefix = info.get("file_class") or "gen"
     return folder / f"{prefix}_{h}{ext}"
 
 
