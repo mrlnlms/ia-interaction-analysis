@@ -30,3 +30,15 @@ docs/superpowers/
 
 # OS
 .DS_Store
+
+# R (Positron gera .Rhistory em cada pasta visitada)
+.Rhistory
+
+# Backups locais
+*.bak
+backup-perfil-cursor-*.md
+data/_backups/
+
+# Diretorios locais (scratch, material pendente)
+local/
+.claude/
