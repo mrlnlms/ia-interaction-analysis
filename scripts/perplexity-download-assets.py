@@ -29,8 +29,8 @@ def _find_latest_raw() -> Path | None:
 
 
 async def main(raw_dir: Path, account: str):
-    # headless=False porque re-fetch de threads precisa passar Cloudflare.
-    # Download dos S3 (presigned) aceita headless, mas o re-fetch nao.
+    # headless=False porque precisa passar Cloudflare pra chamar
+    # /rest/file-repository/download-attachment que gera URLs S3 frescas.
     context = await load_context(account=account, headless=False)
     try:
         stats = await download_assets(context, raw_dir)
