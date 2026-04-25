@@ -34,9 +34,31 @@ PYTHONPATH=. python scripts/chatgpt-download-project-sources.py "data/raw/ChatGP
 # Captura incremental Gemini (uso diario, ~3-5min por conta)
 # Login 1x por conta: python scripts/gemini-login.py --account {1|2}
 PYTHONPATH=. python scripts/gemini-export.py --account 1          # 1. Lista + fetch via batchexecute API (substitui scraper DOM antigo)
-PYTHONPATH=. python scripts/gemini-download-assets.py --account 1  # 2. Baixa imagens (user uploads + model-generated) de URLs lh3.googleusercontent.com
+PYTHONPATH=. python scripts/gemini-reconcile.py --account 1       # 2. Reconciler: build_plan, copia unchanged do merged anterior, preserva deletados
+PYTHONPATH=. python scripts/gemini-download-assets.py --account 1  # 3. Baixa imagens (user uploads + model-generated)
 # Idem --account 2. Incremental por default (compara created_at_secs com dump anterior), --full pra rebuild.
-# Flags: --full forca rebuild (raramente preciso), --dry-run so discovery. NAO TEM integracao no pipeline unified/DuckDB ainda — ver backlog #29, #33
+
+# Captura incremental Claude.ai (uso diario, ~4min)
+# Login: python scripts/claude-login.py
+PYTHONPATH=. python scripts/claude-export.py                       # 1. Captura incremental por updated_at (fetcha so novos/atualizados)
+PYTHONPATH=. python scripts/claude-reconcile.py                    # 2. Reconciler convs+projects, preserved_missing
+PYTHONPATH=. python scripts/claude-download-assets.py              # 3. Baixa imagens + extrai 1117+ artifacts (code/md/react/etc) como arquivos
+# Flag --artifacts-only: pula download de binarios, so extrai artifacts
+
+# Captura NotebookLM (uso diario, ~2min em re-run incremental, ~8min primeira vez)
+# Login: python scripts/notebooklm-login.py --account {hello|marloon}
+PYTHONPATH=. python scripts/notebooklm-export.py --account hello                       # 1. Default: lite-fetch detecta unchanged (3 RPCs/notebook) e copia, full so onde mudou
+PYTHONPATH=. python scripts/notebooklm-export.py --account hello --notebook UUID       # 1b. Atualizar 1 notebook especifico (~46s, skip lite-fetch)
+PYTHONPATH=. python scripts/notebooklm-export.py --account hello --full                # 1c. Forca full fetch de todos
+PYTHONPATH=. python scripts/notebooklm-reconcile.py --account hello                    # 2. Reconciler com _eq_lenient (ignora timestamps volateis)
+PYTHONPATH=. python scripts/notebooklm-download-assets.py --account hello              # 3. Baixa 9 tipos: audios, videos, slide decks (PDF+PPTX), text artifacts, notes, mind maps, source pages
+# 9 tipos de outputs: 1=audio overview, 2=blog/report, 3=video overview, 4=flashcards/quiz, 7=data table, 8=slide deck, 9=infographic + mind map (cFji9 inline)
+# Limitacao: abrir notebook na UI bumpa update_time → cai em full fetch desnecessariamente
+
+# Reconcilers Qwen / DeepSeek / Perplexity (raws novos via extractors proprietarios)
+PYTHONPATH=. python scripts/qwen-reconcile.py
+PYTHONPATH=. python scripts/deepseek-reconcile.py
+PYTHONPATH=. python scripts/perplexity-reconcile.py
 
 # Pipeline completo brute force (reconstroi unified do zero — usar apos fix de parser)
 python scripts/copy_cli_data.py  # copia incremental de dados CLI live → data/raw/
@@ -69,9 +91,15 @@ Raw JSON (data/raw/) → Parser (src/parsers/) → Parquet (data/processed/)
 ```
 
 - **Schema:** `src/schema/models.py` — dataclasses (Conversation, Message, ToolEvent, ConversationProject) com conversao pra DataFrame. VALID_SOURCES: claude_ai, chatgpt, qwen, claude_code, deepseek, perplexity, gemini, notebooklm, codex, gemini_cli
-- **Extractors:** `src/extractors/<source>/` — captura via APIs internas + DOM scrape seletivo, substitui bookmarklets JS frágeis. Atual: `src/extractors/chatgpt/` (auth + api_client + discovery + fetcher + dom_voice + orchestrator). Saída em `data/raw/<Source> Data <date>/`. Scripts CLI: `scripts/chatgpt-login.py`, `scripts/chatgpt-export.py`.
-- **Reconcilers:** `src/reconcilers/<source>.py` — merge entre raws de datas diferentes preservando histórico (convs deletadas no servidor ficam marcadas `preserved_missing`, unchanged copiadas, updated via `update_time`). Saída em `data/merged/<Source>/<date>/`. Script: `scripts/chatgpt-reconcile.py`.
-  - **Padrão `build_plan`:** comparar enrichment local (campos `_*` injetados pelo orchestrator) além de `update_time` do servidor. Excluir da comparação os campos operacionais (mudam toda captura sem a conv ter mudado) registrados em `OPERATIONAL_ENRICHMENT` — hoje só `_last_seen_in_server`. Sem a comparação, enrichment novo não propaga no rerun (ex: `_project_name` recém-adicionado ficaria preso no merged velho). Sem a blacklist, reconcile vira full rewrite a cada run. Teste obrigatório ao criar reconciler novo: enrichment semântico diff → `to_use`, enrichment semântico igual → `to_copy`, operacional diff + semântico igual → `to_copy`. Ver `tests/reconcilers/test_chatgpt.py` e memory `project_reconcilers_enrichment_propagation`.
+- **Extractors proprietários (entregues abr/2026):** 7 plataformas com captura incremental via APIs internas. `src/extractors/{chatgpt,claude_ai,gemini,notebooklm,qwen,deepseek,perplexity}/` cada um com auth + api_client + discovery + fetcher + asset_downloader + orchestrator. Scripts em `scripts/{source}-{login,export,download-assets,reconcile}.py`. Saída em `data/raw/<Source> Data <date>/`. Especificidades:
+  - **ChatGPT/Claude.ai/Gemini/Qwen/DeepSeek/Perplexity**: incremental automático via `update_time` do servidor (~segundos quando nada mudou)
+  - **NotebookLM**: incremental via lite-fetch (3 RPCs/notebook detectam mudança antes do full fetch). 9 tipos de outputs mapeados (audio overview, video, slide deck PDF+PPTX, blog/report, flashcards, quiz, data table, infographic, mind map). Memory: `project_notebooklm_complete`.
+  - **Claude.ai**: extrai 1117+ artifacts como arquivos separados (code/markdown/react/etc) via flag `--artifacts-only`
+  - **ChatGPT**: extrai Canvas (29 textdocs + patches) + Deep Research (54 reports) como arquivos separados
+  - **Gemini**: extrai Deep Research (35 reports) inline da árvore JSON
+- **Reconcilers (7 plataformas):** `src/reconcilers/{chatgpt,claude_ai,gemini,notebooklm,qwen,deepseek,perplexity}.py` — merge entre raws de datas diferentes preservando histórico (convs deletadas no servidor ficam marcadas `preserved_missing`, unchanged copiadas, updated via timestamp ou hash). Saída em `data/merged/<Source>/<date>/`. Script: `scripts/{source}-reconcile.py`.
+  - **Padrão `build_plan`:** comparar enrichment local (campos `_*`) + timestamp do servidor. NotebookLM usa `_eq_lenient` (compara conteúdo ignorando timestamps voláteis) porque o `update_time` do servidor mente. `FEATURES_VERSION` força refetch quando rpcid novo é adicionado. Operacionais (`_last_seen_in_server`) excluídos da comparação.
+  - Suporte a `--full`, `--refetch-features <feat>`, `--previous-merged <path>`. Validados com idempotência (1ª run add, 2ª run copy).
 - **Parsers:** herdam `src/parsers/base.py` (BaseParser). Um arquivo por fonte em `src/parsers/`. Fase 1 (7 parsers web) + Fase 2 (3 parsers CLI) + Fase 3 (3 parsers manual) = 13 parsers
 - **DuckDB:** `src/db.py` (DuckDBManager) registra parquets como views, queries retornam DataFrames
 - **Merge:** `src/merge.py` concatena parquets de `data/processed/` em `data/unified/`
