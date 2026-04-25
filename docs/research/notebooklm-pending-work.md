@@ -55,6 +55,17 @@ Notes/Briefs também vêm no mesmo `cFji9`, separados de Mind Maps por heurísti
 
 - **Source binaries originais** — NotebookLM converte tudo em texto pro RAG; binários PDF/áudio/link uploadados não são preservados pelo servidor. Texto extraído (chunks via `hizoJc`) já capturamos.
 
+## Incremental funcionando (atualizado 2026-04-25)
+
+Orchestrator agora usa **lite-fetch** (3 RPCs por notebook em paralelo) pra detectar mudança semântica antes do full fetch (6 RPCs):
+
+- 1ª capture (full, sem raw anterior): ~8min pros 95 notebooks
+- 2ª capture (re-run, lite-fetch decide): ~2min — pula full fetch dos unchanged
+- `--notebook UUID`: skip lite-fetch, fetcha só esse 1 (~46s)
+- `--full`: força full fetch de tudo
+
+**Limitação conhecida**: abrir um notebook na UI bumpa `update_time` mesmo sem mudança real → cai em full fetch (falso positivo). Conteúdo é o mesmo então merged não estraga, só desperdiça fetch.
+
 ## Pendências reais — ainda abertas
 
 | # | Item | Esforço | Impacto |
@@ -63,6 +74,7 @@ Notes/Briefs também vêm no mesmo `cFji9`, separados de Mind Maps por heurísti
 | 2 | **Pipeline integration** — usar raw novo como fonte autoritativa em `run_pipeline.py` | 1d | Alto — dependência do #1 |
 | 3 | Audios "órfãos" (12 hello, 0 marloon) — preservados no disco, sumiram do schema atual do servidor (foram regenerados/substituídos) | 0 (já preservados) | Marginal — `assets_orphans_log.json` no raw documenta |
 | 4 | URLs `contribution.usercontent` têm TTL — testar refetch incremental funciona após dias | 0 trabalho, só observar | Operacional — reconciler bumpa via FEATURES_VERSION se URL morrer |
+| 5 | Refinar lite-fetch lenient pra eliminar falsos positivos por UI access (atualmente notebooks acessados na UI caem em full fetch desnecessário) | Medio (1-2h) | Baixo — fetch desnecessário mas correto |
 
 ## Refs
 - Raw atual hello: `data/raw/NotebookLM Data/hello.marlonlemes/2026-04-24T22-21/`
