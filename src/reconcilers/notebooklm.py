@@ -195,6 +195,18 @@ def build_plan(
     has_forced_features = bool(force_feats)
 
     for uuid in current_ids:
+        # Suporta export parcial (--notebook UUID): se notebook.json NAO esta no
+        # raw atual mas existe no merged, copia do merged
+        raw_has = (current_raw / "notebooks" / f"{uuid}.json").exists()
+        merged_has = bool(previous_merged) and (previous_merged / "notebooks" / f"{uuid}.json").exists()
+
+        if not raw_has and merged_has:
+            plan.to_copy.append(uuid)
+            continue
+        if not raw_has and not merged_has:
+            # Discovery lista mas ningum tem o notebook — skip
+            continue
+
         if full or version_bumped or has_forced_features:
             plan.to_use.append(uuid)
             continue
