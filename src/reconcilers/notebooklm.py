@@ -91,18 +91,85 @@ def _load_discovery(raw_dir: Path) -> dict[str, dict]:
     return {nb["uuid"]: nb for nb in data if isinstance(nb, dict) and nb.get("uuid")}
 
 
+def _strip_timestamps(x):
+    """Walk recursivo: substitui pares [epoch_secs, nanos] por placeholder.
+
+    NotebookLM bumpa esses pares periodicamente em vários campos do raw
+    (metadata.update_time, notes wrapper, etc). Removemos pra hash semantico.
+
+    Heurística: lista de 2 ints onde primeiro esta em range epoch seconds
+    (1.5e9 < N < 2.5e9, cobre 2017-2049) e segundo e nanos (<1e9).
+    """
+    if isinstance(x, list):
+        # Heuristica de timestamp [secs, nanos]
+        if (len(x) == 2 and isinstance(x[0], int) and isinstance(x[1], int)
+                and 1_500_000_000 < x[0] < 2_500_000_000 and 0 <= x[1] < 1_000_000_000):
+            return "_ts"
+        return [_strip_timestamps(v) for v in x]
+    if isinstance(x, dict):
+        return {k: _strip_timestamps(v) for k, v in x.items() if k != "_last_seen_in_server"}
+    return x
+
+
+def _eq_lenient(a, b) -> bool:
+    """Comparacao recursiva tolerante a:
+    - timestamps voláteis (pares [epoch, nanos] tratados como iguais)
+    - None vs valor (RPC pode retornar None vs dado entre captures por flutuacao)
+    """
+    # None compativel com qualquer
+    if a is None or b is None:
+        return True
+    # Timestamps [secs, nanos]
+    if (isinstance(a, list) and isinstance(b, list)
+            and len(a) == 2 and len(b) == 2
+            and all(isinstance(x, int) for x in a)
+            and all(isinstance(x, int) for x in b)
+            and 1_500_000_000 < a[0] < 2_500_000_000
+            and 1_500_000_000 < b[0] < 2_500_000_000):
+        return True
+    if type(a) != type(b):
+        return False
+    if isinstance(a, list):
+        if len(a) != len(b):
+            return False
+        return all(_eq_lenient(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict):
+        keys = set(a.keys()) | set(b.keys())
+        return all(_eq_lenient(a.get(k), b.get(k)) for k in keys)
+    return a == b
+
+
+def _content_eq(raw_a: Path, raw_b: Path, uuid: str) -> bool:
+    """True se notebook.json for semanticamente igual entre 2 raws."""
+    pa = raw_a / "notebooks" / f"{uuid}.json"
+    pb = raw_b / "notebooks" / f"{uuid}.json"
+    if not (pa.exists() and pb.exists()):
+        return False
+    try:
+        na = json.loads(pa.read_text(encoding="utf-8"))
+        nb = json.loads(pb.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    na.pop("_last_seen_in_server", None)
+    nb.pop("_last_seen_in_server", None)
+    return _eq_lenient(na, nb)
+
+
 def build_plan(
     current_raw: Path,
     previous_merged: Path | None,
     force_refetch_features: set[str] | None = None,
     full: bool = False,
 ) -> NotebookPlan:
-    """Decide to_use/to_copy/preserved_missing baseado em update_time + feature flags.
+    """Decide to_use/to_copy/preserved_missing comparando HASH DO CONTEUDO.
+
+    NotebookLM bumpa update_time periodicamente — usar hash do JSON (excluindo
+    campos volateis) e mais confiavel pra detectar mudancas semanticas.
 
     Args:
         current_raw: raw dir novo (com discovery_ids.json + notebooks/ + sources/)
         previous_merged: merged dir anterior, ou None (primeiro run)
-        force_refetch_features: rpcids a forcar refetch (ex: {"hPTbtc_mind_map_uuid"})
+        force_refetch_features: rpcids a forcar refetch
         full: True = tudo vira to_use
     """
     current_disc = _load_discovery(current_raw)
@@ -114,7 +181,6 @@ def build_plan(
     plan = NotebookPlan()
     force_feats = force_refetch_features or set()
 
-    # Le FEATURES_VERSION do merged anterior pra decidir se precisa refetch all
     prev_version = None
     if previous_merged:
         meta_path = previous_merged / "reconcile_log.json"
@@ -135,12 +201,10 @@ def build_plan(
         if uuid not in previous_ids:
             plan.to_use.append(uuid)  # novo
             continue
-        curr_ut = current_disc[uuid].get("update_time") or 0
-        prev_ut = previous_disc[uuid].get("update_time") or 0
-        if curr_ut > prev_ut:
-            plan.to_use.append(uuid)  # updated no servidor
-        else:
+        if previous_merged and _content_eq(current_raw, previous_merged, uuid):
             plan.to_copy.append(uuid)
+        else:
+            plan.to_use.append(uuid)
 
     plan.preserved_missing = sorted(previous_ids - current_ids)
 
