@@ -24,7 +24,7 @@ from src.extractors.notebooklm.auth import load_context, ACCOUNT_LANG
 from src.extractors.notebooklm.api_client import NotebookLMClient
 from src.extractors.notebooklm.batchexecute import load_session
 from src.extractors.notebooklm.discovery import discover
-from src.extractors.notebooklm.fetcher import fetch_notebook
+from src.extractors.notebooklm.fetcher import fetch_notebook, lite_fetch_notebook
 
 
 ACCOUNT_DIR_MAP = {
@@ -128,10 +128,48 @@ async def run_export(
             if missing:
                 print(f"  UUIDs nao encontrados na discovery: {missing}")
 
-        # NotebookLM nao tem sinal de incremental confiavel — sempre refetcha.
-        # Reconciler depois compara conteudo entre merged anterior e novo.
-        to_fetch = list(nbs)
-        to_copy = []
+        # Detecta raw anterior pra incremental via lite-fetch
+        prev_raw = None
+        if not full and not only_notebooks:
+            raws = _list_raws(account)
+            cands = [r for r in raws if r != output_dir]
+            if cands:
+                prev_raw = cands[-1]
+
+        if prev_raw:
+            print(f"\nLite-fetch: comparando 3 RPCs (rLM1Ne+cFji9+gArtLc) por notebook vs {prev_raw.name}")
+            from src.reconcilers.notebooklm import _eq_lenient
+            sem_lite = asyncio.Semaphore(8)
+
+            async def _classify(nb):
+                async with sem_lite:
+                    lite = await lite_fetch_notebook(client, nb["uuid"])
+                # Compara com raw anterior se existe
+                prev_path = prev_raw / "notebooks" / f"{nb['uuid']}.json"
+                if not prev_path.exists():
+                    return ("fetch", nb)
+                try:
+                    prev = json.loads(prev_path.read_text(encoding="utf-8"))
+                except Exception:
+                    return ("fetch", nb)
+                # Se 3 campos baterem (lenient), copy. Senão, fetch
+                same_meta = _eq_lenient(lite["metadata"], prev.get("metadata"))
+                same_notes = _eq_lenient(lite["notes"], prev.get("notes"))
+                same_audios = _eq_lenient(lite["audios"], prev.get("audios"))
+                if same_meta and same_notes and same_audios:
+                    return ("copy", nb)
+                return ("fetch", nb)
+
+            classifications = await asyncio.gather(*(_classify(nb) for nb in nbs))
+            to_fetch = [nb for action, nb in classifications if action == "fetch"]
+            to_copy_nbs = [nb for action, nb in classifications if action == "copy"]
+            print(f"  resultado: {len(to_fetch)} fetch, {len(to_copy_nbs)} copy do anterior")
+
+            # Copy notebooks unchanged + sources do raw anterior
+            for nb in to_copy_nbs:
+                _copy_notebook_and_sources(prev_raw, output_dir, nb["uuid"])
+        else:
+            to_fetch = list(nbs)
 
         print(f"\nFetching {len(to_fetch)} notebooks...")
         all_stats = []

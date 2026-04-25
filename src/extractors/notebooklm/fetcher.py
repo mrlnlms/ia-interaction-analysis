@@ -34,6 +34,28 @@ def _extract_source_uuids(metadata_raw) -> list[str]:
     return uuids
 
 
+async def lite_fetch_notebook(
+    client: NotebookLMClient,
+    nb_uuid: str,
+) -> dict:
+    """Fetch leve: so 3 RPCs (rLM1Ne + cFji9 + gArtLc) pra detectar mudancas.
+
+    Retorna {metadata, notes, audios} sem fetch de sources, chat, guide, mind_map.
+    Usado pra comparar com raw anterior antes de decidir full fetch.
+    """
+    results = await asyncio.gather(
+        client.fetch_metadata(nb_uuid),
+        client.fetch_notes(nb_uuid),
+        client.fetch_artifacts(nb_uuid),
+        return_exceptions=True,
+    )
+    return {
+        "metadata": results[0] if not isinstance(results[0], Exception) else None,
+        "notes": results[1] if not isinstance(results[1], Exception) else None,
+        "audios": results[2] if not isinstance(results[2], Exception) else None,
+    }
+
+
 async def fetch_notebook(
     client: NotebookLMClient,
     nb_uuid: str,
