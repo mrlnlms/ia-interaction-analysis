@@ -2,6 +2,22 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+> **⚠️ MIGRACAO EM ANDAMENTO (2026-04-27):** captura de dados (extractors,
+> reconcilers, sync orquestradores) migrou pra projeto separado em
+> `~/Desktop/multi-ai-session-data-extractor/`. ChatGPT ja entregue la com
+> sync 5 etapas (capture + hardlink + assets + sources + reconcile). Outras
+> 6 plataformas (Claude.ai, Gemini, NotebookLM, Qwen, DeepSeek, Perplexity)
+> ainda pendentes de migracao do mesmo padrao.
+>
+> Os comandos de captura abaixo (`scripts/<source>-export.py`,
+> `scripts/<source>-reconcile.py`, etc) **ainda funcionam aqui** porque o
+> codigo foi copiado (nao movido) durante a transicao. Mas trabalho NOVO
+> de captura deve ser feito no projeto novo. Memory `project_two_projects_split.md`
+> tem detalhes da decisao.
+>
+> O que continua canonico AQUI: schema base, merge cross-platform, enrichment
+> curado (`data/curated/`), notebooks main/eda/qualitizing/enrichment.
+
 ## Project Overview
 
 Estudo longitudinal N=1 de interacao humano-AI (~192k mensagens, dez/2022-mar/2026). Dados de 8 fontes (Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM + Claude Code pendente) sao parseados, padronizados em parquet e consultados via DuckDB. Analises em Quarto (.qmd) no Positron. Fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia.
@@ -165,6 +181,7 @@ Detalhes de mapeamento por fonte e **excecoes/lacunas conhecidas** em `docs/rese
 
 - **Backlog:** `docs/backlog.md` — o que esta feito, o que falta, lacunas conhecidas. **Consultar antes de iniciar trabalho novo.** A secao no topo "Mapa de ataque" tem tabela priorizada (#1-#28) consolidando tudo que esta aberto por area — ponto de entrada unico pra decidir onde atacar.
 - **DVC runbook:** `docs/dvc-runbook.md` — comandos DVC, recuperacao de credenciais, troubleshooting OAuth. Data backup + versionamento no Google Drive.
+- **Raw cleanup runbook:** `docs/raw-cleanup-runbook.md` — plano operacional pra fechar `data/raw/` plataforma a plataforma (extractor → reconciler → teste incremental → limpa antigos → DVC). Estado de cada uma das 7 plataformas, achados de cobertura legacy vs novos, decisoes transversais ja tomadas (Gemini preservar antigo+novo, NotebookLM more.design intocavel — 594MB sem acesso a conta). **Consultar antes de mexer em qualquer pasta de `data/raw/`.**
 - **DVC setup manual:** `docs/dvc-setup-manual.md` — passo-a-passo pra montar o esquema DVC+Drive do zero (Google Cloud, OAuth, primeiro push). Use se precisar refazer em outra maquina.
 - **Pipeline overview:** `docs/pipeline-overview.md` — como funciona o pipeline, pra nao-tecnicos
 - **USP/MBA provas workflow:** `docs/usp-mba-provas-workflow.md` — pipeline que processa chats claude_ai de provas do MBA USP/ESALQ em mds distribuidos no vault externo (`~/Desktop/Data Science & Analytics/`). Script: `scripts/generate_usp_provas_md.py`. Estado: 15 mds processados, 1 prova pendente (Multinivel II).

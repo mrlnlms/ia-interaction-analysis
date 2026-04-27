@@ -2,6 +2,15 @@
 
 Estado em 14/abr/2026. Serie canonica 00-04 completa (`notebooks/main/`). O **04-analise-storyline.md** e hoje o ponto de entrada unico pra revisao — tem mapa pos-hoc das 6 etapas da categorizacao (0-5) com dividas declaradas, 5 analises com gradiente de dependencia, checklist priorizado de dividas, e roteiro pra sessao futura (humano ou LLM).
 
+> **2026-04-27 — Captura migrou pra projeto separado:** extractors, reconcilers
+> e sync orquestradores agora vivem em `~/Desktop/multi-ai-session-data-extractor/`.
+> ChatGPT entregue la com sync 5 etapas (capture + hardlink + assets + sources +
+> reconcile, com fail-fast contra discovery flakey e preservation de sources removidas).
+> Itens deste backlog relacionados a captura (#11 ingestao continua, #16-19 sub-itens
+> de fail-fast/parser/etc) **devem ser executados la**, nao aqui. Backlog do projeto
+> novo: ver `~/Desktop/multi-ai-session-data-extractor/CLAUDE.md`. Memory:
+> `project_two_projects_split.md`.
+
 ---
 
 ## Mapa de ataque — tabela consolidada
