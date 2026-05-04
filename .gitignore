@@ -7,6 +7,9 @@ data/unified/
 data/curated/
 data/merged/
 
+# Smoke test baseline (auto-atualizado a cada run OK)
+scripts/.smoke_baseline.json
+
 # Legacy staging (a deletar apos confirmar que nada quebra)
 _legacy_to_delete_*/
 

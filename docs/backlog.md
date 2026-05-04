@@ -31,7 +31,7 @@ Indice priorizado de tudo que esta aberto **aqui** (analise, curated, notebooks)
 | 25 | [ ] | **EDA / Analise** | Subagents: padroes de delegacao AI-AI, modelos (opus/haiku/sonnet), nesting, trabalho delegado | Medio | Medio — lente de agentividade | — |
 | 26 | [ ] | **EDA / Analise** | Comparative prompting expandido (incluir CLIs na deteccao) | Medio | Baixo | — |
 | 27 | [ ] | **EDA / Analise** | Cruzamento temporal Archaeologist (2003-2022, 21 anos) + AI (2022-2026) + Qualia (612 commits) | Alto | Alto — achado historico | — |
-| 49 | [~] | **Boundary extractor↔analysis** | Formalizar fronteira via DVC. **(a) namespaces FECHADO 2026-05-04**: 2 remotes Drive separados (`ai-interaction-source-dvc` filho / `ai-interaction-analysis-dvc` pai). **(b) reprodutibilidade FECHADO**: mutable + rev_lock + git history (snapshot descartado). **(c) smoke test ABERTO**: validar linhas/colunas/dtypes/nulls pos-`dvc update`. **Bonus ABERTO**: `data/unified/SCHEMA.md` como contrato anti-drift. Memory: `project_dvc_boundary_extractor_to_analysis` | Medio | Medio | — |
+| 49 | [x] | **Boundary extractor↔analysis** | Fronteira DVC formalizada 2026-05-04. **(a) namespaces**: 2 remotes Drive separados (`ai-interaction-source-dvc` filho / `ai-interaction-analysis-dvc` pai). **(b) reprodutibilidade**: mutable + rev_lock + git history. **(c) smoke test**: `scripts/smoke_test_unified.py` (schema + NOT NULL + VALID_SOURCES + nao-encolhimento). **Bonus**: `docs/unified-schema.md` como contrato anti-drift. Memory: `project_dvc_boundary_extractor_to_analysis` | — | — | — |
 
 **Como atualizar:** ao concluir, marcar `[x]` E mover detalhe pra "Concluido". Ao descobrir item novo, adicionar com `#<proximo numero>`.
 

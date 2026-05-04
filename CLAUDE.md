@@ -37,6 +37,7 @@ pytest tests/features/ -v        # episode_id
 
 # Atualizar dados canonicos do filho
 dvc update data/processed.dvc data/unified.dvc   # puxa nova versao via gdrive
+python scripts/smoke_test_unified.py             # valida schema + nao-encolhimento (rodar APOS dvc update)
 
 # Versionar dados curados (deste projeto)
 dvc add data/curated && git add data/curated.dvc && dvc push
@@ -91,6 +92,7 @@ Filho (~/Desktop/multi-ai-session-data-extractor/) ─DVC import (frozen)─→ 
 ## Key Docs
 
 - **Backlog:** `docs/backlog.md` — o que esta feito, o que falta. **Consultar antes de iniciar trabalho novo.** Tabela "Mapa de ataque" no topo eh ponto de entrada unico.
+- **Schema contract:** `docs/unified-schema.md` — colunas esperadas das 4 tabelas + dtypes + null policy. **Mudanca de schema no filho deve virar PR aqui antes da quebra silenciosa em notebook.** Smoke test: `scripts/smoke_test_unified.py`.
 - **DVC runbook:** `docs/dvc-runbook.md` — comandos, credenciais, troubleshooting OAuth.
 - **DVC setup manual:** `docs/dvc-setup-manual.md` — passo-a-passo pra montar DVC+Drive em outra maquina.
 - **USP/MBA provas workflow:** `docs/usp-mba-provas-workflow.md` — pipeline de chats claude_ai pra mds no vault externo (`~/Desktop/Data Science & Analytics/`).
