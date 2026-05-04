@@ -2,21 +2,27 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **⚠️ MIGRACAO EM ANDAMENTO (2026-04-27):** captura de dados (extractors,
-> reconcilers, sync orquestradores) migrou pra projeto separado em
-> `~/Desktop/multi-ai-session-data-extractor/`. ChatGPT ja entregue la com
-> sync 5 etapas (capture + hardlink + assets + sources + reconcile). Outras
-> 6 plataformas (Claude.ai, Gemini, NotebookLM, Qwen, DeepSeek, Perplexity)
-> ainda pendentes de migracao do mesmo padrao.
+> **⚠️ MIGRACAO COMPLETA (atualizado 2026-05-04):** este projeto (pai) virou
+> **consumer read-only** dos dados canonicos do projeto irmao em
+> `~/Desktop/multi-ai-session-data-extractor/` (filho). O filho eh a casa
+> canonica completa de raw → merged → processed → unified, todos versionados
+> via DVC em gdrive (cofre completo).
 >
-> Os comandos de captura abaixo (`scripts/<source>-export.py`,
-> `scripts/<source>-reconcile.py`, etc) **ainda funcionam aqui** porque o
-> codigo foi copiado (nao movido) durante a transicao. Mas trabalho NOVO
-> de captura deve ser feito no projeto novo. Memory `project_two_projects_split.md`
-> tem detalhes da decisao.
+> **`data/processed/` e `data/unified/` aqui sao imports DVC do filho** —
+> read-only. Nao rodar `dvc add` nesses paths aqui. Atualizar via
+> `dvc update data/processed.dvc data/unified.dvc`.
 >
-> O que continua canonico AQUI: schema base, merge cross-platform, enrichment
-> curado (`data/curated/`), notebooks main/eda/qualitizing/enrichment.
+> **`data/curated/`** continua sendo trabalho deste projeto (DVC tracked
+> separado): topics, enriched_*, entity_hierarchy, generated_titles. Roda
+> em cima do `data/unified/` importado.
+>
+> **`scripts/ingest_cli.py`** foi DEPRECADO (2026-05-04) — pipeline CLI
+> roda no filho. Tudo de captura web tambem (chatgpt-export, gemini-export
+> etc) — o codigo continua aqui por heranca mas trabalho NOVO deve ser
+> feito no filho.
+>
+> Detalhes em `docs/dvc-runbook.md`. Memory
+> `project_two_projects_split.md` tem a decisao arquitetural original.
 
 ## Project Overview
 

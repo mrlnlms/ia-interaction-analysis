@@ -1,6 +1,13 @@
+md5: 02244c4299b21bf04a52cec58e7affde
+frozen: true
+deps:
+- path: data/processed
+  repo:
+    url: https://github.com/mrlnlms/multi-ai-session-data-extractor
+    rev_lock: 2e5ebde6e6c44a2283deef5a7740f0e1c3e18e41
 outs:
-- md5: 1506bca47be6cb7edfb3f8bbb10db480.dir
-  size: 93702864
-  nfiles: 40
+- md5: 7db68a87c09a96f82dc759ce1fd7b94b.dir
+  size: 179965925
+  nfiles: 76
   hash: md5
   path: processed

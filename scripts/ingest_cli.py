@@ -1,4 +1,29 @@
-"""Ingestao incremental de dados CLI (Claude Code, Codex, Gemini CLI).
+"""[DEPRECATED 2026-05-04] Ingestao incremental de dados CLI no pai.
+
+ESTE SCRIPT NAO DEVE MAIS SER USADO. Pipeline CLI (claude_code, codex,
+gemini_cli) migrou pro projeto irmao em
+~/Desktop/multi-ai-session-data-extractor/, que e a casa canonica dos
+dados (raw/merged/processed/unified versionados via DVC).
+
+Pra capturar/parsear sessoes CLI:
+  cd ~/Desktop/multi-ai-session-data-extractor
+  .venv/bin/python scripts/cli-copy.py --source claude_code   # ou codex / gemini_cli
+  .venv/bin/python scripts/<source>-parse.py
+  .venv/bin/dvc add data/raw data/merged data/processed data/unified ...
+  .venv/bin/dvc push
+
+Pra atualizar o pai com os novos canonicos:
+  cd ~/Desktop/AI\\ Interaction\\ Analysis
+  .venv/bin/dvc update data/processed.dvc data/unified.dvc
+
+`data/unified/` e `data/processed/` no pai sao agora **read-only imports**
+do filho. Rodar este script vai falhar (DVC bloqueia escrita em paths
+import-tracked) ou produzir estado inconsistente.
+
+Detalhes em CLAUDE.md (secao DVC) e docs/dvc-runbook.md.
+
+---
+Conteudo original (deixado por ora pra referencia historica):
 
 Executa em 1 comando:
   1. copy_cli_data (incremental, live → data/raw/)
@@ -7,14 +32,22 @@ Executa em 1 comando:
   4. Regenera data/curated/pending_categorization.csv
   5. Imprime resumo
 
-Uso:
-  python scripts/ingest_cli.py
-
 Guardrails:
 - Nunca sobrescreve data/curated/<4 parquets curados>, so pending_categorization.csv
 - Escrita atomica no unified: falha no meio nao corrompe estado anterior
 - Fontes web (claude_ai, chatgpt, etc) nao sao tocadas
 """
+
+import sys
+
+print(
+    "ERRO: scripts/ingest_cli.py foi DEPRECADO em 2026-05-04.\n"
+    "Pipeline CLI rodou pro projeto irmao "
+    "(~/Desktop/multi-ai-session-data-extractor/).\n"
+    "Veja docstring no topo deste arquivo ou CLAUDE.md (secao DVC).",
+    file=sys.stderr,
+)
+sys.exit(2)
 
 import logging
 from datetime import datetime

@@ -212,9 +212,9 @@ Os match types indicam o metodo: `fuzzy` (similaridade de titulo), `keyword` (pa
 #| code-summary: "Carregar CSVs de sugestoes"
 #| echo: false
 
-candidates = pd.read_csv("../../data/processed/claude_ai_project_candidates.csv")
-suggestions = pd.read_csv("../../data/processed/claude_ai_project_suggestions.csv")
-inventory = pd.read_csv("../../data/processed/claude_ai_projects_inventory.csv")
+candidates = pd.read_csv("../../data/curated/claude_ai_project_candidates.csv")
+suggestions = pd.read_csv("../../data/curated/claude_ai_project_suggestions.csv")
+inventory = pd.read_csv("../../data/curated/claude_ai_projects_inventory.csv")
 ```
 
 ```{python}

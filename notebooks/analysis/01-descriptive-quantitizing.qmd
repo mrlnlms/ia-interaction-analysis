@@ -590,7 +590,7 @@ fig.update_layout(
 fig.show()
 
 print("Ratio assistant/human (>1 = AI fala mais):")
-for source, row in word_totals.sort_values('ratio', ascending=False).iterrows():
+for source, row in word_totals.dropna(subset=['ratio']).sort_values('ratio', ascending=False).iterrows():
     bar = '█' * int(min(row['ratio'], 20))
     print(f"  {source:15s} {row['ratio']:5.1f}× {bar}")
 ```

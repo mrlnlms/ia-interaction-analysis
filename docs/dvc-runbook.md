@@ -10,16 +10,28 @@ Guia operacional do DVC (Data Version Control) configurado no projeto. Se algo d
 - Cada commit do git captura o estado dos dados naquele momento — `git checkout` + `dvc checkout` volta no tempo.
 - Modo **content-addressed**: nunca sobrescreve, nunca apaga. Deleções no local nao propagam pro Drive.
 
-## Estado atual (22/abr/2026)
+## Estado atual (atualizado 2026-05-04 — pos-migracao pra consumer)
 
 | Pasta | Tamanho | Status DVC |
 |---|---|---|
-| `data/curated/` | 1MB | [x] tracked + pushed |
-| `data/processed/` | 93MB | [x] tracked + pushed |
-| `data/unified/` | 186MB | [x] tracked + pushed |
-| `data/raw/` | 7.5GB | [ ] **pendente** (ver backlog #28) |
+| `data/curated/` | 1.2MB | [x] tracked + pushed (trabalho deste projeto) |
+| `data/processed/` | ~172MB | [x] **import DVC** do filho (read-only) |
+| `data/unified/` | ~171MB | [x] **import DVC** do filho (read-only) |
+| `data/raw/` | — | nao mora aqui (canonico no filho) |
+| `data/merged/` | — | nao mora aqui (canonico no filho) |
 
-`raw/` tem 4.7GB de binarios NotebookLM cuja integracao no pipeline ainda esta em aberto. Por enquanto so existe localmente. **Prioridade alta subir assim que decidir.**
+**Mudanca de modelo (2026-05-04):** `processed/` e `unified/` deixaram de
+ser tracked por `dvc add` aqui — agora sao **imports** do filho
+(`~/Desktop/multi-ai-session-data-extractor/`) que eh a casa canonica
+completa do pipeline (raw → unified). Atualizar com:
+
+```bash
+.venv/bin/dvc update data/processed.dvc data/unified.dvc
+```
+
+Filho versiona `raw/` + `merged/` + `external/` + canonicos como cofre
+completo no mesmo gdrive. Pai consome so o que eh derivado canonico
+(`processed/` + `unified/`).
 
 ## Credenciais
 

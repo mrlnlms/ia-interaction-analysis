@@ -5,6 +5,9 @@ data/unified/
 data/curated/
 data/merged/
 
+# Legacy staging (a deletar apos confirmar que nada quebra)
+_legacy_to_delete_*/
+
 # Python
 __pycache__/
 *.pyc

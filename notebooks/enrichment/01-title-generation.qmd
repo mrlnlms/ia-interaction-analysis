@@ -580,10 +580,10 @@ proj_labels = {
     "AI Interaction Analysis": "AI Interaction Analysis",
 }
 
-codex["proj_label"] = codex["proj_name"].map(proj_labels).fillna(codex["proj_name"])
+codex["proj_label"] = codex["proj_name"].map(proj_labels).fillna(codex["proj_name"]).astype(str)
 
 # Gerar titulo base
-codex["title_base"] = codex["proj_label"] + " — " + codex["intent"]
+codex["title_base"] = codex["proj_label"].astype(str) + " — " + codex["intent"].astype(str)
 
 # Numerar duplicatas
 codex["generated_title"] = ""
@@ -832,8 +832,8 @@ def classify_cc_intent(row):
     return "outro"
 
 cc_content["intent"] = cc_content.apply(classify_cc_intent, axis=1)
-cc_content["proj_label"] = cc_content["proj_name"].map(proj_labels).fillna(cc_content["proj_name"])
-cc_content["title_base"] = cc_content["proj_label"] + " — " + cc_content["intent"]
+cc_content["proj_label"] = cc_content["proj_name"].map(proj_labels).fillna(cc_content["proj_name"]).astype(str)
+cc_content["title_base"] = cc_content["proj_label"].astype(str) + " — " + cc_content["intent"].astype(str)
 
 # Numerar duplicatas
 cc_content["generated_title"] = ""
