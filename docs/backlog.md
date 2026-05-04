@@ -14,14 +14,14 @@ Indice priorizado de tudo que esta aberto **aqui** (analise, curated, notebooks)
 
 | # | Status | Area | Item aberto | Esforco | Impacto | Dependencia |
 |---|---|---|---|---|---|---|
-| 1 | [~] | **Infra/Backup** | DVC + Google Drive configurado. `curated`, `processed`, `unified` sincronizados (`processed`/`unified` sao import do filho, `curated` eh tracked aqui). Runbook: `docs/dvc-runbook.md` | Baixo | **Critico** — parcialmente resolvido | — |
+| 1 | [x] | **Infra/Backup** | DVC + Google Drive configurado, **2 remotes separados desde 2026-05-04** (`ai-interaction-source-dvc` filho / `ai-interaction-analysis-dvc` pai). `curated` versionado aqui, `processed`/`unified` import do filho. Runbook: `docs/dvc-runbook.md` | — | — | — |
 | 4 | [ ] | **Categorizacao (Etapa 5)** | Refatorar sub_sub como topic primario (inversao pragmatica) | Medio | Alto — bloqueia rodada 3 | — |
 | 5 | [ ] | **Categorizacao (Etapa 5)** | Revisar bulk do dia 4 do nb 15 (4/abr 12h14) | Medio | Alto — possiveis erros contaminam 04 | — |
 | 6 | [ ] | **Categorizacao (Etapa 5)** | Consolidar sub_subs genericos produzidos sob fadiga (dias 4-5) | Medio | Medio | #4 (pode fazer junto) |
 | 7 | [ ] | **Categorizacao (Etapa 5)** | Auditoria de consistencia expandida (alem de topic_promote) | Baixo | Medio — preventivo | — |
 | 9 | [ ] | **Analise** | `notebooks/analysis/main-04/00-base-plataforma-projeto.qmd` — Sankey baseline sem inferencia | Baixo | Alto — chao inquestionavel | — |
 | 10 | [ ] | **Analise** | Re-rodar P-mode e R-mode do 04 apos finalizacao da categorizacao | Baixo | Alto | #4, #5, #6 |
-| 17 | [ ] | **Infra (boundary)** | Passo de enrichment pos-merge: pipeline (no filho) lê de `data/curated/` daqui e mergeia no unified entregue. Decisão arquitetural pendente | Medio | Medio | #49 |
+| 17 | [~] | **Infra (boundary)** | ~~Passo de enrichment pos-merge no filho lendo `data/curated/` daqui~~ — **arquivado pos-split**: filho so faz parsing+merge mecanico, curated eh decisao humana e fica no pai. Se enrichment textual entrar no pipeline, roda aqui (pai), nao atravessa de volta | — | — | — |
 | 19 | [x] | **Serie canonica** | ~~`notebooks/main/02-padronizacao` storyline~~ — feito. Ver `01-padronizacao-storyline.md` | — | — | — |
 | 20 | [x] | **Serie canonica** | ~~`notebooks/main/03-categorizacao` storyline~~ — feito. Ver `02-categorizacao-storyline.md` | — | — | — |
 | 21 | [ ] | **Serie canonica** | `notebooks/main/00-home` — indice narrativo | Baixo | Baixo | — |
@@ -31,7 +31,7 @@ Indice priorizado de tudo que esta aberto **aqui** (analise, curated, notebooks)
 | 25 | [ ] | **EDA / Analise** | Subagents: padroes de delegacao AI-AI, modelos (opus/haiku/sonnet), nesting, trabalho delegado | Medio | Medio — lente de agentividade | — |
 | 26 | [ ] | **EDA / Analise** | Comparative prompting expandido (incluir CLIs na deteccao) | Medio | Baixo | — |
 | 27 | [ ] | **EDA / Analise** | Cruzamento temporal Archaeologist (2003-2022, 21 anos) + AI (2022-2026) + Qualia (612 commits) | Alto | Alto — achado historico | — |
-| 49 | [ ] | **Boundary extractor↔analysis** | Formalizar fronteira via DVC. 3 decisoes: (a) mesmo Drive remote com namespaces `extractor/` vs `analysis/`; (b) snapshot por data vs ponteiro mutavel; (c) smoke test no boundary (linhas/colunas/dtypes/nulls). Bonus: `data/unified/SCHEMA.md` versionado aqui como contrato anti-drift. Memory: `project_dvc_boundary_extractor_to_analysis` | Medio | Alto | Filho fecha #46+#47 |
+| 49 | [~] | **Boundary extractor↔analysis** | Formalizar fronteira via DVC. **(a) namespaces FECHADO 2026-05-04**: 2 remotes Drive separados (`ai-interaction-source-dvc` filho / `ai-interaction-analysis-dvc` pai). **(b) reprodutibilidade FECHADO**: mutable + rev_lock + git history (snapshot descartado). **(c) smoke test ABERTO**: validar linhas/colunas/dtypes/nulls pos-`dvc update`. **Bonus ABERTO**: `data/unified/SCHEMA.md` como contrato anti-drift. Memory: `project_dvc_boundary_extractor_to_analysis` | Medio | Medio | — |
 
 **Como atualizar:** ao concluir, marcar `[x]` E mover detalhe pra "Concluido". Ao descobrir item novo, adicionar com `#<proximo numero>`.
 
