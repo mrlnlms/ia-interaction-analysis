@@ -11,10 +11,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 >   `dvc add` nesses paths.
 > - `data/curated/` eh trabalho deste projeto (topics, enriched_*,
 >   entity_hierarchy, generated_titles). DVC tracked separado.
+> - `data/raw/` NAO atravessa a fronteira do filho **por design**. Filho
+>   versiona raw inteiro (4.8GB, #28 shipped 2026-05-04), pai consome so
+>   canonicos. Excecoes pontuais via `dvc import` de subpath quando uma
+>   analise precisa do bruto (ex: `data/raw/Claude Code/_images/`).
 > - Notebooks `.qmd` em `notebooks/` consomem unified + curated via DuckDB.
 >
-> Memory: `project_two_projects_split.md` (decisao arquitetural). DVC:
-> `docs/dvc-runbook.md`.
+> Memory: `project_two_projects_split.md` (decisao arquitetural),
+> `project_dvc_backup.md` (estado DVC). DVC: `docs/dvc-runbook.md`.
 
 ## Project Overview
 

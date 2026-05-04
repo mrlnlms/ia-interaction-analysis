@@ -1,5 +1,7 @@
 # Data — personal, never committed
-data/raw/
+data/raw/**
+!data/raw/**/
+!data/raw/**/*.dvc
 data/processed/
 data/unified/
 data/curated/

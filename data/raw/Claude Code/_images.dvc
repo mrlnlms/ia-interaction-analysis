@@ -1,0 +1,13 @@
+md5: ffeea83644cd79218ba1241b927152ff
+frozen: true
+deps:
+- path: data/raw/Claude Code/_images
+  repo:
+    url: https://github.com/mrlnlms/multi-ai-session-data-extractor
+    rev_lock: 47fc96295bcdbfd08a7bda353bd7b9fcb65c5542
+outs:
+- md5: d25371ba739113cbac0d50ad3734c3b4.dir
+  size: 338324316
+  nfiles: 2626
+  hash: md5
+  path: _images
