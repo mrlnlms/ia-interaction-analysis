@@ -2,10 +2,11 @@
 
 Estudo longitudinal N=1 da interacao entre um usuario e multiplas plataformas de inteligencia artificial ao longo de ~3.3 anos (dez/2022 — mar/2026).
 
-Combina tecnicas de data science (ETL, NLP, EDA) com fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia para analisar ~161k mensagens em 13 fontes.
+Combina tecnicas de data science (DuckDB, NLP, EDA) com fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia para analisar ~161k mensagens em 13 fontes.
 
-> **Captura de dados vive em projeto separado** desde 2026-04-27: `~/Desktop/multi-ai-session-data-extractor/` ([repo standalone potencialmente opensource](../multi-ai-session-data-extractor/)).
-> Extractors, reconcilers, sync orquestradores, fail-fast contra discovery flakey e download cumulativo de binarios moram la. Aqui ficou a parte de **analise**: schema, merge cross-platform, enrichment curado, notebooks de pesquisa.
+> **Captura, parse e merge canonicos vivem em projeto separado** desde 2026-04-27: `~/Desktop/multi-ai-session-data-extractor/` (potencialmente opensource).
+> Aqui ficou apenas a parte de **analise**: enrichment curado, notebooks de pesquisa, fundamentacao teorica.
+> `data/processed/` e `data/unified/` chegam por `dvc import` do filho (read-only). `data/curated/` eh trabalho deste projeto.
 
 ## Fontes de dados
 
@@ -52,52 +53,56 @@ Combina tecnicas de data science (ETL, NLP, EDA) com fundamentacao teorica em Co
 
 ## Stack
 
-- **Python 3.12+** — ETL, parsers
+- **Python 3.12+**
 - **DuckDB** — consultas SQL sobre parquets
-- **pandas** — transformacoes
+- **pandas / pyarrow** — transformacoes
 - **Quarto (.qmd)** — notebooks de analise
 - **Positron** — IDE
-- **Playwright** — scraping (Gemini, NotebookLM)
+- **DVC** — versionamento + import dos parquets canonicos do filho
 
 ## Estrutura
 
 ```
-data/raw/           → exports originais (gitignored, fonte de captura migrou pro projeto novo)
-data/processed/     → parquets por fonte no schema unificado
-data/unified/       → parquets consolidados (merge de todas as fontes)
-data/curated/       → anotacoes humanas (NUNCA sobrescrito pelo pipeline)
-src/schema/         → dataclasses do schema unificado (compartilhado com projeto novo)
-src/parsers/        → 13 parsers (compartilhado com projeto novo enquanto migracao em andamento)
-src/db.py           → DuckDB manager (so analise)
-src/merge.py        → merge de parquets com dedup (so analise)
-src/features/       → enrichment algoritmico (episode_id)
-scripts/            → pipeline (run_pipeline.py), enrichment, copia CLI legacy
-notebooks/main/         → 4 notebooks canonicos (storyline autoetnografica)
-notebooks/data-profile/ → 18 notebooks de profiling descritivo (template padronizado)
-notebooks/eda/          → analise exploratoria (08, 09, 14)
-notebooks/qualitizing/  → analise qualitativa/interpretativa (10, 11)
-notebooks/enrichment/   → notebooks de categorizacao (rodadas humanas)
-docs/research/      → fundamentacao teorica, inventario de fontes
+data/processed/    → parquets por fonte (DVC import do filho, frozen, read-only)
+data/unified/      → parquets consolidados (DVC import do filho, frozen, read-only)
+data/curated/      → enrichment curado deste projeto (DVC tracked)
+
+src/db.py          → DuckDBManager (registra parquets como views)
+src/notebook_config.py → COLORS, LABELS, TYPES dos notebooks
+src/features/      → enrichment algoritmico (episode_id)
+
+scripts/           → render notebooks, enrichment, USP/MBA workflow
+notebooks/main/    → storyline canonica autoetnografica (5 storylines)
+notebooks/data-profile/ → 18 notebooks de profiling (template padronizado)
+notebooks/eda/     → analise exploratoria
+notebooks/qualitizing/  → analise qualitativa/interpretativa
+notebooks/enrichment/   → categorizacao (rodadas humanas, gera curated/)
+notebooks/analysis/     → framework analitico (Cattell × tecnicas)
+
+docs/research/     → fundamentacao teorica, inventario de fontes, metodologia
+docs/superpowers/  → specs e plan archive
 ```
 
-**Onde captura mora agora:** `~/Desktop/multi-ai-session-data-extractor/` (extractors via API, reconcilers cumulativos, sync orquestrador 5 etapas — ChatGPT entregue, outras 6 plataformas em fila).
-
-## Pipeline
-
-```
-Raw JSON (data/raw/)
-  → Parser (src/parsers/)     → Parquet (data/processed/)
-  → Merge (src/merge.py)      → Unified Parquet (data/unified/)
-  → Enrichment (scripts/)     → episode_id, campos derivados
-  → DuckDB (src/db.py)        → SQL queries
-  → Quarto notebooks          → analises
-```
+## Como rodar
 
 ```bash
-python scripts/copy_cli_data.py    # copia incremental de dados CLI live
-python scripts/run_pipeline.py     # roda 13 parsers + merge
-python scripts/run_enrichment.py   # enrichments pos-merge (episode_id)
+# Setup
+python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
+
+# Atualizar dados canonicos (puxa nova versao do filho via gdrive)
+dvc update data/processed.dvc data/unified.dvc
+
+# Render notebooks
+./scripts/render.sh notebooks/eda
+
+# Enrichment local
+python scripts/run_enrichment.py
+
+# Tests
+pytest
 ```
+
+Detalhes do DVC em `docs/dvc-runbook.md`.
 
 ## Fundamentacao teorica
 
@@ -105,31 +110,21 @@ python scripts/run_enrichment.py   # enrichments pos-merge (episode_id)
 - **Conversation Analysis:** Sacks, Schegloff & Jefferson (1974)
 - **Human-AI Interaction:** Morris (Google DeepMind), Liao (U. Michigan)
 - **Autoethnografia aplicada a AI:** Wang (2025), Panke (2025)
+- **Framework analitico:** Cattell (1952) × tecnicas QDA × espelho/janela
 
-Detalhes em `docs/research/fundamentacao-teorica.md`.
+Detalhes em `docs/research/fundamentacao-teorica.md` e `docs/research/framework-analitico.md`.
 
 ## Status
 
-### Analise (este repo)
-
-- [x] Schema unificado (Conversation, Message, ToolEvent, ConversationProject)
-- [x] Pipeline orquestrado com merge e dedup
-- [x] 153 testes (16 arquivos)
-- [x] Projetos extraidos (82 Claude.ai + 48 ChatGPT)
+- [x] Schema unificado consumido via DVC import do filho
+- [x] DuckDBManager registrando 4 views (conversations, messages, conversation_projects, events)
+- [x] 5 parquets curados em `data/curated/` (enriched_projects, topics_vocabulary, conversation_topics, entity_hierarchy, entity_hierarchy_consolidated, chatgpt_voice_candidates)
 - [x] 18 notebooks data-profile (template padronizado)
-- [x] 3 notebooks EDA (cross-plataforma, padroes, streamgraph)
-- [x] 2 notebooks qualitizing (arqueologia tematica, grafo genealogico)
-- [x] 4 notebooks main (storyline canonica autoetnografica)
-- [x] Enrichment: episode_id (863 pares de comparative prompting)
-- [x] Enrichment curado: project_group (rodada 1), topics (rodada 2), entity_hierarchy
+- [x] Notebooks EDA, qualitizing, analysis
+- [x] 5 storylines canonicas (notebooks/main/)
+- [x] Enrichment: episode_id, project_group, topics, entity_hierarchy
 - [x] Fundamentacao teorica + framework analitico
-- [ ] Calibracao episode_id, validate_episode_window
+- [ ] Calibracao episode_id (validate_episode_window)
 - [ ] Analise de subagents (1.767 sessoes AI-AI)
 - [ ] Cruzamento temporal com Archaeologist (392 projetos, 21 anos)
-- [ ] Apontar pipeline pra parquets do projeto novo (quando parser rewrite estiver pronto)
-
-### Captura (migrou pra `multi-ai-session-data-extractor`)
-
-- [x] 13 parsers completos (7 web + 3 CLI + 3 manual saves) — copia compartilhada com novo
-- [x] ChatGPT: ciclo completo no novo (sync 5 etapas, fail-fast, hardlink, preservation)
-- [ ] Claude.ai, Gemini, NotebookLM, Qwen, DeepSeek, Perplexity: replicar padrao no novo
+- [ ] Storyline 05-analise (aprofundamentos)
