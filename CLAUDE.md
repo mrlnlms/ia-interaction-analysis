@@ -77,7 +77,7 @@ Filho (~/Desktop/multi-ai-session-data-extractor/) ─DVC import (frozen)─→ 
 
 ## Data Sources (snapshot do unified)
 
-10 fontes, ~192k msgs, dez/2022-mar/2026. Detalhes (excecoes, mapeamentos, ZIPs, recortes) em `docs/research/inventario-fontes.md`.
+10 fontes, ~294k msgs, dez/2022-mai/2026. Detalhes (excecoes, mapeamentos, ZIPs, recortes) em `docs/research/inventario-fontes.md`.
 
 | Fase | Fontes | Tipo |
 |---|---|---|
@@ -89,10 +89,14 @@ Filho (~/Desktop/multi-ai-session-data-extractor/) ─DVC import (frozen)─→ 
 
 **Stubs orfas Claude Code:** 352 sessoes (13/jan-28/fev/2026) tiveram JSONL raiz perdido upstream. Reconstruidos como stubs identificados por `title LIKE '[orphan parent — % msgs originais, JSONL perdido]'`. Filtrar em analises de conteudo.
 
+**Gemini CLI orphans:** Conversas presentes em `logs.json` mas sem `chats/session-*.json` correspondente viram Conversations com `is_preserved_missing=True`, `mode='cli'`, e Messages role=user (sem respostas do agente — logs.json so tem prompts). Filtrar com `WHERE NOT (source = 'gemini_cli' AND is_preserved_missing)` quando analise exigir resposta do agente.
+
+**agent_memories (tabela auxiliar nova, 2026-05-07):** memorias geradas/lidas pelo agente entre sessoes (Claude Code per-project, Codex global). Conceito separado de `messages` — sao artefatos persistentes que o agente mantem como contexto, NAO mensagens de conversa. ~250 rows tipico (Claude Code), 0 hoje (Codex). Schema completo em `docs/unified-schema.md`. Joina com `conversations.project = agent_memories.project_path` (Claude Code per-project) ou trata como ambient memory por source (Codex global, `project_path IS NULL`). **NAO incluir em queries de mensagens** — kind ∈ {user, feedback, project, reference, index, other} reflete tipo de memoria, nao role de conversa.
+
 ## Key Docs
 
 - **Backlog:** `docs/backlog.md` — o que esta feito, o que falta. **Consultar antes de iniciar trabalho novo.** Tabela "Mapa de ataque" no topo eh ponto de entrada unico.
-- **Schema contract:** `docs/unified-schema.md` — colunas esperadas das 4 tabelas + dtypes + null policy. **Mudanca de schema no filho deve virar PR aqui antes da quebra silenciosa em notebook.** Smoke test: `scripts/smoke_test_unified.py`.
+- **Schema contract:** `docs/unified-schema.md` — colunas esperadas das 4 tabelas canonicas (validadas pelo smoke) + auxiliares (agent_memories etc, fora do smoke) + dtypes + null policy. **Mudanca de schema no filho deve virar PR aqui antes da quebra silenciosa em notebook.** Smoke test: `scripts/smoke_test_unified.py`.
 - **DVC runbook:** `docs/dvc-runbook.md` — comandos, credenciais, troubleshooting OAuth.
 - **DVC setup manual:** `docs/dvc-setup-manual.md` — passo-a-passo pra montar DVC+Drive em outra maquina.
 - **USP/MBA provas workflow:** `docs/usp-mba-provas-workflow.md` — pipeline de chats claude_ai pra mds no vault externo (`~/Desktop/Data Science & Analytics/`).
