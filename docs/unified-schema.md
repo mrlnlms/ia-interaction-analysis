@@ -104,6 +104,28 @@ Fonte: `data/unified/` (frozen, importado do filho `multi-ai-session-data-extrac
 | `metadata_json` | VARCHAR | YES | |
 | `result` | VARCHAR | YES | |
 
+## agent_memories (13 colunas, adicionada 2026-05-07)
+
+Memorias do agente entre sessoes (Claude Code per-project, Codex global). Filha auxiliar — fora das 4 canonicas validadas pelo smoke. Smoke test atual ignora; querys precisam carregar via `read_parquet`.
+
+| Coluna | Tipo | Null? | Notas |
+|---|---|---|---|
+| `memory_id` | VARCHAR | NO | PK composta `(source, memory_id)`. Format `<source>:<project_key|>:<file_name>` |
+| `source` | VARCHAR | NO | `claude_code` ou `codex` |
+| `project_path` | VARCHAR | YES | cwd decodificado (claude_code); NULL pra codex (memorias globais). Joina com `conversations.project` |
+| `project_key` | VARCHAR | YES | encoded-cwd raw, ex: `-Users-x-Desktop-proj`. NULL pra codex |
+| `file_name` | VARCHAR | NO | ex: `user_profile.md`, `MEMORY.md` |
+| `name` | VARCHAR | YES | frontmatter YAML `name` |
+| `description` | VARCHAR | YES | frontmatter YAML `description` (one-liner) |
+| `kind` | VARCHAR | NO | `user`, `feedback`, `project`, `reference`, `index`, `other` |
+| `content` | VARCHAR | NO | markdown bruto inteiro (frontmatter incluso — fonte canonica) |
+| `content_size` | BIGINT | NO | bytes UTF-8 |
+| `created_at` | TIMESTAMP | YES | mtime na origem (best effort) |
+| `updated_at` | TIMESTAMP | YES | mtime na origem |
+| `is_preserved_missing` | BOOLEAN | NO | `True` se arquivo deletado do home, mantido em raw |
+
+Volume tipico: ~250 rows por user ativo (Claude Code), 0 rows pra Codex hoje.
+
 ## Mudancas que viram PR aqui
 
 - **Adicao de coluna**: PR aqui antes do filho commitar. Documenta tipo + semantica + null policy.
