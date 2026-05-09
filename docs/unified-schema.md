@@ -13,9 +13,9 @@ Fonte: `data/unified/` (frozen, importado do filho `multi-ai-session-data-extrac
 | `conversation_projects` | 1.992 | `(conversation_id, project_tag)` composta | N rows por conv (multi-tag) |
 | `events` | 161.430 | `(event_id, conversation_id, source)` composta | tool calls, edits, comandos |
 
-## VALID_SOURCES (10 fontes)
+## VALID_SOURCES (11 fontes)
 
-`chatgpt`, `claude_ai`, `claude_code`, `codex`, `deepseek`, `gemini`, `gemini_cli`, `notebooklm`, `perplexity`, `qwen`.
+`chatgpt`, `claude_ai`, `claude_code`, `codex`, `deepseek`, `gemini`, `gemini_cli`, `grok`, `notebooklm`, `perplexity`, `qwen`.
 
 ## conversations (25 colunas)
 
