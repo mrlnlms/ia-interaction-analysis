@@ -5,7 +5,7 @@ Valida o contrato em docs/unified-schema.md:
   1. 4 tabelas presentes (conversations, messages, conversation_projects, events)
   2. Colunas esperadas + dtypes batem
   3. PKs sem nulls (NOT NULL hard)
-  4. VALID_SOURCES bate com 11 fontes esperadas
+  4. VALID_SOURCES bate com 12 fontes esperadas
   5. Linhas nao encolheram vs baseline anterior
 
 Uso: python scripts/smoke_test_unified.py
@@ -27,7 +27,7 @@ BASELINE_PATH = Path(__file__).parent / ".smoke_baseline.json"
 
 EXPECTED_SOURCES = {
     "chatgpt", "claude_ai", "claude_code", "codex", "deepseek",
-    "gemini", "gemini_cli", "grok", "notebooklm", "perplexity", "qwen",
+    "gemini", "gemini_cli", "grok", "kimi", "notebooklm", "perplexity", "qwen",
 }
 
 # Schema esperado: {table: {column: dtype}}. Verificado contra DESCRIBE.
