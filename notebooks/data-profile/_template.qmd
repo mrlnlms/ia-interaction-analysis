@@ -41,7 +41,7 @@ def _cov(field):
 
 conv_schema = pd.DataFrame([
     {"Campo": "conversation_id", "Tipo": "str", "Descricao": "Identificador unico da conversa (hash ou UUID da plataforma)", "Cobertura": _cov("conversation_id")},
-    {"Campo": "source", "Tipo": "str", "Descricao": "Plataforma de origem (claude_ai, chatgpt, qwen, deepseek, perplexity, gemini, notebooklm, claude_code, codex, gemini_cli)", "Cobertura": _cov("source")},
+    {"Campo": "source", "Tipo": "str", "Descricao": "Plataforma de origem (claude_ai, chatgpt, qwen, deepseek, perplexity, gemini, notebooklm, claude_code, codex, gemini_cli, grok, kimi)", "Cobertura": _cov("source")},
     {"Campo": "title", "Tipo": "str?", "Descricao": "Titulo da conversa — gerado pela plataforma ou pelo usuario. Pode ser nulo", "Cobertura": _cov("title")},
     {"Campo": "created_at", "Tipo": "timestamp", "Descricao": "Data/hora de criacao da conversa", "Cobertura": _cov("created_at")},
     {"Campo": "updated_at", "Tipo": "timestamp", "Descricao": "Data/hora da ultima mensagem na conversa", "Cobertura": _cov("updated_at")},

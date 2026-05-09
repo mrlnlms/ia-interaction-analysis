@@ -39,7 +39,7 @@ Isso revela uma propriedade do esquema de categorização: o que parece "mesma �
 A análise a seguir produz duas lentes:
 
 1. **Coocorrência direta** (multi-membership) — par de topics atribuídos ao mesmo chat
-2. **Similaridade de perfil cross-plataforma** — topics que têm a mesma distribuição entre as 10 fontes
+2. **Similaridade de perfil cross-plataforma** — topics que têm a mesma distribuição entre as 10 fontes categorizadas (Grok e Kimi entraram em mai/2026 mas ainda nao tem topics atribuidos — estao **ausentes** do heatmap até serem categorizados em `conversation_topics`)
 
 A segunda lente é o R-mode "clássico" — topics como observações, plataformas como variáveis.
 
@@ -137,15 +137,19 @@ ax.axis('off')
 plt.tight_layout()
 plt.show()
 
-print(f"\nTop 15 pares coocorrentes (multi-membership explícito):")
-print(pairs_df.head(15).to_string(index=False))
+pairs_view = pairs_df.head(15).copy()
+_num_cols_pairs = [c for c in pairs_view.columns if pd.api.types.is_numeric_dtype(pairs_view[c])]
+(pairs_view.style
+    .format({c: "{:,}" for c in _num_cols_pairs})
+    .set_caption("Top 15 pares coocorrentes (multi-membership explícito)")
+    .hide(axis="index"))
 ```
 
 **Leitura**: nodos isolados (sem arestas) = topics que nunca aparecem em multi-membership. Clusters conectados = projetos relacionados via multi-membership formal (ex: Pre-GT → GT Mixed Analysis).
 
 ## Viz 2 — Heatmap de similaridade cross-plataforma (R-mode clássico)
 
-Cada topic tem um **perfil de distribuição entre as 10 plataformas**. Topics com perfis parecidos são "R-mode próximos" — aparecem nas mesmas ferramentas.
+Cada topic tem um **perfil de distribuição entre as 10 plataformas categorizadas** (Grok e Kimi ausentes — sem topics ainda). Topics com perfis parecidos são "R-mode próximos" — aparecem nas mesmas ferramentas.
 
 ```{python}
 #| label: viz2-heatmap-profile

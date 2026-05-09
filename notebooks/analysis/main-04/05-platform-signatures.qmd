@@ -22,7 +22,7 @@ execute:
 
 ## Aviso sobre pressupostos
 
-Como o `framework-analitico.md` antecipa (seção 6.5), chi-quadrado é o teste que **mais sofre** com violação de pressupostos aqui: N real = 10 fontes (não 3.268 conversas), independência não existe (humanos categorizando conversas próprias). O teste **não é inferencial aqui** — é descritivo. A violação dos pressupostos é informação epistemológica (ver fundamentação teórica, seção 4.3).
+Como o `framework-analitico.md` antecipa (seção 6.5), chi-quadrado é o teste que **mais sofre** com violação de pressupostos aqui: N real = 10 fontes categorizadas (não 3.699 conversas), independência não existe (humanos categorizando conversas próprias). Grok (6 convs) e Kimi (9 convs) entraram em mai/2026 e ainda não têm topics em `conversation_topics` — **ausentes** desta análise até categorização. O teste **não é inferencial aqui** — é descritivo. A violação dos pressupostos é informação epistemológica (ver fundamentação teórica, seção 4.3).
 
 ## Setup
 
@@ -136,7 +136,7 @@ g.fig.suptitle('Perfil normalizado por fonte — agrupamento hierárquico das fo
 plt.show()
 ```
 
-**Leitura**: dendrograma à esquerda agrupa as 10 fontes por perfil de uso. Quem fica junto tem perfil parecido.
+**Leitura**: dendrograma à esquerda agrupa as 10 fontes categorizadas por perfil de uso. Quem fica junto tem perfil parecido. Grok e Kimi não aparecem (sem topics em `conversation_topics`).
 
 ## Viz 3 — Distribuição de message_count por fonte (Hipótese 6, macro)
 
@@ -167,8 +167,18 @@ plt.tight_layout()
 plt.show()
 
 # Tabela resumo
-print("\nResumo de message_count por fonte:")
-print(df_plot.groupby('source')['message_count'].agg(['count','mean','median','std','max']).round(1).sort_values('median', ascending=False).to_string())
+resumo_mc = (
+    df_plot.groupby('source')['message_count']
+    .agg(['count','mean','median','std','max'])
+    .round(1)
+    .sort_values('median', ascending=False)
+    .reset_index()
+)
+(resumo_mc.style
+    .format({"count": "{:,}", "mean": "{:,.1f}", "median": "{:,.1f}",
+             "std": "{:,.1f}", "max": "{:,.1f}"})
+    .set_caption("Resumo de message_count por fonte")
+    .hide(axis="index"))
 ```
 
 **Leitura**: plataformas com violino alto e largo = alta variação na profundidade (algumas convs curtas, outras longas). Violino comprimido baixo = convs curtas consistentes. Mediana alta = profundidade típica.

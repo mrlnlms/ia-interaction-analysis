@@ -1,6 +1,6 @@
 # Backlog do Projeto
 
-Estado em 2026-05-04. Pos-cleanup: este projeto eh consumer + analise. Captura, parse e merge canonicos vivem em `~/Desktop/multi-ai-session-data-extractor/`. Serie canonica 00-04 completa em `notebooks/main/`.
+Estado em 2026-05-09 (pos-DVC update do filho 2026-05-07: agent_memories nova, +2 meses de dados). Este projeto eh consumer + analise. Captura, parse e merge canonicos vivem em `~/Desktop/multi-ai-session-data-extractor/`. Serie canonica 00-04 completa em `notebooks/main/` + 00-home como indice (#21 fechado 2026-05-09).
 
 > **Items migrados pro filho** (captura/parse/integração pipeline) foram extraídos pra
 > `~/Desktop/multi-ai-session-data-extractor/docs/research/migration-from-analysis-2026-05-04/2026-05-04-backlog-items-pendentes.md`.
@@ -24,13 +24,14 @@ Indice priorizado de tudo que esta aberto **aqui** (analise, curated, notebooks)
 | 17 | [~] | **Infra (boundary)** | ~~Passo de enrichment pos-merge no filho lendo `data/curated/` daqui~~ — **arquivado pos-split**: filho so faz parsing+merge mecanico, curated eh decisao humana e fica no pai. Se enrichment textual entrar no pipeline, roda aqui (pai), nao atravessa de volta | — | — | — |
 | 19 | [x] | **Serie canonica** | ~~`notebooks/main/02-padronizacao` storyline~~ — feito. Ver `01-padronizacao-storyline.md` | — | — | — |
 | 20 | [x] | **Serie canonica** | ~~`notebooks/main/03-categorizacao` storyline~~ — feito. Ver `02-categorizacao-storyline.md` | — | — | — |
-| 21 | [ ] | **Serie canonica** | `notebooks/main/00-home` — indice narrativo | Baixo | Baixo | — |
+| 21 | [x] | **Serie canonica** | ~~`notebooks/main/00-home` — indice narrativo~~ — feito 2026-05-09. Numeros vivos via DuckDB, por-onde-comecar por intencao, 5 storylines linkados, mermaid colorido por origem, tabela das views unified com agent_memories | — | — | — |
 | 22 | [ ] | **Enrichment algoritmico** | Calibrar threshold episode_id + rodar `validate_episode_window.py` + integrar no pipeline (no filho) | Medio | Medio | — |
 | 23 | [ ] | **Enrichment curado** | topic_id — continuacao de chat por fragmentacao de contexto (comparar pre/pos Claude Code 1M) | Alto | Medio | — |
 | 24 | [ ] | **Enrichment curado** | Consolidar modelo V3 (reclassificar 152 topics como domains) — alternativa ao modelo atual | Alto | Baixo | #4 |
 | 25 | [ ] | **EDA / Analise** | Subagents: padroes de delegacao AI-AI, modelos (opus/haiku/sonnet), nesting, trabalho delegado | Medio | Medio — lente de agentividade | — |
 | 26 | [ ] | **EDA / Analise** | Comparative prompting expandido (incluir CLIs na deteccao) | Medio | Baixo | — |
 | 27 | [ ] | **EDA / Analise** | Cruzamento temporal Archaeologist (2003-2022, 21 anos) + AI (2022-2026) + Qualia (612 commits) | Alto | Alto — achado historico | — |
+| 50 | [ ] | **Categorizacao (Etapa 5)** | Categorizar 15 convs Grok (6) + Kimi (9) em `conversation_topics` + `entity_hierarchy` — sem isso elas ficam ausentes dos main-04 (Q-mode, R-mode, Platform Signatures). Workflow: rodar nb 05-project-enrichment-v2 + nb 15-estrategia-orfas sobre as novas convs | Baixo | Medio — destrava analises com 12 fontes reais | — |
 | 49 | [x] | **Boundary extractor↔analysis** | Fronteira DVC formalizada 2026-05-04. **(a) namespaces**: 2 remotes Drive separados (`ai-interaction-source-dvc` filho / `ai-interaction-analysis-dvc` pai). **(b) reprodutibilidade**: mutable + rev_lock + git history. **(c) smoke test**: `scripts/smoke_test_unified.py` (schema + NOT NULL + VALID_SOURCES + nao-encolhimento). **Bonus**: `docs/unified-schema.md` como contrato anti-drift. Memory: `project_dvc_boundary_extractor_to_analysis` | — | — | — |
 
 **Como atualizar:** ao concluir, marcar `[x]` E mover detalhe pra "Concluido". Ao descobrir item novo, adicionar com `#<proximo numero>`.
@@ -61,7 +62,7 @@ Indice priorizado de tudo que esta aberto **aqui** (analise, curated, notebooks)
 
 ### EDA e qualitizing
 
-- [x] Streamgraph 10 fontes (notebook 14)
+- [x] Streamgraph 12 fontes (notebook 14)
 - [x] EDA cross-plataforma: temporal, comparative prompting (863 pares) (08)
 - [x] 10 padroes analiticos (09)
 - [x] Arqueologia tematica: 14 temas, genealogia 24/mai-3/jun (10)
@@ -152,7 +153,7 @@ Dois tipos de enrichment com arquiteturas diferentes:
 
 ## Pendente — Serie canonica
 
-- [ ] **00-home** — indice narrativo (ajustar quando a serie tomar forma) — #21
+- [x] **00-home** — feito 2026-05-09 (#21). Indice com numeros vivos, 5 storylines, mermaid de origem do dado, agent_memories listada
 - [ ] **05-analise** (opcional) — aprofundamentos. Drafts em `_backup-*` sao IA-gerados, NAO autoridade
 
 ---
@@ -203,21 +204,25 @@ Nao sao tarefas — sao anotacoes de coisas que surgiram no processo e podem vir
 
 ---
 
-## Base atual (2026-05-04, pos-cleanup)
+## Base atual (2026-05-09, pos-DVC update do filho 2026-05-07)
 
-| Metrica | Valor |
-|---|---|
-| Fontes | 13 (10 originais + 3 manual saves) |
-| Conversas (human_ai) | 3.202 |
-| Conversas (ai_ai / subagents) | 1.767 |
-| Total conversas | 4.969 |
-| Total mensagens | 161.307 |
-| Total tool events | 80.627 |
-| Projetos linkados | 130 (82 Claude.ai + 48 ChatGPT) |
-| Periodo | dez/2022 - mar/2026 |
-| Testes (pos-cleanup) | 17 (`tests/test_db.py` + `tests/features/`) |
-| Notebooks data-profile | 18 |
-| Notebooks EDA | 4 (08, 09, 14, 15) |
-| Notebooks qualitizing | 4 (10, 11, 12, 14) |
-| Notebooks main (storyline canonica) | 5 (00, 01, 02, 03, 04) |
-| Parquets curados | 6 (em `data/curated/`) |
+| Metrica | Valor | Delta vs 2026-05-04 |
+|---|---|---|
+| Fontes | 12 | +2 (Grok 09/mai, Kimi 09/mai) |
+| Conversas (human_ai) | 3.676 | +474 |
+| Conversas (ai_ai / subagents) | 4.054 | +2.287 |
+| Total conversas | 7.730 | +2.761 |
+| Total mensagens | 294.347 | +133.040 |
+| Total tool events | 169.184 | +88.557 |
+| Memorias persistentes do agente (`agent_memories`) | 253 | +253 (tabela auxiliar nova 2026-05-07) |
+| Projects linkados (`conversation_projects`) | 36 distintos / 1.876 convs (24 nativos ChatGPT/Claude + 16 path-mapping CC + 6 override) | esquema reconciliado no filho |
+| Periodo | 2022-12-21 → 2026-05-07 | +2 meses |
+| Testes (pos-cleanup) | 17 (`tests/test_db.py` + `tests/features/`) | — |
+| Notebooks main (`.qmd` executavel) | 1 (00-home) | — |
+| Notebooks main (storylines `.md`) | 5 (00-genese, 01-padronizacao, 02-categorizacao, 03-metodologia, 04-analise) | — |
+| Notebooks data-profile | 18 (1 geral + 3 consolidados + 9 por ferramenta + 5 por subconta) | — |
+| Notebooks EDA | 5 (08, 09, 14, 15, **16-agent-memories**) | +1 |
+| Notebooks qualitizing | 5 (10, 11, 12, 13, 14) | — |
+| Notebooks enrichment | 18 | — |
+| Notebooks analysis/main-04 | 5 (P-mode, Q-mode, R-mode, Sequential, Platform Signatures) | — |
+| Parquets curados | 10 (`enriched_projects`, `enriched_accounts`, `enriched_models`, `enriched_modes`, `generated_titles`, `topics_vocabulary`, `conversation_topics`, `entity_hierarchy`, `entity_hierarchy_consolidated`, `chatgpt_voice_candidates`) | +4 |

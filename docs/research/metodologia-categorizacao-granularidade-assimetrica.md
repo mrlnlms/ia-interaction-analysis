@@ -287,7 +287,7 @@ Em uma frase: Marlon passou cinco dias categorizando 3.268 conversas, e o result
 
 A sequência de notebooks (01-15 na pasta enrichment, mais os de EDA, data-profile e qualitizing) sugere um pipeline linear: dados entram de um lado, saem organizados do outro. Mas olhando de cima, o que existe são **camadas de natureza distinta**, não etapas sequenciais de um mesmo processo:
 
-1. **Parsing e merge** — transformação estrutural. Raw JSON de 10 fontes vira schema padronizado em parquet. Operação técnica, sem decisão analítica. Recalculável a qualquer momento.
+1. **Parsing e merge** — transformação estrutural. Raw JSON de 12 fontes vira schema padronizado em parquet. Operação técnica, sem decisão analítica. Recalculável a qualquer momento.
 
 2. **Profiling** — diagnóstico de cobertura. O template dos notebooks 00-13 (data-profile) examina 5 campos que variam entre fontes (title, model, account, mode, project) e mede o que está faltando. Não produz dados novos — mapeia o estado do que chegou.
 

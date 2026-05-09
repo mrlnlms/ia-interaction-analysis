@@ -17,7 +17,7 @@ A categorização não foi linear. Deu várias voltas entre 1/abr e 10/abr (ver 
 ### Etapa 0 — Base inquestionável (plataforma × projeto nativo)
 
 **O que seria**: Sankey simples.
-- Esquerda: 10 fontes
+- Esquerda: 12 fontes
 - Direita: projetos nativos do export (Claude.ai 82, ChatGPT 48, Qwen 0, outras sem conceito de projeto) + categoria "Sem projeto nativo" pros restantes
 
 **Por que importa**: só usa o que o export traz. Sem inferência humana. É o **chão inquestionável** — qualquer análise acima dele precisa declarar o quanto depende da camada interpretada.
@@ -111,11 +111,12 @@ A categorização não foi linear. Deu várias voltas entre 1/abr e 10/abr (ver 
 
 Isso não depende de nenhuma das etapas interpretadas acima. É o que o pipeline entregou após parse + merge + fixes (ver `01-padronizacao-storyline.md`).
 
-- **3.268 conversas human_ai** em 10 fontes, dez/2022 → mar/2026 (~3.3 anos)
-- **ChatGPT**: 36% das conversas, 3.3 anos (pioneira)
-- **Claude Code**: 14% das conversas mas **76% das mensagens** (~394 msgs/conv vs ~14 do ChatGPT)
+- **3.699 conversas human_ai** em 12 fontes, dez/2022 → mai/2026 (~3.4 anos)
+- **ChatGPT**: 32% das conversas, ~3.4 anos (pioneira)
+- **Claude Code**: 28% das conversas mas **44% das mensagens human_ai** (e ~93% se incluir subagents) — a ferramenta com a maior densidade de troca por sessao
 - **3 CLI tools entraram juntas em Fev/2026** — mudança comportamental concentrada num mês
-- **Volume cresce acelerado**: 2023 (404), 2024 (390), 2025 (550), **2026 (666 em 3,5 meses)**
+- **Grok e Kimi entraram em mai/2026** — exploracao recente, ainda com poucas convs (15 no total)
+- **Volume cresce acelerado**: 2023 (406), 2024 (481), 2025 (1.259), **2026 (1.520 em 4,3 meses)**
 
 Qualquer análise que trate **mensagem** como unidade vira análise de Claude Code. As análises a seguir usam **conversa** como unidade pra manter equilíbrio.
 

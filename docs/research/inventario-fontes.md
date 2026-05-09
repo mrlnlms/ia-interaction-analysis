@@ -61,10 +61,11 @@ Nota: campo `language` foi removido do schema (30/mar) — dataset quase todo em
 
 | Campo | Comportamento | Fontes afetadas | Nota |
 |---|---|---|---|
-| `account` | Sempre None | DeepSeek, Qwen, Perplexity | So uma conta por fonte, nunca setado. Se houver segunda conta, precisa ajustar parser |
+| `account` | Sempre None | DeepSeek, Qwen, Perplexity, Grok, Kimi | So uma conta por fonte, nunca setado. Se houver segunda conta, precisa ajustar parser |
 | `mode` | Sempre None | NotebookLM | Nao se aplica (notebooks nao sao chat/search/research) |
 | `model` (msg) | Extraido se disponivel | Claude.ai, Gemini, NotebookLM | Claude.ai extrai `msg.model` (pode ser None no export). Gemini e NotebookLM nao tem campo modelo no export |
 | `model` (conv) | Sempre None | Claude.ai, Gemini, NotebookLM | Export nao inclui modelo |
+| `model` (Kimi) | Proxy via `scenario` | Kimi | Kimi nao expoe `model` por message. Parser usa `scenario` (ex: `SCENARIO_K2D5`) como proxy. Modelos reais (kimi-k2 etc) nao identificaveis no export atual |
 | `content_types` | Varia por parser | Todos | Claude.ai: block types reais. ChatGPT/DeepSeek/Qwen/Gemini: sempre "text". NotebookLM: "text" ou "brief". Perplexity: sempre "text" |
 | Timestamps msg | Thread-level, nao msg-level | Perplexity | Todas as msgs de um thread recebem `last_query_datetime`. Nao confiar pra analise temporal por mensagem |
 
@@ -554,3 +555,108 @@ Notebooks com chat + brief (8/17): o brief (.md gerado pelo NotebookLM) e inseri
 - Guide questions (429 total, auto-geradas)
 - Emoji por notebook (145/147)
 - Conteudo original dos sources (PDFs/URLs uploadados — nao vieram no export)
+
+---
+
+## Grok
+
+- **Localizacao:** `~/Desktop/multi-ai-session-data-extractor/data/raw/Grok/` (capturado pelo filho 09/mai/2026)
+- **Conversas:** 6
+- **Mensagens:** 156
+- **Periodo:** 23/mar/2026 a 09/mai/2026
+- **Modelos:** `grok-3` (5 convs), `grok-4` (1 conv)
+- **Mode:** sempre `chat`
+- **Conta:** unica (account=None — uma conta so, parser nao seta)
+- **URL pattern:** `https://grok.com/c/{conversationId}`
+- **Metodo de export:** captura via filho (rotas conversation-v2 + responses + workspaces). Detalhes do parser em `~/Desktop/multi-ai-session-data-extractor/src/parsers/grok.py`
+
+### Estrutura
+- Envelope JSON por conversa: `conversation_v2.conversation` (meta) + `responses.responses[]` (mensagens) + `response_node` (ordering) + `files`, `share_links`, `workspaces`, `assets`, `tasks`
+- Mensagens: cada `response` tem `responseId`, `sender` (human/assistant), `message`, `model`, `createTime`, mais arrays especificos (`webSearchResults`, `xposts`, `ragResults`, `generatedImageUrls`, `imageAttachments`, `fileAttachments`, `toolResponses`)
+- Timestamps: ISO string ordenavel lexicograficamente
+- Branches: ordering plano em V1 (parser nao detecta forks)
+
+### Metadados extras
+- **Workspaces (projects):** 1 conv linkada a workspace "Profesional RAG". Filho gera `grok_workspace_metadata.parquet` com `preferred_model`, `view_count`, `is_public`, `access_level`, `clone_count`
+- **Tool events:** 62 (61 search + 1 xpost). Categorias: web_search, cited_web_search, xposts, cited_xposts, rag, cited_rag, connector_search, collection_search, product_search, image_gen, tool_response
+- **Content types observados:** text, search, attachment, xpost
+- **Assets:** dir `assets/` com binarios + `assets.json` metadata
+- **Scheduled tasks:** suportado pelo parser (probe retornou vazio)
+- **Settings preservados:** `systemPromptName`, `mediaTypes`, `taskResult` (em `settings_json`)
+
+### Mapeamento pro schema unificado
+| Grok | Schema |
+|---|---|
+| `conversation_v2.conversation.conversationId` | `conversation_id` |
+| `response.sender = "human"` | `role = "user"` |
+| `response.sender = "assistant"` | `role = "assistant"` |
+| `response.model` (ultimo assistant) | `model` (conversation) |
+| `response.message` | `content` |
+| `response.createTime` | `created_at` |
+| Ordem em `responses.responses` (sorted by createTime) | `sequence` |
+| `imageAttachments[].name` + `fileAttachments[].name` + `fileUris` | `attachment_names` |
+| Block types | `content_types` (text, search, xpost, rag, image_gen, attachment, tool) |
+| `workspaces[0]` | `project` (primary workspace name) |
+| `https://grok.com/c/{id}` | `url` |
+
+### Limitacoes / decisoes
+- **Branches nao detectados:** response_node retornaria threads alternativos quando ha forks, mas V1 do parser ignora — todas as msgs vao em branch unico `<conv_id>_main`
+- **Thinking nao exposto:** Grok nao retorna chain-of-thought no schema atual
+- **Workspaces no `conversation_projects`:** parser tagueia (`tagged_by="grok_workspace"`), mas o parquet `conversation_projects.parquet` no unified atual nao traz as entries de Grok ainda — verificar pipeline downstream do filho
+
+### Status do parser
+Completo (`~/Desktop/multi-ai-session-data-extractor/src/parsers/grok.py`). Probe + smoke 2026-05-09. Schema cobre: conversations, messages, tool_events, conversation_projects, workspace_metadata, assets, scheduled_tasks. Aceito como 11a source via commit `906af3c` deste projeto.
+
+---
+
+## Kimi
+
+- **Localizacao:** `~/Desktop/multi-ai-session-data-extractor/data/raw/Kimi/` (capturado pelo filho 09/mai/2026)
+- **Conversas:** 9
+- **Mensagens:** 261
+- **Periodo:** 04/mar/2026 a 07/mai/2026
+- **Modelos:** `SCENARIO_K2D5` (proxy do scenario — modelo real nao identificavel)
+- **Mode:** sempre `chat`
+- **Conta:** unica (account=None — uma conta so, parser nao seta)
+- **URL pattern:** `https://www.kimi.com/chat/{id}`
+- **Metodo de export:** captura via filho. Detalhes do parser em `~/Desktop/multi-ai-session-data-extractor/src/parsers/kimi.py`
+
+### Estrutura
+- Envelope JSON por conversa: `chat` (meta com `id`, `name`, `files[]`, `messageContent`, `lastRequest{options,tools,scenario}`, `createTime`, `updateTime`) + `messages[]`
+- Mensagens: `id`, `parentId`, `role` (user/assistant/system), `status` (MESSAGE_STATUS_COMPLETED/UNSPECIFIED), `scenario`, `blocks[]`, `refs?`, `createTime`, `childrenMessageIds?`
+- Blocks: kind ∈ `text`, `tool`, `file`. Multi-block por mensagem comum (text→tool→text→tool... pra deep search)
+- Refs: `searchChunks[]`, `usedSearchChunks[]` (duplicacao parcial de `block.tool.contents`)
+- Branches: `parentId` cria DAG, mas V1 do parser bota tudo em `<conv_id>_main`
+- Skills: `skills.json` com listas `official` e `installed` (skills funcionam como projects/modos especializados)
+
+### Metadados extras
+- **Skills como projects:** parser gera `kimi_project_metadata.parquet` (1 row por skill instalada — id, name, custom_instruction, categories, source_type)
+- **Tool events:** 82 (49 fetch_urls + 30 web_search + 3 ipython). Tipos: `<tool_name>_call` com `command` (args), `result` (contents), `metadata_json` (toolCallId, result_count)
+- **Content types observados:** text, tool, file (multi-block: ate 14 blocks numa msg de deep search)
+- **Assets:** dir `assets/` com binarios + `assets_manifest.json` (mime, size, relpath, chat_id). Resolvidos em `asset_paths` no parquet de messages
+- **Settings preservados:** `lastRequest.scenario`, `lastRequest.options`, `lastRequest.tools[].type` (em `settings_json`)
+- **Status de mensagem:** `MESSAGE_STATUS_COMPLETED` ou outro vira `finish_reason`
+
+### Mapeamento pro schema unificado
+| Kimi | Schema |
+|---|---|
+| `chat.id` | `conversation_id` |
+| `chat.name` | `title` |
+| `messages[].role` | `role` (direto: user/assistant/system) |
+| `chat.lastRequest.scenario` (ou `message.scenario`) | `model` (proxy) |
+| `blocks[].text.content` (concatenado com `\n\n`) | `content` |
+| `messages[].createTime` | `created_at` |
+| Ordem por createTime | `sequence` |
+| `blocks[].file.name/id` + `chat.files[]` | `attachment_names` + `asset_paths` |
+| `blocks[]` kinds | `content_types` (text, tool, file) |
+| `_scenario_to_mode(scenario)` | `mode` (chat/search/research) |
+| `https://www.kimi.com/chat/{id}` | `url` |
+
+### Limitacoes / decisoes
+- **Modelo nao identificavel:** Kimi nao expoe campo `model` por mensagem. Parser usa `scenario` como proxy (sempre `SCENARIO_K2D5` no smoke atual). Modelo real (kimi-k2, etc) nao recuperavel
+- **Branches V1:** todas as msgs em `<conv_id>_main` ate observarmos forks empiricamente (DAG via parentId existe mas nao e processado)
+- **Thinking nao exposto:** Kimi nao retorna chain-of-thought no schema atual
+- **Skills no `conversation_projects`:** parser gera metadata mas nao linka conversas a skills (nao ha campo `skill_id` em `chat`)
+
+### Status do parser
+Completo (`~/Desktop/multi-ai-session-data-extractor/src/parsers/kimi.py`). Probe 2026-05-09. Schema cobre: conversations, messages, tool_events, branches, project_metadata (skills), assets. Aceito como 12a source via commit `1972801` deste projeto.

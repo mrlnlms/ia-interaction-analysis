@@ -70,7 +70,7 @@ Os storylines sao validos na medida em que:
 
 ### 3.3 Para a relacao com a literatura
 
-A maioria dos estudos autoetnograficos de uso de AI analisa uma sessao isolada, um periodo curto (3-4 semanas), uma plataforma. Este projeto produz narrativa de ~3.3 anos cruzando 10 plataformas, reconstruida a partir de dados pre-existentes recuperados programaticamente.
+A maioria dos estudos autoetnograficos de uso de AI analisa uma sessao isolada, um periodo curto (3-4 semanas), uma plataforma. Este projeto produz narrativa de ~3.4 anos cruzando 12 plataformas, reconstruida a partir de dados pre-existentes recuperados programaticamente.
 
 O review de Kaltenhauser, Stefanidi & Schoning (CHI 2024, 31 papers) nao cobre esse formato de reconstrucao. Os storylines sao a materializacao do gap — nao apenas identificam o gap, ocupam ele.
 

@@ -3,7 +3,7 @@ title: "Overview — Streamgraph de atividade (todas as fontes)"
 format: html
 ---
 
-Versao atualizada do notebook 00, usando dados do unified (10 fontes, incluindo CLIs).
+Versao atualizada do notebook 00, usando dados do unified (12 fontes, incluindo CLIs).
 
 ```{python}
 import sys
@@ -15,30 +15,15 @@ import matplotlib.dates as mdates
 import numpy as np
 from pathlib import Path
 
+from src.notebook_config import COLORS as _COLORS_BY_KEY, LABELS
+
 conversations = pd.read_parquet("../../data/unified/conversations.parquet")
 
 # Filtrar human_ai pra nao distorcer com subagents
 convs = conversations[conversations["interaction_type"] == "human_ai"].copy()
 
-COLORS = {
-    "Claude.ai": "#7C3AED",      # roxo
-    "Claude Code": "#C084FC",     # lilas claro
-    "ChatGPT": "#10a37f",         # verde
-    "Qwen": "#EAB308",            # amarelo
-    "DeepSeek": "#2563EB",        # azul
-    "Perplexity": "#DC2626",      # vermelho
-    "Gemini": "#0EA5E9",          # ciano
-    "NotebookLM": "#F97316",      # laranja
-    "Codex": "#1E3A5F",           # azul escuro/navy
-    "Gemini CLI": "#BE185D",      # rosa escuro
-}
-
-LABELS = {
-    "claude_ai": "Claude.ai", "chatgpt": "ChatGPT", "qwen": "Qwen",
-    "deepseek": "DeepSeek", "perplexity": "Perplexity", "gemini": "Gemini",
-    "notebooklm": "NotebookLM", "claude_code": "Claude Code",
-    "codex": "Codex", "gemini_cli": "Gemini CLI",
-}
+# Re-keiar COLORS por label (este notebook agrega por source_label)
+COLORS = {label: _COLORS_BY_KEY[key] for key, label in LABELS.items()}
 
 convs = convs.dropna(subset=["created_at"])
 convs["source_label"] = convs["source"].map(LABELS)
@@ -47,10 +32,24 @@ convs["week"] = convs["created_at"].dt.to_period("W").apply(lambda p: p.start_ti
 plt.rcParams["figure.dpi"] = 120
 plt.rcParams["figure.facecolor"] = "white"
 
-print(f"Total: {len(convs)} conversas (human_ai)")
-print(f"Periodo: {convs['created_at'].min().date()} a {convs['created_at'].max().date()}")
-print(f"\nPor fonte:")
-print(convs["source_label"].value_counts().to_string())
+resumo = (
+    convs.groupby("source_label")
+    .agg(
+        conversas=("conversation_id", "nunique"),
+        primeira=("created_at", lambda s: s.min().date()),
+        ultima=("created_at", lambda s: s.max().date()),
+    )
+    .sort_values("conversas", ascending=False)
+    .reset_index()
+)
+periodo = (convs["created_at"].min().date(), convs["created_at"].max().date())
+
+(resumo.style
+    .format({"conversas": "{:,}"})
+    .set_caption(
+        f"Total: {len(convs):,} conversas (human_ai) — período {periodo[0]} a {periodo[1]}"
+    )
+    .hide(axis="index"))
 ```
 
 # 1. Streamgraph — todas as fontes

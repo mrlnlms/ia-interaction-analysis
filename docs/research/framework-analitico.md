@@ -19,11 +19,13 @@ Esses documentos sao insumo conceitual deste projeto, apesar de fisicamente pert
 
 O dataset do AI Interaction Analysis, apos categorizacao (ver `02-categorizacao-storyline.md`), tem:
 
-- **3.268 conversas human_ai** categorizadas em **hierarquia de 4 niveis** (project_group → entity → sub → sub_sub)
+- **3.699 conversas human_ai** categorizadas em **hierarquia de 4 niveis** (project_group → entity → sub → sub_sub)
 - **152 topics primarios + 1.525 secondaries** em vocabulario unificado (`topics_vocabulary.parquet`, `conversation_topics.parquet`)
 - **~39 project_groups** cross-plataforma (`enriched_projects.parquet`)
 - **entidades/sub/sub_sub** em `entity_hierarchy.parquet`
-- **10 fontes** (7 web + 3 CLI) × **~3.3 anos** (dez/2022 — mar/2026) × **N=1**
+- **12 fontes** (9 web + 3 CLI) × **~3.4 anos** (dez/2022 — mai/2026) × **N=1**
+
+> **Nota:** Grok e Kimi entraram no canon em mai/2026 com poucas conversas (15 no total). Aparecem nas analises Q-mode/cluster mas como pontos perifericos com baixa massa estatistica — possivelmente outliers nos dendrogramas ate ganharem volume. Categorizacao da hierarquia (entity_hierarchy) **ainda nao cobre** Grok/Kimi (3.067 convs categorizadas pre-update); analises que dependem de entity_hierarchy excluem essas duas fontes ate re-categorizacao.
 
 E exatamente uma *"matriz retangular onde humanos categorizaram registros"*, caso em que a taxonomia epistemologica se aplica. Categorizar o proprio dataset reproduziu exatamente a estrutura que a taxonomia descreve teoricamente.
 
@@ -55,7 +57,7 @@ Mapeamento dos 6 modos aos dados disponiveis:
 | Modo | Aplicacao concreta no dataset | O que revela |
 |---|---|---|
 | **R** | ACM / MDS / cluster dos **152 topics** — quais coocorrem, como se organizam no espaco semantico | Estrutura do universo intelectual do pesquisador (espelho produtivo — ver secao 5) |
-| **Q** | Cluster / ACM das **10 fontes** por perfil de topics | Uso especializado vs. fungivel das plataformas (mais janela — affordances reais diferentes) |
+| **Q** | Cluster / ACM das **12 fontes** por perfil de topics | Uso especializado vs. fungivel das plataformas (mais janela — affordances reais diferentes) |
 | **P** | MDS dos topics em **periodos** (2023, 2024, 2025, 2026) — como o espaco muda | Evolucao intelectual documentada (autoetnografia quantitizada) |
 | **O** | Trajetoria de cada plataforma ao longo do tempo — meses como unidade | Convergencia (usa tudo pra tudo) ou divergencia (cada uma especializa) |
 | **T** | Agrupamento de **meses** por perfil de topics | Ciclos, sazonalidade intelectual, periodos de hiperfoco |
@@ -65,8 +67,8 @@ Mapeamento dos 6 modos aos dados disponiveis:
 
 Cattell originalmente desenhou os modos para estudos com N multiplo. Com N=1 (um unico sujeito), os modos **R, Q, T** precisam de adaptacao:
 
-- **R-mode** funciona sem problema (topics como variaveis, conversas como unidades de observacao, N real = 3.268 conversas).
-- **Q-mode** funciona se "pessoas" for reinterpretado como **plataformas** (N = 10 fontes). E exatamente o que Knorr-Cetina chama de "deslocamento da unidade de analise" — transpor o modo pra objetos que compartilham a mesma estrutura de dado.
+- **R-mode** funciona sem problema (topics como variaveis, conversas como unidades de observacao, N real = 3.699 conversas — 3.067 se filtrar pelas convs com entity_hierarchy preenchido).
+- **Q-mode** funciona se "pessoas" for reinterpretado como **plataformas** (N = 12 fontes). E exatamente o que Knorr-Cetina chama de "deslocamento da unidade de analise" — transpor o modo pra objetos que compartilham a mesma estrutura de dado.
 - **T-mode** e limitado — exige multiplas pessoas se mover juntas no tempo, o que nao se aplica. Adaptado: multiplas **plataformas** se movem juntas no tempo.
 
 P, O, S operam naturalmente em N=1.
@@ -158,7 +160,7 @@ Testaria a hipotese de genealogia intelectual via dado quantitizado.
 ### 6.5 Chi-quadrado Q-mode
 *Fonte × topic_type — Claude Code tem mais "dev"? ChatGPT mais "exploring-ideas"? Claude.ai mais "research-analysis-discussions"?*
 
-Cuidado: N real aqui e **10 fontes**, nao 3.268 conversas. Pressupostos de chi-quadrado quebram com N = 10. A violacao e informacao (ver secao 5 do CONCEPTUAL-SYNTHESIS).
+Cuidado: N real aqui e **12 fontes**, nao 3.699 conversas. Pressupostos de chi-quadrado quebram com N = 12 (e em particular Grok=6 / Kimi=9 quebram a regra de "expected count >= 5" em quase toda celula). A violacao e informacao (ver secao 5 do CONCEPTUAL-SYNTHESIS).
 
 ### 6.6 Frequencia descritiva
 *Distribuicao de message_count por fonte × topic — existem perfis de profundidade diferentes?*

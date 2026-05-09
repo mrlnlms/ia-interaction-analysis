@@ -11,6 +11,8 @@ COLORS = {
     "claude_code": "#C084FC",
     "codex": "#1E40AF",
     "gemini_cli": "#BE185D",
+    "grok": "#18181B",
+    "kimi": "#6366F1",
 }
 
 LABELS = {
@@ -24,6 +26,8 @@ LABELS = {
     "claude_code": "Claude Code",
     "codex": "Codex",
     "gemini_cli": "Gemini CLI",
+    "grok": "Grok",
+    "kimi": "Kimi",
 }
 
 TYPES = {
@@ -37,6 +41,8 @@ TYPES = {
     "claude_code": "cli",
     "codex": "cli",
     "gemini_cli": "cli",
+    "grok": "web-chat",
+    "kimi": "web-chat",
 }
 
 WEB_CHAT_SOURCES = [k for k, v in TYPES.items() if v == "web-chat"]

@@ -1,8 +1,8 @@
 # AI Interaction Analysis
 
-Estudo longitudinal N=1 da interacao entre um usuario e multiplas plataformas de inteligencia artificial ao longo de ~3.3 anos (dez/2022 — mar/2026).
+Estudo longitudinal N=1 da interacao entre um usuario e multiplas plataformas de inteligencia artificial ao longo de ~3.4 anos (dez/2022 — mai/2026).
 
-Combina tecnicas de data science (DuckDB, NLP, EDA) com fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia para analisar ~161k mensagens em 13 fontes.
+Combina tecnicas de data science (DuckDB, NLP, EDA) com fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia para analisar ~297k mensagens em 12 fontes canonicas + manual saves resgatados.
 
 > **Captura, parse e merge canonicos vivem em projeto separado** desde 2026-04-27: `~/Desktop/multi-ai-session-data-extractor/` (potencialmente opensource).
 > Aqui ficou apenas a parte de **analise**: enrichment curado, notebooks de pesquisa, fundamentacao teorica.
@@ -14,42 +14,41 @@ Combina tecnicas de data science (DuckDB, NLP, EDA) com fundamentacao teorica em
 
 | Fonte | Conversas | Mensagens | Periodo |
 |---|---|---|---|
-| ChatGPT | 1.167 | 16.918 | dez/2022 — mar/2026 |
-| Claude.ai | 996 | 25.035 | nov/2024 — mar/2026 |
-| Qwen | 108 | 1.426 | fev/2025 — mar/2026 |
-| DeepSeek | 78 | 516 | jan/2025 — mar/2026 |
-| Perplexity | 78 | 340 | ago/2024 — mar/2026 |
-| Gemini | 80 | 674 | out/2024 — mar/2026 |
-| NotebookLM | 149 | 114 | jun/2024 — mar/2026 |
+| ChatGPT | 1.192 | 14.277 | dez/2022 — mai/2026 |
+| Claude.ai | 837 | 24.510 | nov/2024 — mai/2026 |
+| NotebookLM | 154 | 171 | nov/2023 — mai/2026 |
+| Qwen | 116 | 1.817 | fev/2025 — mai/2026 |
+| Gemini | 82 | 564 | out/2024 — mai/2026 |
+| DeepSeek | 79 | 722 | jan/2025 — abr/2026 |
+| Perplexity | 78 | 334 | ago/2024 — mai/2026 |
+| Kimi | 9 | 261 | mar/2026 — mai/2026 |
+| Grok | 6 | 156 | mar/2026 — mai/2026 |
 
 ### Ferramentas CLI (interacao humano-AI + AI-AI)
 
 | Fonte | Sessoes human-AI | Sessoes AI-AI | Mensagens | Tool Events | Periodo |
 |---|---|---|---|---|---|
-| Claude Code | 404 | 1.767 | 122.153 | 80.796 | fev — mar/2026 |
-| Codex | 104 | — | 2.407 | 5.889 | fev — mar/2026 |
-| Gemini CLI | 11 | — | 182 | 86 | mar/2026 |
+| Claude Code | 1.020 | 4.059 | 276.019 | 141.144 | jan — mai/2026 |
+| Codex | 113 | — | 2.644 | 6.154 | fev — mai/2026 |
+| Gemini CLI | 13 | — | 205 | 95 | fev — mai/2026 |
 
 ### Manual saves (conversas resgatadas do filesystem)
 
-| Formato | Arquivos | Periodo |
-|---|---|---|
-| Clippings Obsidian (MD+YAML) | 21 | mai — nov/2025 |
-| Copypaste web (TXT bruto) | 5 | dez/2025 |
-| Terminal Claude Code (TXT) | 3 | fev/2026 |
+Absorvidos nas sources canonicas correspondentes (clippings Obsidian → claude_ai, copypaste web → ChatGPT/Claude.ai, terminal Claude Code → claude_code). Detalhes em `docs/research/filesystem-chat-inputs-registry.md`.
 
 ### Totais
 
 | Metrica | Valor |
 |---|---|
-| Fontes | 13 (10 originais + 3 manual saves) |
-| Conversas (human-AI) | 3.202 |
-| Conversas (AI-AI / subagents) | 1.767 |
-| Total conversas | 4.969 |
-| Total mensagens | 161.307 |
-| Total tool events | 80.627 |
-| Projetos linkados | 130 (82 Claude.ai + 48 ChatGPT) |
-| Periodo | dez/2022 — mar/2026 |
+| Fontes canonicas | 12 (VALID_SOURCES) |
+| Conversas (human-AI) | 3.699 |
+| Conversas (AI-AI / subagents) | 4.054 |
+| Total conversas | 7.762 |
+| Total mensagens | 297.302 |
+| Total tool events | 170.472 |
+| Projetos linkados | 36 distintos / 1.876 convs |
+| Memorias persistentes do agente (`agent_memories`) | 253 |
+| Periodo | dez/2022 — mai/2026 |
 
 ## Stack
 

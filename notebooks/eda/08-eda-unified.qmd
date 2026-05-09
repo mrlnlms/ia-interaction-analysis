@@ -12,30 +12,11 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import numpy as np
 from pathlib import Path
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
+from src.notebook_config import COLORS, LABELS
 
 db = DuckDBManager(Path("../../data/unified"))
-
-# Cores por plataforma
-COLORS = {
-    "claude_ai": "#7C3AED",
-    "chatgpt": "#10a37f",
-    "qwen": "#EAB308",
-    "deepseek": "#2563EB",
-    "perplexity": "#DC2626",
-    "gemini": "#0EA5E9",
-    "notebooklm": "#F59E0B",
-}
-
-LABELS = {
-    "claude_ai": "Claude.ai",
-    "chatgpt": "ChatGPT",
-    "qwen": "Qwen",
-    "deepseek": "DeepSeek",
-    "perplexity": "Perplexity",
-    "gemini": "Gemini",
-    "notebooklm": "NotebookLM",
-}
 
 plt.rcParams["figure.dpi"] = 120
 plt.rcParams["figure.facecolor"] = "white"
@@ -61,13 +42,20 @@ overview = db.query("""
     ORDER BY mensagens DESC
 """)
 overview["fonte"] = overview["source"].map(LABELS)
-overview[["fonte", "conversas", "mensagens", "primeira", "ultima"]]
+view = overview[["fonte", "conversas", "mensagens", "primeira", "ultima"]]
+(view.style
+    .format({"conversas": "{:,}", "mensagens": "{:,}"})
+    .set_caption("Visão geral por fonte")
+    .hide(axis="index"))
 ```
 
 ```{python}
 totals = db.query("SELECT COUNT(*) as convs FROM conversations")
 totals_m = db.query("SELECT COUNT(*) as msgs FROM messages")
-print(f"Total: {totals.iloc[0]['convs']} conversas, {totals_m.iloc[0]['msgs']} mensagens")
+Markdown(
+    f"**Total:** {totals.iloc[0]['convs']:,} conversas, "
+    f"{totals_m.iloc[0]['msgs']:,} mensagens"
+)
 ```
 
 ## Streamgraph — conversas por semana
@@ -187,7 +175,11 @@ plt.show()
 stats = conv_sizes.groupby("source")["msg_count"].describe()[["mean", "50%", "min", "max"]]
 stats.columns = ["media", "mediana", "min", "max"]
 stats.index = stats.index.map(LABELS)
-stats.sort_values("media", ascending=False).round(1)
+stats = stats.sort_values("media", ascending=False).reset_index().rename(columns={"source": "fonte"})
+(stats.style
+    .format({"media": "{:,.1f}", "mediana": "{:,.1f}", "min": "{:,.0f}", "max": "{:,.0f}"})
+    .set_caption("Tamanho de conversa: estatísticas por fonte")
+    .hide(axis="index"))
 ```
 
 ## Ratio user vs assistant
@@ -203,7 +195,11 @@ roles = db.query("""
 role_pivot = roles.pivot(index="source", columns="role", values="n").fillna(0)
 role_pivot["ratio"] = role_pivot["assistant"] / role_pivot["user"]
 role_pivot.index = role_pivot.index.map(LABELS)
-role_pivot.sort_values("ratio", ascending=False)[["user", "assistant", "ratio"]].round(2)
+role_view = role_pivot.sort_values("ratio", ascending=False)[["user", "assistant", "ratio"]].reset_index().rename(columns={"source": "fonte"})
+(role_view.style
+    .format({"user": "{:,.0f}", "assistant": "{:,.0f}", "ratio": "{:.2f}"})
+    .set_caption("Ratio user vs assistant por fonte")
+    .hide(axis="index"))
 ```
 
 # 3. Temporal
@@ -302,7 +298,11 @@ modes = db.query("""
     ORDER BY n DESC
 """)
 modes["fonte"] = modes["source"].map(LABELS)
-modes[["fonte", "mode", "n"]]
+modes_view = modes[["fonte", "mode", "n"]]
+(modes_view.style
+    .format({"n": "{:,}"})
+    .set_caption("Modes de interação por fonte")
+    .hide(axis="index"))
 ```
 
 ## Thinking (chain-of-thought)
@@ -320,7 +320,11 @@ thinking = db.query("""
     ORDER BY pct DESC
 """)
 thinking["fonte"] = thinking["source"].map(LABELS)
-thinking[["fonte", "total", "com_thinking", "pct"]]
+thinking_view = thinking[["fonte", "total", "com_thinking", "pct"]]
+(thinking_view.style
+    .format({"total": "{:,}", "com_thinking": "{:,}", "pct": "{:.1f}%"})
+    .set_caption("Thinking (chain-of-thought) por fonte")
+    .hide(axis="index"))
 ```
 
 ## Tool results
@@ -338,7 +342,11 @@ tools = db.query("""
     ORDER BY pct DESC
 """)
 tools["fonte"] = tools["source"].map(LABELS)
-tools[["fonte", "total", "com_tool", "pct"]]
+tools_view = tools[["fonte", "total", "com_tool", "pct"]]
+(tools_view.style
+    .format({"total": "{:,}", "com_tool": "{:,}", "pct": "{:.1f}%"})
+    .set_caption("Tool results por fonte")
+    .hide(axis="index"))
 ```
 
 ## Content types
@@ -352,7 +360,10 @@ ct = db.query("""
     ORDER BY n DESC
     LIMIT 15
 """)
-ct
+(ct.style
+    .format({"n": "{:,}"})
+    .set_caption("Top 15 content_types")
+    .hide(axis="index"))
 ```
 
 ## Attachments
@@ -369,7 +380,11 @@ attach = db.query("""
     ORDER BY pct DESC
 """)
 attach["fonte"] = attach["source"].map(LABELS)
-attach[["fonte", "total", "com_anexo", "pct"]]
+attach_view = attach[["fonte", "total", "com_anexo", "pct"]]
+(attach_view.style
+    .format({"total": "{:,}", "com_anexo": "{:,}", "pct": "{:.1f}%"})
+    .set_caption("Attachments por fonte")
+    .hide(axis="index"))
 ```
 
 # 5. Comparative Prompting — mesmo prompt em multiplas plataformas
@@ -394,8 +409,10 @@ user_msgs = db.query("""
 user_msgs = user_msgs.dropna(subset=["created_at"])
 user_msgs["day"] = user_msgs["created_at"].dt.date
 
-print(f"Mensagens de user com >20 chars: {len(user_msgs)}")
-print(f"Dias unicos: {user_msgs['day'].nunique()}")
+Markdown(
+    f"**Mensagens de user com >20 chars:** {len(user_msgs):,}  \n"
+    f"**Dias únicos:** {user_msgs['day'].nunique():,}"
+)
 ```
 
 ```{python}
@@ -408,7 +425,7 @@ multi_source_days = (
 multi_source_days.columns = ["day", "n_sources"]
 multi_source_days = multi_source_days[multi_source_days["n_sources"] >= 2]
 
-print(f"Dias com mensagens em 2+ plataformas: {len(multi_source_days)}")
+Markdown(f"**Dias com mensagens em 2+ plataformas:** {len(multi_source_days):,}")
 ```
 
 ```{python}
@@ -448,18 +465,28 @@ for day in sorted(target_days):
                     })
 
 matches_df = pd.DataFrame(matches)
-print(f"Pares com similaridade >= {SIMILARITY_THRESHOLD}%: {len(matches_df)}")
+Markdown(f"**Pares com similaridade >= {SIMILARITY_THRESHOLD}%:** {len(matches_df):,}")
 ```
 
 ```{python}
 if len(matches_df) > 0:
-    print(f"\n=== Distribuicao de scores ===")
-    print(matches_df["score"].describe().round(1))
-    print(f"\n=== Pares por combinacao de plataformas ===")
+    desc = (matches_df["score"].describe().round(1)
+            .rename_axis("estatística").reset_index(name="score"))
+    display(
+        desc.style
+        .format({"score": "{:,.1f}"})
+        .set_caption("Distribuição de scores")
+        .hide(axis="index")
+    )
+
     pair_counts = matches_df.groupby(["source_a", "source_b"]).size().reset_index(name="n")
     pair_counts["source_a"] = pair_counts["source_a"].map(LABELS)
     pair_counts["source_b"] = pair_counts["source_b"].map(LABELS)
-    print(pair_counts.sort_values("n", ascending=False).to_string(index=False))
+    pair_counts = pair_counts.sort_values("n", ascending=False)
+    (pair_counts.style
+        .format({"n": "{:,}"})
+        .set_caption("Pares por combinação de plataformas")
+        .hide(axis="index"))
 ```
 
 ```{python}
@@ -521,10 +548,16 @@ if len(matches_df) > 0:
     episodes_df = pd.DataFrame(episodes)
     episodes_df["day"] = pd.to_datetime(episodes_df["day"])
 
-    print(f"Total de episodios de comparative prompting: {len(episodes_df)}")
-    print(f"Media de plataformas por episodio: {episodes_df['n_platforms'].mean():.1f}")
-    print(f"\n=== Distribuicao de plataformas por episodio ===")
-    print(episodes_df["n_platforms"].value_counts().sort_index().to_string())
+    display(Markdown(
+        f"**Total de episódios de comparative prompting:** {len(episodes_df):,}  \n"
+        f"**Média de plataformas por episódio:** {episodes_df['n_platforms'].mean():.1f}"
+    ))
+    plat_dist = (episodes_df["n_platforms"].value_counts().sort_index()
+                 .rename_axis("n_plataformas").reset_index(name="n_episodios"))
+    (plat_dist.style
+        .format({"n_plataformas": "{:,}", "n_episodios": "{:,}"})
+        .set_caption("Distribuição de plataformas por episódio")
+        .hide(axis="index"))
 ```
 
 ```{python}
@@ -559,22 +592,37 @@ if len(matches_df) > 0:
 
 ```{python}
 if len(matches_df) > 0:
-    # Exemplos de episodios com mais plataformas
-    top_episodes = episodes_df.nlargest(10, "n_platforms")
-    print("=== Top 10 episodios com mais plataformas ===\n")
-    for _, ep in top_episodes.iterrows():
-        print(f"  {ep['day'].date()} | {ep['n_platforms']} plataformas | {ep['platforms']}")
-        print(f"    \"{ep['content_preview']}...\"\n")
+    import html as _html
+
+    def _wrap_preview(txt):
+        safe = _html.escape(str(txt))
+        return (
+            f'<pre style="white-space:pre-wrap; max-width:560px; '
+            f'font-size:0.82em; margin:0; font-family:ui-monospace,monospace;">{safe}</pre>'
+        )
+
+    top_episodes = episodes_df.nlargest(10, "n_platforms").copy()
+    top_episodes["data"] = top_episodes["day"].dt.strftime("%Y-%m-%d")
+    top_episodes["preview"] = top_episodes["content_preview"].map(_wrap_preview)
+    top_view = top_episodes[["data", "n_platforms", "platforms", "preview"]]
+    (top_view.style
+        .format({"n_platforms": "{:,}"}, escape=None)
+        .set_caption("Top 10 episódios com mais plataformas")
+        .hide(axis="index"))
 ```
 
 ## Top 10 episodios com mais plataformas
 
 ```{python}
 if len(matches_df) > 0:
-    top_ep = episodes_df.nlargest(10, "n_platforms").reset_index(drop=True)
-    for _, ep in top_ep.iterrows():
-        print(f"\n--- {ep['day'].date()} | {ep['n_platforms']} plataformas: {ep['platforms']} ---")
-        print(f"  \"{ep['content_preview']}...\"")
+    top_ep = episodes_df.nlargest(10, "n_platforms").reset_index(drop=True).copy()
+    top_ep["data"] = top_ep["day"].dt.strftime("%Y-%m-%d")
+    top_ep["preview"] = top_ep["content_preview"].map(_wrap_preview)
+    top_ep_view = top_ep[["data", "n_platforms", "platforms", "preview"]]
+    (top_ep_view.style
+        .format({"n_platforms": "{:,}"}, escape=None)
+        .set_caption("Top 10 episódios com mais plataformas (lista detalhada)")
+        .hide(axis="index"))
 ```
 
 # 6. Pesquisa profunda (deep research)
@@ -590,16 +638,32 @@ deep = db.query("""
     ORDER BY c.created_at
 """)
 deep["fonte"] = deep["source"].map(LABELS)
-print(f"Total de conversas com pesquisa profunda: {len(deep)}")
-print(f"\nPor modo:")
-print(deep["mode"].value_counts().to_string())
-print(f"\nPor plataforma:")
-print(deep["fonte"].value_counts().to_string())
+display(Markdown(f"**Total de conversas com pesquisa profunda:** {len(deep):,}"))
+
+mode_counts = (deep["mode"].value_counts()
+               .rename_axis("mode").reset_index(name="n"))
+display(
+    mode_counts.style
+    .format({"n": "{:,}"})
+    .set_caption("Pesquisa profunda por modo")
+    .hide(axis="index")
+)
+
+fonte_counts = (deep["fonte"].value_counts()
+                .rename_axis("fonte").reset_index(name="n"))
+(fonte_counts.style
+    .format({"n": "{:,}"})
+    .set_caption("Pesquisa profunda por plataforma")
+    .hide(axis="index"))
 ```
 
 ```{python}
 # Listagem completa
-deep[["fonte", "mode", "title", "created_at", "message_count"]].sort_values("created_at")
+listing = deep[["fonte", "mode", "title", "created_at", "message_count"]].sort_values("created_at")
+(listing.style
+    .format({"message_count": "{:,}"})
+    .set_caption("Listagem completa — pesquisa profunda")
+    .hide(axis="index"))
 ```
 
 ```{python}

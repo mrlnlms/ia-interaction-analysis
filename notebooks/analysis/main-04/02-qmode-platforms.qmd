@@ -16,7 +16,7 @@ execute:
 
 > *"Gemini e Qwen ficam juntas (ambas exploratórias, pouco uso cotidiano)? Claude.ai e ChatGPT separadas (usos distintos apesar de ambas serem chat de uso intenso)? Claude Code forma cluster próprio (dev tool distinto de chat)?"*
 
-Hipótese 2 do `framework-analitico.md`. Q-mode com N=10 (plataformas). Tendência teórica: **mais janela que espelho**, porque as affordances de cada plataforma são independentes do pesquisador.
+Hipótese 2 do `framework-analitico.md`. Q-mode com **N=10 plataformas categorizadas** (Grok e Kimi entraram em mai/2026 mas ainda não têm topics em `conversation_topics.parquet` — estão **ausentes** dos clusters/dendrogramas/MDS abaixo até serem categorizados). Tendência teórica: **mais janela que espelho**, porque as affordances de cada plataforma são independentes do pesquisador.
 
 ## Setup
 
@@ -120,7 +120,7 @@ plt.show()
 
 ## Viz 3 — MDS das plataformas no espaço dos topics
 
-Projeção 2D das 10 plataformas. Distâncias visuais aproximam distâncias cosine.
+Projeção 2D das 10 plataformas categorizadas em `conversation_topics`. Distâncias visuais aproximam distâncias cosine. Grok e Kimi (15 convs ao todo, ainda sem topics) estão ausentes do MDS — entram quando forem categorizadas.
 
 ```{python}
 #| label: viz3-mds
@@ -179,7 +179,11 @@ plt.show()
 ```{python}
 #| label: dist-matrix
 dist_df = pd.DataFrame(dist_matrix, index=labels, columns=labels)
-print(dist_df.round(3).to_string())
+dist_view = dist_df.round(3).reset_index().rename(columns={"index": "plataforma"})
+(dist_view.style
+    .format({c: "{:,.3f}" for c in dist_view.columns if c != "plataforma"})
+    .set_caption("Matriz de distâncias entre plataformas (cosine)")
+    .hide(axis="index"))
 ```
 
 ## Insights preliminares

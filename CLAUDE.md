@@ -22,7 +22,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Estudo longitudinal N=1 de interacao humano-AI (~192k mensagens, dez/2022-mar/2026). 10 fontes (Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM, Claude Code, Codex, Gemini CLI) padronizadas em parquet e consultadas via DuckDB. Analises em Quarto (.qmd) no Positron. Fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia.
+Estudo longitudinal N=1 de interacao humano-AI (~294k mensagens, dez/2022-mai/2026). 12 fontes (Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM, Grok, Kimi, Claude Code, Codex, Gemini CLI) padronizadas em parquet e consultadas via DuckDB. Analises em Quarto (.qmd) no Positron. Fundamentacao teorica em Conversation Analysis, Human-AI Interaction e autoethnografia.
 
 ## Commands
 
@@ -77,11 +77,11 @@ Filho (~/Desktop/multi-ai-session-data-extractor/) ─DVC import (frozen)─→ 
 
 ## Data Sources (snapshot do unified)
 
-10 fontes, ~294k msgs, dez/2022-mai/2026. Detalhes (excecoes, mapeamentos, ZIPs, recortes) em `docs/research/inventario-fontes.md`.
+12 fontes, ~294k msgs, dez/2022-mai/2026. Detalhes (excecoes, mapeamentos, ZIPs, recortes) em `docs/research/inventario-fontes.md`.
 
 | Fase | Fontes | Tipo |
 |---|---|---|
-| 1 | Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM | web (chat + RAG) |
+| 1 | Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM, Grok, Kimi | web (chat + RAG) |
 | 2 | Claude Code, Codex, Gemini CLI | CLI |
 | 3 | Manual saves (clippings Obsidian, copypaste-web, terminal CC) | filesystem |
 
@@ -134,8 +134,9 @@ Notebooks que substituem progressivamente docs estaticos. Narrativa autoetnograf
 |---|---|---|
 | 08 | eda-unified | EDA cross-plataforma: streamgraph, temporal, 863 pares comparative prompting |
 | 09 | eda-patterns | 10 padroes analiticos |
-| 14 | overview-streamgraph | Streamgraph 10 fontes, human_ai vs ai_ai |
+| 14 | overview-streamgraph | Streamgraph 12 fontes, human_ai vs ai_ai |
 | 15 | projetos-cross-plataforma | Cross-plataforma project_group |
+| 16 | agent-memories | EDA exploratorio das memorias persistentes do agente (claude_code, 253 rows, 19 projetos, 6 kinds) |
 
 ### Qualitizing (notebooks/qualitizing/)
 
@@ -148,15 +149,15 @@ Notebooks que substituem progressivamente docs estaticos. Narrativa autoetnograf
 
 ### Data-profile (data-profile/)
 
-18 notebooks com template padronizado (`_template.qmd`, 15 secoes). Tipos: web-chat, web-rag (NotebookLM), cli. Modulo compartilhado: `src/notebook_config.py`.
+20 notebooks com template padronizado (`_template.qmd`, 15 secoes). Tipos: web-chat, web-rag (NotebookLM), cli. Modulo compartilhado: `src/notebook_config.py`.
 
 | # | Notebook | Conteudo |
 |---|---|---|
-| 00 | consolidado-geral | Profiling — todas as 10 fontes |
-| 01 | consolidado-web-chat | Profiling — 6 fontes web-chat |
+| 00 | consolidado-geral | Profiling — todas as 12 fontes |
+| 01 | consolidado-web-chat | Profiling — 8 fontes web-chat |
 | 02 | consolidado-web-rag | Profiling — NotebookLM (3 contas) |
 | 03 | consolidado-cli | Profiling — 3 fontes CLI |
-| 04-13 | por ferramenta | Profiling individual + subcontas (Gemini 2, NotebookLM 3) |
+| 04-15 | por ferramenta | Profiling individual + subcontas (Gemini 2, NotebookLM 3, Grok, Kimi) |
 
 ### Enrichment (notebooks/enrichment/)
 
@@ -185,6 +186,9 @@ Notebooks originais que liam JSON raw. Substituidos pelo data-profile. Preservad
 - Idioma do codigo: ingles. Comentarios e docs em portugues.
 - Quando o usuario pedir algo, fazer. Nao perguntar "quer que eu faca?". Nao propor alternativas quando a instrucao eh clara. Entregar no formato util (links clicaveis, nao terminal output).
 - **Timestamps em BRT naive** (`America/Sao_Paulo`) — parquets em unified vem normalizados pelo filho. Historico do fix: `docs/research/timezone-fix-historico.md`.
+- **Codigo Python colapsado por default em notebooks.** Regra global em `notebooks/_quarto.yml` (`code-fold: true` + `code-tools: true`). Leitor ve narrativa+tabelas+plots; codigo abre sob demanda bloco a bloco ou via "Show All Code" no topo. Front matter individual sobrescreve se precisar.
+- **Dados em notebooks SEMPRE viram tabela Styler.** Proibido `print(df)`, `df.to_string()`, `for row in df.iterrows(): print(...)`, `df.to_markdown()`, ou Markdown tables com pipes. Para preview de texto longo dentro de celula, usar `<pre style="white-space:pre-wrap; max-width:560px; ...">...</pre>` na coluna e renderizar com `.style.format({...}, escape=None)`. Detalhe e exemplos na memory `feedback_notebook_tables.md`.
+- **Render quirk:** o python da `.venv` aponta pro `python3.14` do homebrew sem isolamento. `quarto render` precisa da venv **ativada** (`source .venv/bin/activate && quarto render ...`) — `QUARTO_PYTHON=.venv/bin/python` sozinho NAO carrega os pacotes da venv.
 
 ## Gestao de docs — atualizar JUNTO com o trabalho
 

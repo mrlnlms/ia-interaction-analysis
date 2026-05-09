@@ -13,11 +13,11 @@ format:
 %%| fig-width: 12
 flowchart TD
     subgraph PIPELINE["⚙️ Pipeline (Fase 1-3)"]
-        RAW["📁 data/raw/<br/>JSON exports brutos<br/>10 fontes"]
-        PARSERS["13 parsers<br/>src/parsers/"]
+        RAW["📁 data/raw/<br/>JSON exports brutos<br/>12 fontes"]
+        PARSERS["~24 parsers<br/>src/parsers/ (no projeto irmao)"]
         PROCESSED["📦 data/processed/<br/>Parquets por fonte"]
         MERGE["src/merge.py"]
-        UNIFIED["📦 data/unified/<br/>5.010 convs | 169k msgs<br/>4 tabelas: conversations, messages,<br/>events, conversation_projects"]
+        UNIFIED["📦 data/unified/<br/>7.762 convs | 297k msgs<br/>4 tabelas: conversations, messages,<br/>events, conversation_projects"]
 
         RAW --> PARSERS --> PROCESSED --> MERGE --> UNIFIED
     end

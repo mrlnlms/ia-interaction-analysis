@@ -1,0 +1,61 @@
+---
+title: "Data Profile — Grok"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    embed-resources: true
+    css: ../_style.css
+execute:
+  warning: false
+  echo: false
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup e conexao"
+
+import sys
+from pathlib import Path
+
+# Resolve project root dynamically
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+
+from src.db import DuckDBManager
+from src.notebook_config import COLORS, LABELS, TYPES
+
+# --- Variaveis-chave ---
+SOURCE_KEY = "grok"
+SOURCE_FILTER = "WHERE source = 'grok'"
+NOTEBOOK_TITLE = "Grok"
+
+# Cor principal da fonte
+COLOR = COLORS.get(SOURCE_KEY, "#999") if SOURCE_KEY else "#666"
+
+# --- Helper ---
+def where_and(extra_condition: str) -> str:
+    """Combina SOURCE_FILTER com condicoes extras."""
+    if SOURCE_FILTER:
+        return f"{SOURCE_FILTER} AND {extra_condition}"
+    return f"WHERE {extra_condition}"
+
+# --- Conexao ---
+db = DuckDBManager(_project_root / "data" / "unified")
+available_tables = db.tables()
+
+# --- Estilo ---
+plt.rcParams["figure.dpi"] = 100
+plt.rcParams["figure.facecolor"] = "white"
+```
+
+{{< include ../_template.qmd >}}

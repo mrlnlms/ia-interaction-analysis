@@ -7,7 +7,7 @@ Sessao: reconstrucao do template de data-profile + pipeline de enrichment para 4
 
 ## 1. Contexto
 
-O estudo longitudinal N=1 de interacao humano-AI possui ~5.000 conversas e ~170.000 mensagens de 10 fontes distintas (Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM, Claude Code, Codex, Gemini CLI). Cada fonte exporta dados de maneiras diferentes — alguns campos vem preenchidos, outros nao, e a cobertura varia drasticamente entre plataformas.
+O estudo longitudinal N=1 de interacao humano-AI possui ~7.700 conversas e ~297.000 mensagens de 12 fontes distintas (Claude.ai, ChatGPT, Qwen, DeepSeek, Perplexity, Gemini, NotebookLM, Grok, Kimi, Claude Code, Codex, Gemini CLI). Cada fonte exporta dados de maneiras diferentes — alguns campos vem preenchidos, outros nao, e a cobertura varia drasticamente entre plataformas.
 
 Antes de qualquer analise, era necessario (a) entender a estrutura dos dados e suas lacunas, e (b) tratar essas lacunas de forma documentada e reproduzivel.
 

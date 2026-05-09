@@ -43,6 +43,7 @@ from sklearn.cluster import KMeans, AgglomerativeClustering
 from sklearn.metrics import silhouette_score, adjusted_rand_score
 from scipy.cluster.hierarchy import dendrogram, linkage
 import matplotlib.pyplot as plt
+from IPython.display import Markdown, display
 
 from src.db import DuckDBManager
 
@@ -100,9 +101,11 @@ SOURCE_COLORS = {
     'gemini_cli': '#0F9D58',
 }
 
-print(f"Universo de análise: {len(merged):,} conversas com hierarquia")
-print(f"Sources: {merged.source.nunique()} | Entities: {merged.entity.nunique()}")
-print(f"Período: {merged.created_dt.min():%b/%Y} → {merged.created_dt.max():%b/%Y}")
+Markdown(
+    f"**Universo de análise:** {len(merged):,} conversas com hierarquia  \n"
+    f"**Sources:** {merged.source.nunique()} | **Entities:** {merged.entity.nunique()}  \n"
+    f"**Período:** {merged.created_dt.min():%b/%Y} → {merged.created_dt.max():%b/%Y}"
+)
 ```
 
 ---
@@ -121,7 +124,7 @@ O MCA projeta variáveis categóricas num espaço geométrico — plataformas, e
 mca_data = merged.dropna(subset=['created_dt', 'day_period']).copy()
 
 # Entity: usar as 16 entities
-# Source: usar as 10 sources
+# Source: usar as 12 sources
 # Period: semestres (granularidade adequada pra 3.3 anos)
 # Day period: 4 faixas
 
@@ -134,9 +137,15 @@ for col in mca_input.columns:
     rare = counts[counts < 10].index
     mca_input = mca_input[~mca_input[col].isin(rare)]
 
-print(f"Conversas na MCA: {len(mca_input):,} (após filtro de categorias raras)")
-for col in mca_input.columns:
-    print(f"  {col}: {mca_input[col].nunique()} categorias")
+cat_rows = pd.DataFrame([
+    {"variable": col, "n_categorias": mca_input[col].nunique()}
+    for col in mca_input.columns
+])
+display(Markdown(f"**Conversas na MCA:** {len(mca_input):,} (após filtro de categorias raras)"))
+(cat_rows.style
+    .format({"n_categorias": "{:,}"})
+    .set_caption("Variáveis e contagem de categorias")
+    .hide(axis="index"))
 ```
 
 ## 1.2 MCA — mapa geométrico
@@ -149,11 +158,17 @@ mca = mca.fit(mca_input)
 
 # Variância explicada
 inertia = mca.percentage_of_variance_
-print("Inércia explicada por componente:")
-for i, val in enumerate(inertia[:5]):
-    bar = '█' * int(val)
-    print(f"  Dim {i+1}: {val:.1f}% {bar}")
-print(f"  Total (2 dims): {inertia[0] + inertia[1]:.1f}%")
+inertia_df = pd.DataFrame({
+    "componente": [f"Dim {i+1}" for i in range(min(5, len(inertia)))],
+    "pct_inertia": [float(v) for v in inertia[:5]],
+})
+display(
+    inertia_df.style
+    .format({"pct_inertia": "{:.1f}%"})
+    .bar(subset=["pct_inertia"], color="#3B82F6")
+    .set_caption(f"Inércia explicada por componente (Dim1+Dim2 = {inertia[0]+inertia[1]:.1f}%)")
+    .hide(axis="index")
+)
 
 # Coordenadas das categorias (column coordinates)
 col_coords = mca.column_coordinates(mca_input)
@@ -278,8 +293,10 @@ X = feat[num_cols].fillna(0).values
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
 
-print(f"Features matrix: {X_scaled.shape[0]} conversas × {X_scaled.shape[1]} features")
-print(f"Features: {num_cols}")
+Markdown(
+    f"**Features matrix:** {X_scaled.shape[0]:,} conversas × {X_scaled.shape[1]} features  \n"
+    f"**Features:** {', '.join(f'`{c}`' for c in num_cols)}"
+)
 ```
 
 ## 2.2 Silhouette analysis — número ótimo de clusters
@@ -307,7 +324,7 @@ fig.update_layout(height=350)
 fig.show()
 
 best_k = sil_df.loc[sil_df.silhouette.idxmax(), 'k']
-print(f"Melhor k por silhouette: {best_k} (score: {sil_df.silhouette.max():.3f})")
+Markdown(f"**Melhor k por silhouette:** {best_k} (score: {sil_df.silhouette.max():.3f})")
 ```
 
 ## 2.3 Clustering com k ótimo
@@ -319,16 +336,29 @@ km = KMeans(n_clusters=int(best_k), random_state=42, n_init=10)
 feat['cluster'] = km.fit_predict(X_scaled)
 
 # Perfil de cada cluster
-print(f"Clusters (k={int(best_k)}):\n")
+cluster_rows = []
 for c in sorted(feat.cluster.unique()):
     sub = feat[feat.cluster == c]
-    print(f"--- Cluster {c} ({len(sub)} conversas, {len(sub)/len(feat)*100:.1f}%) ---")
-    print(f"  msg_count: median={sub.message_count.median():.0f}, mean={sub.message_count.mean():.0f}")
-    print(f"  avg_user_wc: {sub.avg_user_wc.median():.0f} | avg_assistant_wc: {sub.avg_assistant_wc.median():.0f}")
-    print(f"  word_ratio (asst/user): {sub.word_ratio.median():.1f}")
-    print(f"  Top sources: {sub.source.value_counts().head(3).to_dict()}")
-    print(f"  Top entities: {sub.entity.value_counts().head(3).to_dict()}")
-    print()
+    cluster_rows.append({
+        "cluster": c,
+        "n": len(sub),
+        "pct": len(sub)/len(feat)*100,
+        "msg_median": sub.message_count.median(),
+        "msg_mean": sub.message_count.mean(),
+        "user_wc_med": sub.avg_user_wc.median(),
+        "asst_wc_med": sub.avg_assistant_wc.median(),
+        "word_ratio_med": sub.word_ratio.median(),
+        "top_sources": ", ".join(f"{s} ({n})" for s, n in sub.source.value_counts().head(3).items()),
+        "top_entities": ", ".join(f"{e} ({n})" for e, n in sub.entity.value_counts().head(3).items()),
+    })
+clusters_df = pd.DataFrame(cluster_rows)
+(clusters_df.style
+    .format({"n": "{:,}", "pct": "{:.1f}%",
+             "msg_median": "{:,.0f}", "msg_mean": "{:,.0f}",
+             "user_wc_med": "{:,.0f}", "asst_wc_med": "{:,.0f}",
+             "word_ratio_med": "{:.1f}"})
+    .set_caption(f"Perfil de cada cluster (k={int(best_k)})")
+    .hide(axis="index"))
 ```
 
 ## 2.4 Clusters vs entity hierarchy — convergência ou divergência?
@@ -338,19 +368,31 @@ for c in sorted(feat.cluster.unique()):
 
 # Adjusted Rand Index: mede concordância entre clustering e categorização manual
 ari = adjusted_rand_score(feat['entity'], feat['cluster'])
-print(f"Adjusted Rand Index (clusters vs entities): {ari:.3f}")
-print(f"  0 = independentes, 1 = idênticos")
-print(f"  → {'Concordância fraca' if ari < 0.1 else 'Concordância moderada' if ari < 0.3 else 'Concordância forte'}: ", end='')
-print(f"clusters capturam {'outra estrutura' if ari < 0.1 else 'parcialmente a mesma estrutura' if ari < 0.3 else 'estrutura semelhante'} à hierarquia manual.")
+ari_label = ('Concordância fraca' if ari < 0.1
+             else 'Concordância moderada' if ari < 0.3
+             else 'Concordância forte')
+struct_label = ('outra estrutura' if ari < 0.1
+                else 'parcialmente a mesma estrutura' if ari < 0.3
+                else 'estrutura semelhante')
+display(Markdown(
+    f"**Adjusted Rand Index (clusters vs entities):** {ari:.3f}  \n"
+    f"(0 = independentes, 1 = idênticos)  \n"
+    f"→ **{ari_label}**: clusters capturam {struct_label} à hierarquia manual."
+))
 
 # Crosstab cluster × entity
 cross = pd.crosstab(feat['cluster'], feat['entity'], normalize='index') * 100
-# Top entities por cluster
-print(f"\nComposição dos clusters (% por entity, top 3):")
+comp_rows = []
 for c in cross.index:
     top = cross.loc[c].nlargest(3)
-    parts = [f"{name}: {val:.0f}%" for name, val in top.items()]
-    print(f"  Cluster {c}: {', '.join(parts)}")
+    comp_rows.append({
+        "cluster": c,
+        "top_3_entities": ", ".join(f"{name}: {val:.0f}%" for name, val in top.items()),
+    })
+comp_df = pd.DataFrame(comp_rows)
+(comp_df.style
+    .set_caption("Composição dos clusters (% por entity, top 3)")
+    .hide(axis="index"))
 ```
 
 ```{python}
@@ -400,7 +442,7 @@ if len(common) > 100:
     fig.update_layout(height=600, width=800)
     fig.show()
 else:
-    print(f"Apenas {len(common)} conversas em comum entre MCA e clustering — skip.")
+    display(Markdown(f"_Apenas {len(common)} conversas em comum entre MCA e clustering — skip._"))
 ```
 
 ---
@@ -476,9 +518,16 @@ fig.update_layout(height=350)
 fig.show()
 
 changepoints = diff_df[diff_df.distance > threshold]
-print(f"Changepoints detectados (threshold={threshold:.3f}):")
-for _, cp in changepoints.iterrows():
-    print(f"  {cp['month']:%b/%Y} — distância {cp.distance:.3f}")
+cp_view = changepoints.copy()
+if len(cp_view) > 0:
+    cp_view = cp_view.assign(month_label=cp_view["month"].dt.strftime("%b/%Y"))[["month_label", "distance"]]
+    cp_view.columns = ["mês", "distância"]
+display(
+    cp_view.style
+    .format({"distância": "{:.3f}"})
+    .set_caption(f"Changepoints detectados (threshold={threshold:.3f})")
+    .hide(axis="index")
+)
 ```
 
 ## 3.3 Eras propostas
@@ -501,18 +550,26 @@ merged['era'] = pd.cut(
 )
 
 # Perfil de cada era
-print("Perfil das eras:\n")
+era_rows = []
 for era in merged['era'].cat.categories:
     sub = merged[merged.era == era]
     if len(sub) == 0:
         continue
     start = sub.created_dt.min()
     end = sub.created_dt.max()
-    print(f"--- {era}: {start:%b/%Y} → {end:%b/%Y} ({len(sub)} conversas) ---")
-    print(f"  Sources: {sub.source.value_counts().head(3).to_dict()}")
-    print(f"  Entities: {sub.entity.value_counts().head(3).to_dict()}")
-    print(f"  Msg/conv média: {sub.message_count.mean():.0f}")
-    print()
+    era_rows.append({
+        "era": era,
+        "periodo": f"{start:%b/%Y} → {end:%b/%Y}",
+        "n_convs": len(sub),
+        "top_sources": ", ".join(f"{s} ({n})" for s, n in sub.source.value_counts().head(3).items()),
+        "top_entities": ", ".join(f"{e} ({n})" for e, n in sub.entity.value_counts().head(3).items()),
+        "msg_conv_media": sub.message_count.mean(),
+    })
+era_df = pd.DataFrame(era_rows)
+(era_df.style
+    .format({"n_convs": "{:,}", "msg_conv_media": "{:,.0f}"})
+    .set_caption("Perfil das eras")
+    .hide(axis="index"))
 ```
 
 ```{python}
@@ -555,32 +612,38 @@ fig.show()
 # Marco: quando Claude Code entra no dataset
 cc_start = merged[merged.source == 'claude_code'].created_dt.min()
 if pd.notna(cc_start):
-    print(f"Claude Code aparece em: {cc_start:%d/%b/%Y}")
+    display(Markdown(f"**Claude Code aparece em:** {cc_start:%d/%b/%Y}"))
 
     pre_cc = merged[merged.created_dt < cc_start]
     post_cc = merged[merged.created_dt >= cc_start]
 
-    print(f"\nPré-Claude Code: {len(pre_cc)} conversas ({pre_cc.created_dt.min():%b/%Y} → {pre_cc.created_dt.max():%b/%Y})")
-    print(f"  Sources: {pre_cc.source.value_counts().to_dict()}")
-    print(f"  Msg/conv média: {pre_cc.message_count.mean():.0f}")
-    print(f"  Entities: {pre_cc.entity.nunique()}")
-
-    print(f"\nPós-Claude Code: {len(post_cc)} conversas ({post_cc.created_dt.min():%b/%Y} → {post_cc.created_dt.max():%b/%Y})")
-    print(f"  Sources: {post_cc.source.value_counts().to_dict()}")
-    print(f"  Msg/conv média: {post_cc.message_count.mean():.0f}")
-    print(f"  Entities: {post_cc.entity.nunique()}")
-
-    # Shift na proporção de words user vs assistant
-    for label, sub in [('Pré-CC', pre_cc), ('Pós-CC', post_cc)]:
+    cc_rows = []
+    for label, sub in [('Pré-Claude Code', pre_cc), ('Pós-Claude Code', post_cc)]:
         sub_stats = sub.merge(conv_msg_stats, on='conversation_id', how='left', suffixes=('', '_stats'))
         uw_col = 'user_words_stats' if 'user_words_stats' in sub_stats.columns else 'user_words'
         aw_col = 'assistant_words_stats' if 'assistant_words_stats' in sub_stats.columns else 'assistant_words'
         total_user = sub_stats[uw_col].sum()
         total_asst = sub_stats[aw_col].sum()
         ratio = total_asst / max(total_user, 1)
-        print(f"  {label}: ratio assistant/user words = {ratio:.1f}×")
+        cc_rows.append({
+            "fase": label,
+            "n_convs": len(sub),
+            "periodo": f"{sub.created_dt.min():%b/%Y} → {sub.created_dt.max():%b/%Y}",
+            "top_sources": ", ".join(f"{s} ({n})" for s, n in sub.source.value_counts().head(3).items()),
+            "msg_conv_media": sub.message_count.mean(),
+            "n_entities": sub.entity.nunique(),
+            "ratio_asst_user": ratio,
+        })
+    cc_df = pd.DataFrame(cc_rows)
+    display(
+        cc_df.style
+        .format({"n_convs": "{:,}", "msg_conv_media": "{:,.0f}",
+                 "n_entities": "{:,}", "ratio_asst_user": "{:.1f}×"})
+        .set_caption("Comparação Pré × Pós Claude Code")
+        .hide(axis="index")
+    )
 else:
-    print("Claude Code não encontrado no dataset.")
+    display(Markdown("_Claude Code não encontrado no dataset._"))
 ```
 
 ---
@@ -590,24 +653,26 @@ else:
 ```{python}
 #| label: findings
 
-print("=" * 70)
-print("RESUMO — Exploratory Quantitizing")
-print("=" * 70)
-print(f"""
-Universo: {len(merged):,} conversas categorizadas
+ari_struct = ('diferente da' if ari < 0.1
+              else 'parcialmente da' if ari < 0.3
+              else 'semelhante à')
+Markdown(f"""
+### RESUMO — Exploratory Quantitizing
 
-MCA:
-  - {len(mca_input):,} conversas projetadas, {mca_input.columns.size} variáveis
-  - Inércia Dim1+Dim2: {inertia[0] + inertia[1]:.1f}%
-  - Ver mapas acima para proximidades no espaço de uso
+**Universo:** {len(merged):,} conversas categorizadas
 
-Clusters:
-  - k={int(best_k)} (silhouette={sil_df.silhouette.max():.3f})
-  - ARI vs entities: {ari:.3f} → clusters capturam estrutura {'diferente da' if ari < 0.1 else 'parcialmente da' if ari < 0.3 else 'semelhante à'} hierarquia manual
+**MCA**
+- {len(mca_input):,} conversas projetadas, {mca_input.columns.size} variáveis
+- Inércia Dim1+Dim2: {inertia[0] + inertia[1]:.1f}%
+- Ver mapas acima para proximidades no espaço de uso
 
-Eras:
-  - {len(changepoints)} changepoints detectados na composição de plataformas
-  - Marco principal: entrada do Claude Code
+**Clusters**
+- k={int(best_k)} (silhouette={sil_df.silhouette.max():.3f})
+- ARI vs entities: {ari:.3f} → clusters capturam estrutura {ari_struct} hierarquia manual
+
+**Eras**
+- {len(changepoints)} changepoints detectados na composição de plataformas
+- Marco principal: entrada do Claude Code
 
 → Próximo passo: aprofundar nos padrões que surpreenderem.
 """)
