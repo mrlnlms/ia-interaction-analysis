@@ -166,9 +166,11 @@ plt.tight_layout()
 plt.show()
 
 # Tabela de distâncias
-print("\nDistâncias entre anos (cosine):")
-display = dist_df.round(3)
-print(display.to_string())
+dist_view = dist_df.round(3).reset_index().rename(columns={"index": "ano"})
+(dist_view.style
+    .format({c: "{:,.3f}" for c in dist_view.columns if c != "ano"})
+    .set_caption("Distâncias entre anos (cosine)")
+    .hide(axis="index"))
 ```
 
 **Leitura**: anos geograficamente próximos no plano MDS têm perfis de topics semelhantes; anos distantes indicam descontinuidade. Setas acompanham a sequência temporal — curvas longas indicam saltos entre períodos.

@@ -32,31 +32,27 @@ db = DuckDBManager(str(_project_root / "data" / "unified"))
 
 ## O que é este projeto
 
-Análise longitudinal de ~3 anos de interação com inteligências artificiais — uma única pessoa, múltiplas plataformas, ~5.000 conversas. Os dados cobrem de dezembro de 2022 (primeiros chats com ChatGPT) a março de 2026.
+Análise longitudinal autoetnográfica N=1 da minha interação com inteligências artificiais ao longo de mais de três anos. Uma pessoa, dez plataformas, centenas de milhares de mensagens — coletadas a partir de exports oficiais, scrapers, cópias manuais e logs de CLI.
 
-O dataset foi construído a partir de exports oficiais, scrapers, cópias manuais e logs de CLI. Tudo é parseado, padronizado e unificado em parquet, consultável via DuckDB.
+A captura, o parse e o merge canônico vivem num projeto irmão (`~/Desktop/multi-ai-session-data-extractor/`). Aqui é o lado consumidor: leio os parquets canônicos via DVC import, produzo a camada curada (categorização e enrichment manual) e rodo a análise em Quarto + DuckDB.
 
 ```{python}
 #| label: numeros-chave
 
 totals = db.query("""
     SELECT
-        COUNT(DISTINCT conversation_id) as conversas,
-        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) as human_ai,
-        COUNT(DISTINCT CASE WHEN interaction_type = 'ai_ai' THEN conversation_id END) as ai_ai
+        COUNT(DISTINCT conversation_id) AS conversas,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) AS human_ai,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'ai_ai' THEN conversation_id END) AS ai_ai,
+        COUNT(DISTINCT source) AS fontes
     FROM conversations
 """)
-
-msgs = db.query("SELECT COUNT(*) as total FROM messages")
-events = db.query("SELECT COUNT(*) as total FROM events")
-
+msgs = db.query("SELECT COUNT(*) AS total FROM messages")
 periodo = db.query("""
-    SELECT
-        MIN(created_at)::DATE as inicio,
-        MAX(created_at)::DATE as fim
-    FROM conversations
-    WHERE created_at IS NOT NULL
+    SELECT MIN(created_at)::DATE AS inicio, MAX(created_at)::DATE AS fim
+    FROM conversations WHERE created_at IS NOT NULL
 """)
+mem = db.query("SELECT COUNT(*) AS n FROM agent_memories")
 ```
 
 ```{python}
@@ -66,22 +62,113 @@ from IPython.display import Markdown
 
 t = totals.iloc[0]
 m = msgs.iloc[0]['total']
-e = events.iloc[0]['total']
 p = periodo.iloc[0]
+mm = mem.iloc[0]['n']
 
 Markdown(f"""
 | Métrica | Valor |
 |---|---|
-| **Conversas (human × AI)** | {t['human_ai']:,} |
-| **Sessões AI × AI (subagents)** | {t['ai_ai']:,} |
-| **Total conversas** | {t['conversas']:,} |
-| **Mensagens** | {m:,} |
-| **Tool events** | {e:,} |
 | **Período** | {p['inicio']} → {p['fim']} |
+| **Fontes** | {t['fontes']} |
+| **Conversas humano × AI** | {t['human_ai']:,} |
+| **Sessões AI × AI (subagents)** | {t['ai_ai']:,} |
+| **Total de conversas** | {t['conversas']:,} |
+| **Mensagens** | {m:,} |
+| **Memórias persistentes do agente** | {mm:,} |
 """)
 ```
 
-## Fontes de dados
+## Por onde começar
+
+Três entradas, conforme a intenção.
+
+| Para entender... | Abrir |
+|---|---|
+| **A história do projeto** (gênese, decisões, método) | Série canônica abaixo (`notebooks/main/`) |
+| **O que tem nos dados** (volumes, fontes, perfil descritivo) | [`data-profile/00-consolidado-geral.html`](../data-profile/00-consolidado-geral.html) e [`eda/14-overview-streamgraph.html`](../eda/14-overview-streamgraph.html) |
+| **Análises propriamente ditas** | [`analysis/main-04/`](../analysis/main-04/) (P/Q/R-mode, Sequential, Platform Signatures) |
+
+## Série canônica (`notebooks/main/`)
+
+Narrativa autoetnográfica em primeira pessoa, validada frase a frase. Não são notebooks executáveis — são prosa que costura os achados.
+
+| # | Storyline | Cobertura |
+|---|---|---|
+| 00 | [Gênese](00-genese-storyline.md) | Gestação conceitual e viabilidade da coleta (26-31/mar) |
+| 01 | [Padronização](01-padronizacao-storyline.md) | Schema base, refinamentos, fixes de timezone |
+| 02 | [Categorização](02-categorizacao-storyline.md) | project_group, topic, granularidade assimétrica — 3.268 convs human_ai 100% categorizadas |
+| 03 | [Metodologia](03-metodologia-storyline.md) | Fundamentação teórica + Mixed Analysis + matriz epistemológica |
+| 04 | [Análise](04-analise-storyline.md) | Framework Cattell × técnicas × espelho/janela |
+
+::: {.callout-note}
+Drafts em `_backup-*` são IA-gerados e **não são autoridade** — usar como referência de dado, nunca de vocabulário.
+:::
+
+## Notebooks analíticos por intenção
+
+| Pasta | Foco | Pontos de entrada |
+|---|---|---|
+| [`data-profile/`](../data-profile/) | Profiling descritivo por fonte (template padronizado, 18 stubs) | [`00-consolidado-geral.html`](../data-profile/00-consolidado-geral.html) |
+| [`eda/`](../eda/) | EDA cross-plataforma, padrões | [`08-eda-unified.html`](../eda/08-eda-unified.html), [`14-overview-streamgraph.html`](../eda/14-overview-streamgraph.html), [`15-projetos-cross-plataforma.html`](../eda/15-projetos-cross-plataforma.html) |
+| [`enrichment/`](../enrichment/) | Categorização — projects, topics, entity hierarchy | [`05-project-enrichment-v2.html`](../enrichment/05-project-enrichment-v2.html), [`15-estrategia-orfas.html`](../enrichment/15-estrategia-orfas.html), [`16-consolidacao-single-pg.html`](../enrichment/16-consolidacao-single-pg.html) |
+| [`qualitizing/`](../qualitizing/) | Temas, grafos, timelines | [`10-arqueologia-tematica.html`](../qualitizing/10-arqueologia-tematica.html), [`12-timeline-entities.html`](../qualitizing/12-timeline-entities.html), [`14-timeline-narrativa-2025.html`](../qualitizing/14-timeline-narrativa-2025.html) |
+| [`analysis/main-04/`](../analysis/main-04/) | Aplicação do framework Cattell | [`01-pmode-evolution.html`](../analysis/main-04/01-pmode-evolution.html), [`05-platform-signatures.html`](../analysis/main-04/05-platform-signatures.html) |
+
+## Estrutura dos dados
+
+```{mermaid}
+%%| fig-width: 8
+flowchart LR
+    EXT["<b>Filho</b><br/>multi-ai-session-data-extractor<br/><i>extractors + parsers + merge canônico</i>"]
+    PROC["data/processed/<br/><i>(DVC import, frozen)</i>"]
+    UNI["data/unified/<br/><i>(DVC import, frozen)</i>"]
+    CUR["data/curated/<br/><i>(produzido aqui, DVC tracked)</i>"]
+    DB["DuckDB views<br/><i>(src/db.py)</i>"]
+    NB["Notebooks Quarto<br/><i>(.qmd)</i>"]
+
+    EXT -- dvc update --> PROC
+    EXT -- dvc update --> UNI
+    UNI --> DB
+    CUR --> DB
+    DB --> NB
+
+    classDef external fill:#ede9fe,stroke:#6d28d9,color:#1e1b4b
+    classDef frozen fill:#fef3c7,stroke:#b45309,color:#78350f
+    classDef live fill:#d1fae5,stroke:#047857,color:#064e3b
+    classDef view fill:#f3f4f6,stroke:#374151,color:#111827
+
+    class EXT external
+    class PROC,UNI frozen
+    class CUR live
+    class DB,NB view
+```
+
+::: {style="font-size:0.85em; color:#666;"}
+Roxo = projeto irmão (filho). Amarelo = importado read-only via DVC. Verde = produzido neste projeto. Cinza = camada de consulta/apresentação.
+:::
+
+```{python}
+#| label: tabelas-unified
+
+tables = db.query("""
+    SELECT 'conversations' AS tabela, COUNT(*) AS rows FROM conversations
+    UNION ALL SELECT 'messages', COUNT(*) FROM messages
+    UNION ALL SELECT 'events', COUNT(*) FROM events
+    UNION ALL SELECT 'conversation_projects', COUNT(*) FROM conversation_projects
+    UNION ALL SELECT 'agent_memories', COUNT(*) FROM agent_memories
+""").sort_values('rows', ascending=False)
+
+(tables.style
+    .format({'rows': '{:,}'})
+    .set_caption('Tabelas em data/unified/ (canônicas + auxiliares)')
+    .hide(axis='index'))
+```
+
+`agent_memories` é tabela auxiliar nova (2026-05-07): memórias persistentes que o agente lê/grava entre sessões — conceito separado de `messages`. Fica fora do smoke contract mas é registrada como view automaticamente pelo `DuckDBManager`. Schema completo em [`docs/unified-schema.md`](../../docs/unified-schema.md).
+
+A camada curada em `data/curated/` é produzida por `notebooks/enrichment/` (não vem do filho): `enriched_projects`, `topics_vocabulary`, `conversation_topics`, `entity_hierarchy`, `entity_hierarchy_consolidated`, `chatgpt_voice_candidates`.
+
+## Fontes
 
 ```{python}
 #| label: fontes
@@ -89,66 +176,28 @@ Markdown(f"""
 sources = db.query("""
     SELECT
         source,
-        COUNT(DISTINCT conversation_id) as conversas,
-        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) as human_ai,
-        MIN(created_at)::DATE as desde,
-        MAX(created_at)::DATE as ate
+        COUNT(DISTINCT conversation_id) AS conversas,
+        COUNT(DISTINCT CASE WHEN interaction_type = 'human_ai' THEN conversation_id END) AS human_ai,
+        MIN(created_at)::DATE AS desde,
+        MAX(created_at)::DATE AS ate
     FROM conversations
     GROUP BY source
     ORDER BY human_ai DESC
 """)
 
 (sources.style
-    .format({
-        'conversas': '{:,}',
-        'human_ai': '{:,}',
-    })
-    .set_caption("Conversas por fonte")
-    .hide(axis='index')
-)
+    .format({'conversas': '{:,}', 'human_ai': '{:,}'})
+    .set_caption('Conversas por fonte')
+    .hide(axis='index'))
 ```
 
-## Estrutura do projeto
+## Documentação operacional
 
-```{mermaid}
-flowchart LR
-    subgraph Coleta
-        RAW["data/raw/\n13 fontes"]
-    end
-
-    subgraph Pipeline
-        PARSERS["src/parsers/\n13 parsers"]
-        MERGE["src/merge.py"]
-    end
-
-    subgraph Dados
-        PROC["data/processed/\nparquets por fonte"]
-        UNI["data/unified/\nparquets unificados"]
-        CUR["data/curated/\nenrichment manual"]
-    end
-
-    RAW --> PARSERS --> PROC --> MERGE --> UNI
-    CUR -.->|"merge na consulta"| UNI
-```
-
-## Notebooks
-
-### Série canônica (`notebooks/main/`)
-
-| # | Notebook | Conteúdo |
-|---|---|---|
-| 00 | [Gênese](00-genese.html) | Mapa de evidências — sementes, enquadramento, recursividade |
-| 01 | [Coleta e Extração](01-coleta-e-extracao.html) | Como cada fonte foi obtida — desafios, cronologia, resultados |
-
-### Outras pastas
-
-| Pasta | O que contém |
-|---|---|
-| `notebooks/data-profile/` | Profiling descritivo por fonte (18 notebooks, template padronizado) |
-| `notebooks/enrichment/` | Processo de categorização — projects, topics, entity hierarchy |
-| `notebooks/eda/` | Análises exploratórias — streamgraph, padrões, comparative prompting |
-| `notebooks/qualitizing/` | Análises qualitativas — arqueologia temática, grafos, timelines |
-| `notebooks/analysis/` | Análises quantitativas e relacionais |
+- [`docs/backlog.md`](../../docs/backlog.md) — estado das tarefas; consultar antes de iniciar trabalho novo
+- [`docs/unified-schema.md`](../../docs/unified-schema.md) — schema contract das tabelas (validado pelo smoke test)
+- [`docs/dvc-runbook.md`](../../docs/dvc-runbook.md) — comandos DVC, credenciais, troubleshooting
+- [`docs/research/`](../../docs/research/) — fundamentação teórica, framework analítico, inventário de fontes
+- `CLAUDE.md` — instruções pra agentes de código e convenções do projeto
 
 ```{python}
 #| label: cleanup

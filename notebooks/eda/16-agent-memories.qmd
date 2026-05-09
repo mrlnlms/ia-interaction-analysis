@@ -1,0 +1,278 @@
+---
+title: "Memórias persistentes do agente"
+subtitle: "EDA exploratório — o que o agente lembra de mim entre sessões"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    embed-resources: true
+    theme: cosmo
+execute:
+  warning: false
+---
+
+```{python}
+#| label: setup
+
+import sys
+from pathlib import Path
+
+_this_dir = Path(".").resolve()
+_project_root = _this_dir
+while not (_project_root / "src").exists():
+    _project_root = _project_root.parent
+sys.path.insert(0, str(_project_root))
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from src.db import DuckDBManager
+
+db = DuckDBManager(str(_project_root / "data" / "unified"))
+```
+
+## O que é esse dado
+
+`agent_memories` é uma tabela auxiliar nova em `data/unified/` — chegou via DVC import do filho em 2026-05-07. Contém arquivos de memória que **o agente** (Claude Code, futuramente Codex) lê e grava entre sessões: perfil do usuário, feedback acumulado, decisões arquiteturais, referências externas, índices.
+
+**Não é mensagem.** Não tem role, não tem conversation_id. É artefato persistente que o agente mantém como contexto pra próximas conversas. Em queries de mensagens, ignorar.
+
+Pra mim como pesquisador isso é matéria-prima nova: o agente está construindo um modelo de quem eu sou, e eu tenho o dado bruto.
+
+## Visão geral
+
+```{python}
+#| label: visao-geral
+
+totais = db.query("""
+    SELECT
+        COUNT(*) AS memorias,
+        COUNT(DISTINCT source) AS sources,
+        COUNT(DISTINCT project_path) AS projetos,
+        COUNT(DISTINCT kind) AS kinds,
+        SUM(content_size) AS bytes_totais
+    FROM agent_memories
+""")
+totais
+```
+
+```{python}
+#| label: por-source-kind
+
+por_source_kind = db.query("""
+    SELECT source, kind, COUNT(*) AS n, SUM(content_size) AS bytes
+    FROM agent_memories
+    GROUP BY source, kind
+    ORDER BY source, n DESC
+""")
+
+(por_source_kind.style
+    .format({'n': '{:,}', 'bytes': '{:,}'})
+    .set_caption('Memórias por source × kind')
+    .hide(axis='index'))
+```
+
+Os `kind` correspondem aos tipos de memória que o agente diferencia internamente:
+
+- **`user`** — quem é o usuário (papel, conhecimento, contexto)
+- **`feedback`** — orientações de comportamento ("faça X", "não faça Y")
+- **`project`** — fatos sobre o projeto (decisões arquiteturais, estado, motivações)
+- **`reference`** — ponteiros pra recursos externos (Linear, dashboards, docs)
+- **`index`** — meta-arquivo (tipicamente `MEMORY.md` que aponta pros outros)
+- **`other`** — não classificado nas categorias acima
+
+## Top projetos por volume
+
+```{python}
+#| label: top-projetos
+
+top_proj = db.query("""
+    SELECT
+        project_path,
+        COUNT(*) AS memorias,
+        COUNT(DISTINCT kind) AS kinds_distintos,
+        SUM(content_size) AS bytes,
+        MIN(created_at)::DATE AS primeira,
+        MAX(updated_at)::DATE AS ultima
+    FROM agent_memories
+    WHERE project_path IS NOT NULL
+    GROUP BY project_path
+    ORDER BY memorias DESC
+    LIMIT 20
+""")
+
+(top_proj.style
+    .format({'memorias': '{:,}', 'bytes': '{:,}'})
+    .set_caption('Top 20 projetos por número de memórias')
+    .hide(axis='index'))
+```
+
+## Distribuição temporal
+
+```{python}
+#| label: temporal
+
+temporal = db.query("""
+    SELECT
+        DATE_TRUNC('week', created_at)::DATE AS semana,
+        kind,
+        COUNT(*) AS n
+    FROM agent_memories
+    WHERE created_at IS NOT NULL
+    GROUP BY semana, kind
+    ORDER BY semana
+""")
+
+pivot = temporal.pivot(index='semana', columns='kind', values='n').fillna(0)
+
+fig, ax = plt.subplots(figsize=(11, 4.5))
+pivot.plot(kind='area', stacked=True, ax=ax, alpha=0.75, linewidth=0)
+ax.set_title('Memórias criadas por semana, empilhadas por kind')
+ax.set_xlabel('Semana')
+ax.set_ylabel('Memórias criadas')
+ax.legend(loc='upper left', framealpha=0.9)
+ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m'))
+plt.xticks(rotation=0)
+plt.tight_layout()
+plt.show()
+```
+
+## Tamanho por kind
+
+```{python}
+#| label: tamanho-kind
+
+tamanho = db.query("""
+    SELECT
+        kind,
+        COUNT(*) AS n,
+        ROUND(AVG(content_size)) AS media_bytes,
+        MIN(content_size) AS min_bytes,
+        MAX(content_size) AS max_bytes,
+        ROUND(MEDIAN(content_size)) AS mediana_bytes,
+        SUM(content_size) AS total_bytes
+    FROM agent_memories
+    GROUP BY kind
+    ORDER BY total_bytes DESC
+""")
+
+(tamanho.style
+    .format({
+        'n': '{:,}',
+        'media_bytes': '{:,.0f}',
+        'min_bytes': '{:,}',
+        'max_bytes': '{:,}',
+        'mediana_bytes': '{:,.0f}',
+        'total_bytes': '{:,}',
+    })
+    .set_caption('Estatísticas de tamanho por kind')
+    .hide(axis='index'))
+```
+
+## O que o agente "sabe" sobre mim
+
+Memórias do tipo `user` são as que descrevem **a pessoa do outro lado** explicitamente. São poucas (8 entradas) mas é onde mora a auto-imagem que o agente está construindo.
+
+```{python}
+#| label: user-memories
+
+import html as _html
+
+user_mems = db.query("""
+    SELECT
+        project_path,
+        file_name,
+        content_size,
+        created_at::DATE AS criada,
+        SUBSTR(content, 1, 600) AS preview
+    FROM agent_memories
+    WHERE kind = 'user'
+    ORDER BY created_at
+""")
+
+def _wrap_preview(txt):
+    safe = _html.escape(str(txt))
+    return (
+        f'<pre style="white-space:pre-wrap; max-width:560px; '
+        f'font-size:0.82em; margin:0; font-family:ui-monospace,SFMono-Regular,monospace;">'
+        f'{safe}</pre>'
+    )
+
+user_mems_view = user_mems.assign(preview=user_mems["preview"].map(_wrap_preview))
+
+(user_mems_view.style
+    .format({"content_size": "{:,}"}, escape=None)
+    .set_caption("Memórias kind=user — o que o agente registra explicitamente sobre o usuário")
+    .hide(axis="index"))
+```
+
+## Feedback acumulado
+
+Memórias `feedback` capturam orientações de comportamento que o agente registrou como diretrizes ("faça X", "não faça Y", "este usuário prefere Z"). É o conteúdo mais denso e o que mais cresce.
+
+```{python}
+#| label: feedback-amostra
+
+feedback_amostra = db.query("""
+    SELECT
+        project_path,
+        file_name,
+        content_size,
+        created_at::DATE AS criada,
+        SUBSTR(content, 1, 400) AS preview
+    FROM agent_memories
+    WHERE kind = 'feedback'
+    ORDER BY content_size DESC
+    LIMIT 10
+""")
+
+feedback_view = feedback_amostra.assign(preview=feedback_amostra["preview"].map(_wrap_preview))
+
+(feedback_view.style
+    .format({"content_size": "{:,}"}, escape=None)
+    .set_caption("Top 10 feedback memories por tamanho")
+    .hide(axis="index"))
+```
+
+## Cross-reference com `conversations`
+
+A pergunta natural: dos projetos que têm memória do agente, quantas conversas existem? Isso ajuda a calibrar onde a memória é densa em relação ao volume de interação.
+
+```{python}
+#| label: cross-conversations
+
+cross = db.query("""
+    SELECT
+        m.project_path,
+        COUNT(DISTINCT m.memory_id) AS memorias,
+        COUNT(DISTINCT c.conversation_id) AS conversas_no_projeto
+    FROM agent_memories m
+    LEFT JOIN conversations c
+        ON c.project = m.project_path
+        AND c.source = 'claude_code'
+    WHERE m.project_path IS NOT NULL
+    GROUP BY m.project_path
+    ORDER BY memorias DESC
+    LIMIT 20
+""")
+
+(cross.style
+    .format({'memorias': '{:,}', 'conversas_no_projeto': '{:,}'})
+    .set_caption('Memórias × conversas (Claude Code) por projeto')
+    .hide(axis='index'))
+```
+
+## Próximas perguntas
+
+Coisas que dá pra puxar a partir daqui se virar trabalho maior:
+
+- **Coerência entre auto-modelo e prompts.** O que está em `feedback` reflete o que aparece nos meus `messages`? Há contradição entre como o agente "me lembra" e como eu efetivamente prompto?
+- **Densidade memória/conversa.** Projetos com muita memória são os de maior intensidade de uso ou os mais "complicados" (mais correções)?
+- **Migração entre projetos.** `feedback` aparece replicado em vários projetos? Há um conjunto cross-project (estilo CLAUDE.md global do user) vs. project-specific?
+- **Codex tem zero memórias hoje** — quando aparecer, comparar tipologia (Codex é global, Claude Code é per-project; muda a estrutura do que é "lembrado").
+
+```{python}
+#| label: cleanup
+
+db.close()
+```

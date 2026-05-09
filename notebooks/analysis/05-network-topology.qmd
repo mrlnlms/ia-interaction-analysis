@@ -38,6 +38,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import networkx as nx
 from itertools import combinations
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
 
 db = DuckDBManager('data/unified')
@@ -57,7 +58,9 @@ merged['created_dt'] = pd.to_datetime(merged['created_at'])
 topics_pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rename(columns={'topic': 'primary_topic'})
 merged = merged.merge(topics_pri, on='conversation_id', how='left')
 
-print(f"Universo: {len(merged):,} rows ({merged.conversation_id.nunique():,} conversas)")
+Markdown(
+    f"**Universo:** {len(merged):,} rows ({merged.conversation_id.nunique():,} conversas)"
+)
 ```
 
 ---
@@ -135,13 +138,21 @@ fig.update_layout(
 fig.show()
 
 # Métricas de rede
-print(f"Nós: {G_es.number_of_nodes()} | Arestas: {G_es.number_of_edges()}")
-print(f"Densidade: {nx.density(G_es):.3f}")
-print(f"\nCentralidade de grau (top 10):")
+display(Markdown(
+    f"**Nós:** {G_es.number_of_nodes()} | **Arestas:** {G_es.number_of_edges()}  \n"
+    f"**Densidade:** {nx.density(G_es):.3f}"
+))
+
 deg = nx.degree_centrality(G_es)
-for node, c in sorted(deg.items(), key=lambda x: -x[1])[:10]:
-    t = G_es.nodes[node]['type']
-    print(f"  {node:30s} ({t:6s}) centrality={c:.3f}")
+deg_rows = [
+    {"node": node, "type": G_es.nodes[node]['type'], "centrality": c}
+    for node, c in sorted(deg.items(), key=lambda x: -x[1])[:10]
+]
+deg_df = pd.DataFrame(deg_rows)
+(deg_df.style
+    .format({"centrality": "{:.3f}"})
+    .set_caption("Centralidade de grau (top 10)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -232,11 +243,17 @@ fig.show()
 try:
     from networkx.algorithms.community import greedy_modularity_communities
     communities = list(greedy_modularity_communities(G_ee))
-    print(f"Comunidades detectadas (modularity greedy): {len(communities)}")
-    for i, comm in enumerate(communities):
-        print(f"  Comunidade {i+1}: {', '.join(sorted(comm))}")
-except:
-    print("Comunidades: requires connected graph or newer networkx")
+    comm_rows = [
+        {"comunidade": i + 1, "n_membros": len(comm), "membros": ", ".join(sorted(comm))}
+        for i, comm in enumerate(communities)
+    ]
+    comm_df = pd.DataFrame(comm_rows)
+    (comm_df.style
+        .format({"n_membros": "{:,}"})
+        .set_caption(f"Comunidades detectadas (modularity greedy): {len(communities)}")
+        .hide(axis="index"))
+except Exception:
+    display(Markdown("_Comunidades: requires connected graph or newer networkx_"))
 ```
 
 ---
@@ -275,8 +292,11 @@ for _, r in tt_pairs.iterrows():
 connected = [n for n in G_tt.nodes if G_tt.degree(n) > 0]
 G_tt_sub = G_tt.subgraph(connected)
 
-print(f"Rede topic–topic: {G_tt_sub.number_of_nodes()} nós, {G_tt_sub.number_of_edges()} arestas")
-print(f"(filtro: ≥2 co-ocorrências primary+secondary)")
+display(Markdown(
+    f"**Rede topic–topic:** {G_tt_sub.number_of_nodes()} nós, "
+    f"{G_tt_sub.number_of_edges()} arestas  \n"
+    f"_(filtro: ≥2 co-ocorrências primary+secondary)_"
+))
 
 # Layout
 pos_tt = nx.spring_layout(G_tt_sub, k=2, seed=42, weight='weight')
@@ -321,10 +341,17 @@ fig.show()
 
 # Hubs
 betw = nx.betweenness_centrality(G_tt_sub)
-print("\nTopic hubs (betweenness centrality — conectam clusters temáticos):")
-for node, c in sorted(betw.items(), key=lambda x: -x[1])[:10]:
-    freq = G_tt_sub.nodes[node].get('size', 0)
-    print(f"  {node:40s} betweenness={c:.3f} ({freq} convs)")
+hub_rows = [
+    {"topic": node,
+     "betweenness": c,
+     "n_convs": int(G_tt_sub.nodes[node].get('size', 0))}
+    for node, c in sorted(betw.items(), key=lambda x: -x[1])[:10]
+]
+hub_df = pd.DataFrame(hub_rows)
+(hub_df.style
+    .format({"betweenness": "{:.3f}", "n_convs": "{:,}"})
+    .set_caption("Topic hubs (betweenness centrality — conectam clusters temáticos)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -425,32 +452,59 @@ fig.show()
 ```{python}
 #| label: structural-metrics
 
-print("=" * 70)
-print("MÉTRICAS ESTRUTURAIS DAS REDES")
-print("=" * 70)
+display(Markdown("### MÉTRICAS ESTRUTURAIS DAS REDES"))
 
-for name, G in [("Entity↔Source", G_es), ("Entity↔Entity", G_ee), ("Topic↔Topic", G_tt_sub), ("Tripartida", G_tri)]:
-    print(f"\n--- {name} ---")
-    print(f"  Nós: {G.number_of_nodes()} | Arestas: {G.number_of_edges()}")
-    print(f"  Densidade: {nx.density(G):.3f}")
+metric_rows = []
+for name, G in [("Entity↔Source", G_es), ("Entity↔Entity", G_ee),
+                ("Topic↔Topic", G_tt_sub), ("Tripartida", G_tri)]:
+    row = {
+        "rede": name,
+        "n_nos": G.number_of_nodes(),
+        "n_arestas": G.number_of_edges(),
+        "densidade": nx.density(G),
+        "avg_clustering": nx.average_clustering(G),
+    }
     if nx.is_connected(G):
-        print(f"  Diâmetro: {nx.diameter(G)}")
-        print(f"  Avg shortest path: {nx.average_shortest_path_length(G):.2f}")
+        row["diametro"] = nx.diameter(G)
+        row["avg_short_path"] = nx.average_shortest_path_length(G)
+        row["componentes"] = 1
+        row["maior_comp_pct"] = 100.0
     else:
         components = list(nx.connected_components(G))
-        print(f"  Componentes: {len(components)}")
         largest = max(components, key=len)
-        print(f"  Maior componente: {len(largest)} nós ({len(largest)/G.number_of_nodes()*100:.0f}%)")
-    print(f"  Avg clustering: {nx.average_clustering(G):.3f}")
+        row["diametro"] = None
+        row["avg_short_path"] = None
+        row["componentes"] = len(components)
+        row["maior_comp_pct"] = len(largest) / G.number_of_nodes() * 100
+    metric_rows.append(row)
+
+metrics_net_df = pd.DataFrame(metric_rows)
+display(
+    metrics_net_df.style
+    .format({"n_nos": "{:,}", "n_arestas": "{:,}",
+             "densidade": "{:.3f}", "avg_clustering": "{:.3f}",
+             "diametro": "{:,.0f}", "avg_short_path": "{:.2f}",
+             "componentes": "{:,}", "maior_comp_pct": "{:.0f}%"}, na_rep="—")
+    .set_caption("Métricas estruturais por rede")
+    .hide(axis="index")
+)
 
 # Nós isolados no topic graph
 isolated_topics = [n for n in G_tt.nodes if G_tt.degree(n) == 0]
 if isolated_topics:
-    print(f"\nTopics isolados (sem co-ocorrência ≥2): {len(isolated_topics)}")
-    for t in sorted(isolated_topics)[:10]:
-        print(f"  {t} ({topic_freq.get(t, 0)} convs)")
+    iso_rows = [
+        {"topic": t, "n_convs": int(topic_freq.get(t, 0))}
+        for t in sorted(isolated_topics)[:10]
+    ]
+    iso_df = pd.DataFrame(iso_rows)
+    display(
+        iso_df.style
+        .format({"n_convs": "{:,}"})
+        .set_caption(f"Topics isolados (sem co-ocorrência ≥2): {len(isolated_topics)}")
+        .hide(axis="index")
+    )
     if len(isolated_topics) > 10:
-        print(f"  ... e mais {len(isolated_topics) - 10}")
+        display(Markdown(f"_... e mais {len(isolated_topics) - 10} topics isolados._"))
 ```
 
 ```{python}

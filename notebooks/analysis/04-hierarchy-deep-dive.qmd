@@ -37,6 +37,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from scipy.stats import entropy
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
 
 db = DuckDBManager('data/unified')
@@ -57,13 +58,15 @@ merged = hierarchy.merge(
 merged['created_dt'] = pd.to_datetime(merged['created_at'])
 merged['year_month'] = merged['created_dt'].dt.to_period('M').dt.to_timestamp()
 
-print(f"entity_hierarchy rows: {len(hierarchy):,}")
-print(f"Conversas únicas: {hierarchy.conversation_id.nunique():,}")
-print(f"Multi-membership rows (diff): {len(hierarchy) - hierarchy.conversation_id.nunique():,}")
-print(f"\nNíveis: {hierarchy.entity.nunique()} entities, "
-      f"{hierarchy.sub_entity.nunique()} subs, "
-      f"{hierarchy.sub_sub_entity.dropna().nunique()} sub_subs")
-print(f"PGs: {hierarchy.project_group.nunique()}")
+Markdown(
+    f"**entity_hierarchy rows:** {len(hierarchy):,}  \n"
+    f"**Conversas únicas:** {hierarchy.conversation_id.nunique():,}  \n"
+    f"**Multi-membership rows (diff):** {len(hierarchy) - hierarchy.conversation_id.nunique():,}  \n"
+    f"**Níveis:** {hierarchy.entity.nunique()} entities, "
+    f"{hierarchy.sub_entity.nunique()} subs, "
+    f"{hierarchy.sub_sub_entity.dropna().nunique()} sub_subs  \n"
+    f"**PGs:** {hierarchy.project_group.nunique()}"
+)
 ```
 
 ---
@@ -100,11 +103,15 @@ fig.update_layout(
 )
 fig.show()
 
-print("Resumo da ramificação:")
-for entity, row in branching.iterrows():
-    depth = "atômico" if row.n_subs <= 1 and row.n_sub_subs == 0 else \
-            "2 níveis" if row.n_sub_subs == 0 else "3 níveis"
-    print(f"  {entity:30s} → {row.n_convs:4.0f} convs, {row.n_subs:.0f} subs, {row.n_sub_subs:.0f} sub_subs ({depth})")
+depth_for = lambda r: ("atômico" if r.n_subs <= 1 and r.n_sub_subs == 0
+                       else "2 níveis" if r.n_sub_subs == 0
+                       else "3 níveis")
+ram_view = branching.assign(profundidade=branching.apply(depth_for, axis=1)).reset_index()
+(ram_view.style
+    .format({"n_convs": "{:,.0f}", "n_subs": "{:,.0f}",
+             "n_sub_subs": "{:,.0f}", "n_pgs": "{:,.0f}"})
+    .set_caption("Resumo da ramificação por entity")
+    .hide(axis="index"))
 ```
 
 ## 1.2 Treemap da hierarquia completa
@@ -206,12 +213,12 @@ for entity in hierarchy.entity.unique():
     })
 
 conc_df = pd.DataFrame(concentration).sort_values('gini', ascending=False)
-
-print("Concentração dentro de cada entity (Gini + sub dominante):\n")
-for _, r in conc_df.iterrows():
-    bar = '█' * int(r.gini * 20)
-    print(f"  {r.entity:30s} Gini={r.gini:.2f} {bar}")
-    print(f"  {'':30s} → {r.top_sub} ({r.top_pct:.0f}% de {r.n_subs:.0f} subs)")
+conc_view = conc_df[["entity", "gini", "top_sub", "top_pct", "n_subs"]].copy()
+(conc_view.style
+    .format({"gini": "{:.2f}", "top_pct": "{:.0f}%", "n_subs": "{:,.0f}"})
+    .bar(subset=["gini"], color="#F97316")
+    .set_caption("Concentração dentro de cada entity (Gini + sub dominante)")
+    .hide(axis="index"))
 ```
 
 ## 2.3 Sub_entities cross-platform
@@ -227,14 +234,21 @@ sub_sources = hierarchy.groupby('sub_entity').agg(
 ).sort_values('n_sources', ascending=False)
 
 cross_subs = sub_sources[sub_sources.n_sources >= 3]
-print(f"Sub_entities em 3+ plataformas: {len(cross_subs)}\n")
-for sub, row in cross_subs.iterrows():
-    print(f"  {sub:40s} ({row.entity})")
-    print(f"  {'':40s} {row.n_sources} sources: {row.sources} ({row.n_convs} convs)")
+display(Markdown(f"**Sub_entities em 3+ plataformas:** {len(cross_subs)}"))
+cross_view = cross_subs.reset_index()[["sub_entity", "entity", "n_sources", "sources", "n_convs"]]
+display(
+    cross_view.style
+    .format({"n_sources": "{:,}", "n_convs": "{:,}"})
+    .set_caption("Sub_entities cross-platform (≥3 sources)")
+    .hide(axis="index")
+)
 
 # Quantas subs são mono-plataforma?
 mono = sub_sources[sub_sources.n_sources == 1]
-print(f"\nSub_entities mono-plataforma: {len(mono)} de {len(sub_sources)} ({len(mono)/len(sub_sources)*100:.0f}%)")
+Markdown(
+    f"**Sub_entities mono-plataforma:** {len(mono)} de {len(sub_sources)} "
+    f"({len(mono)/len(sub_sources)*100:.0f}%)"
+)
 ```
 
 ---
@@ -249,18 +263,20 @@ print(f"\nSub_entities mono-plataforma: {len(mono)} de {len(sub_sources)} ({len(
 has_subsub = hierarchy.dropna(subset=['sub_sub_entity'])
 no_subsub = hierarchy[hierarchy.sub_sub_entity.isna()]
 
-print(f"Rows com sub_sub: {len(has_subsub):,} ({len(has_subsub)/len(hierarchy)*100:.0f}%)")
-print(f"Rows sem sub_sub: {len(no_subsub):,} ({len(no_subsub)/len(hierarchy)*100:.0f}%)")
-print(f"Sub_subs distintos: {has_subsub.sub_sub_entity.nunique()}")
+display(Markdown(
+    f"**Rows com sub_sub:** {len(has_subsub):,} ({len(has_subsub)/len(hierarchy)*100:.0f}%)  \n"
+    f"**Rows sem sub_sub:** {len(no_subsub):,} ({len(no_subsub)/len(hierarchy)*100:.0f}%)  \n"
+    f"**Sub_subs distintos:** {has_subsub.sub_sub_entity.nunique()}"
+))
 
 # Top sub_subs
 subsub_counts = has_subsub.groupby(['entity', 'sub_entity', 'sub_sub_entity']).conversation_id.nunique().reset_index()
 subsub_counts.columns = ['entity', 'sub', 'sub_sub', 'conversas']
-subsub_counts = subsub_counts.sort_values('conversas', ascending=False)
-
-print(f"\nTop 20 sub_sub_entities:")
-for _, r in subsub_counts.head(20).iterrows():
-    print(f"  {r.conversas:3d}× | {r.entity} → {r.sub} → {r.sub_sub}")
+subsub_counts = subsub_counts.sort_values('conversas', ascending=False).head(20)
+(subsub_counts.style
+    .format({"conversas": "{:,}"})
+    .set_caption("Top 20 sub_sub_entities")
+    .hide(axis="index"))
 ```
 
 ## 3.2 Profundidade efetiva por entity
@@ -290,13 +306,20 @@ fig = px.bar(
 fig.update_layout(height=550, margin=dict(l=200), coloraxis_showscale=False)
 fig.show()
 
-print("Entities mais detalhadas (>60% sub_sub):")
-for _, r in depth_by_entity[depth_by_entity.pct_subsub > 60].sort_values('pct_subsub', ascending=False).iterrows():
-    print(f"  {r.entity:30s} {r.pct_subsub:.0f}% ({r.with_subsub:.0f}/{r.total:.0f})")
+deep_view = depth_by_entity[depth_by_entity.pct_subsub > 60].sort_values('pct_subsub', ascending=False)
+deep_view = deep_view[["entity", "pct_subsub", "with_subsub", "total"]].copy()
+display(
+    deep_view.style
+    .format({"pct_subsub": "{:.0f}%", "with_subsub": "{:,.0f}", "total": "{:,.0f}"})
+    .set_caption("Entities mais detalhadas (>60% sub_sub)")
+    .hide(axis="index")
+)
 
-print("\nEntities rasas (<20% sub_sub):")
-for _, r in depth_by_entity[depth_by_entity.pct_subsub < 20].iterrows():
-    print(f"  {r.entity:30s} {r.pct_subsub:.0f}% ({r.with_subsub:.0f}/{r.total:.0f})")
+shallow_view = depth_by_entity[depth_by_entity.pct_subsub < 20][["entity", "pct_subsub", "with_subsub", "total"]].copy()
+(shallow_view.style
+    .format({"pct_subsub": "{:.0f}%", "with_subsub": "{:,.0f}", "total": "{:,.0f}"})
+    .set_caption("Entities rasas (<20% sub_sub)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -311,10 +334,19 @@ for _, r in depth_by_entity[depth_by_entity.pct_subsub < 20].iterrows():
 membership_count = hierarchy.groupby('conversation_id').entity.nunique()
 multi = membership_count[membership_count > 1]
 
-print(f"Conversas com membership única: {(membership_count == 1).sum():,} ({(membership_count == 1).mean()*100:.1f}%)")
-print(f"Conversas multi-membership: {len(multi):,} ({len(multi)/len(membership_count)*100:.1f}%)")
-print(f"\nDistribuição de memberships:")
-print(membership_count.value_counts().sort_index().to_string())
+display(Markdown(
+    f"**Conversas com membership única:** {(membership_count == 1).sum():,} "
+    f"({(membership_count == 1).mean()*100:.1f}%)  \n"
+    f"**Conversas multi-membership:** {len(multi):,} "
+    f"({len(multi)/len(membership_count)*100:.1f}%)"
+))
+
+mem_dist = (membership_count.value_counts().sort_index()
+            .rename_axis("n_memberships").reset_index(name="n_convs"))
+(mem_dist.style
+    .format({"n_memberships": "{:,}", "n_convs": "{:,}"})
+    .set_caption("Distribuição de memberships por conversa")
+    .hide(axis="index"))
 ```
 
 ## 4.2 Quais entities se sobrepõem?
@@ -341,9 +373,13 @@ pair_df = pd.DataFrame([
 ]).sort_values('count', ascending=False)
 
 if len(pair_df) > 0:
-    print(f"Pares de entities que co-ocorrem em conversas:\n")
-    for _, r in pair_df.head(20).iterrows():
-        print(f"  {r['count']:3d}× | {r.entity_a} + {r.entity_b}")
+    top_pairs_view = pair_df.head(20).rename(columns={"count": "n"})
+    display(
+        top_pairs_view.style
+        .format({"n": "{:,}"})
+        .set_caption("Pares de entities que co-ocorrem em conversas (top 20)")
+        .hide(axis="index")
+    )
 
     # Heatmap de co-ocorrência
     all_entities = sorted(set(pair_df.entity_a) | set(pair_df.entity_b))
@@ -361,7 +397,7 @@ if len(pair_df) > 0:
     fig.update_layout(height=600, width=700)
     fig.show()
 else:
-    print("Sem multi-membership detectado (todas as conversas em 1 entity).")
+    display(Markdown("_Sem multi-membership detectado (todas as conversas em 1 entity)._"))
 ```
 
 ## 4.3 Perfil das conversas multi-membership
@@ -373,12 +409,22 @@ if len(multi) > 0:
     multi_convs = convs[convs.conversation_id.isin(multi_ids)]
     single_convs = convs[convs.conversation_id.isin(membership_count[membership_count == 1].index)]
 
-    print("Comparação: multi-membership vs membership única:\n")
+    cmp_rows = []
     for label, sub in [('Multi-membership', multi_convs), ('Membership única', single_convs)]:
-        print(f"  {label} (N={len(sub):,}):")
-        print(f"    msg_count: mean={sub.message_count.mean():.0f}, median={sub.message_count.median():.0f}")
-        print(f"    Sources: {sub.source.value_counts().head(3).to_dict()}")
-        print()
+        cmp_rows.append({
+            "grupo": label,
+            "N": len(sub),
+            "msg_mean": sub.message_count.mean(),
+            "msg_median": sub.message_count.median(),
+            "top_sources": ", ".join(f"{s} ({n})" for s, n in sub.source.value_counts().head(3).items()),
+        })
+    cmp_df = pd.DataFrame(cmp_rows)
+    display(
+        cmp_df.style
+        .format({"N": "{:,}", "msg_mean": "{:,.0f}", "msg_median": "{:,.0f}"})
+        .set_caption("Comparação: multi-membership vs membership única")
+        .hide(axis="index")
+    )
 
     # Source breakdown
     multi_sources = multi_convs.source.value_counts()
@@ -390,11 +436,12 @@ if len(multi) > 0:
     comparison['multi_pct'] = comparison['multi'] / comparison['multi'].sum() * 100
     comparison['single_pct'] = comparison['single'] / comparison['single'].sum() * 100
     comparison['diff'] = comparison['multi_pct'] - comparison['single_pct']
-
-    print("Source over/under-representation em multi-membership:")
-    for source, row in comparison.sort_values('diff', ascending=False).iterrows():
-        direction = '↑' if row['diff'] > 0 else '↓'
-        print(f"  {source:15s} multi={row.multi_pct:.1f}% vs single={row.single_pct:.1f}% ({direction}{abs(row['diff']):.1f}pp)")
+    comparison = comparison.sort_values('diff', ascending=False).reset_index().rename(columns={"index": "source"})
+    (comparison[["source", "multi_pct", "single_pct", "diff"]].style
+        .format({"multi_pct": "{:.1f}%", "single_pct": "{:.1f}%", "diff": "{:+.1f}pp"})
+        .bar(subset=["diff"], align=0, color=["#10A37F", "#DC2626"])
+        .set_caption("Source over/under-representation em multi-membership")
+        .hide(axis="index"))
 ```
 
 ---
@@ -412,15 +459,20 @@ pg_counts.columns = ['entity', 'pg', 'conversas']
 # Quantos PGs por entity?
 pg_per_entity = pg_counts.groupby('entity').pg.nunique().sort_values(ascending=False)
 
-print("PGs por entity:")
-for entity, n in pg_per_entity.items():
-    print(f"  {entity:30s} → {n} PGs")
+pg_per_entity_df = pg_per_entity.rename_axis("entity").reset_index(name="n_pgs")
+display(
+    pg_per_entity_df.style
+    .format({"n_pgs": "{:,}"})
+    .set_caption("PGs por entity")
+    .hide(axis="index")
+)
 
 # PGs maiores
 top_pgs = pg_counts.sort_values('conversas', ascending=False).head(20)
-print(f"\nTop 20 PGs por volume:")
-for _, r in top_pgs.iterrows():
-    print(f"  {r.conversas:3d}× | {r.entity:25s} → {r.pg}")
+(top_pgs.style
+    .format({"conversas": "{:,}"})
+    .set_caption("Top 20 PGs por volume")
+    .hide(axis="index"))
 ```
 
 ## 5.2 PG → entity alignment
@@ -432,15 +484,25 @@ for _, r in top_pgs.iterrows():
 pg_entities = hierarchy.groupby('project_group').entity.nunique()
 cross_pgs = pg_entities[pg_entities > 1]
 
-print(f"PGs que aparecem em mais de 1 entity: {len(cross_pgs)}")
+display(Markdown(f"**PGs que aparecem em mais de 1 entity:** {len(cross_pgs)}"))
 if len(cross_pgs) > 0:
-    print("\nPGs cross-entity:")
+    cross_pg_rows = []
     for pg, n in cross_pgs.sort_values(ascending=False).items():
         entities = hierarchy[hierarchy.project_group == pg].entity.unique()
-        print(f"  {pg:40s} → {n} entities: {', '.join(entities)}")
+        cross_pg_rows.append({"pg": pg, "n_entities": int(n), "entities": ", ".join(entities)})
+    cross_pg_df = pd.DataFrame(cross_pg_rows)
+    display(
+        cross_pg_df.style
+        .format({"n_entities": "{:,}"})
+        .set_caption("PGs cross-entity")
+        .hide(axis="index")
+    )
 
 mono_pgs = pg_entities[pg_entities == 1]
-print(f"\nPGs mono-entity: {len(mono_pgs)} de {len(pg_entities)} ({len(mono_pgs)/len(pg_entities)*100:.0f}%)")
+Markdown(
+    f"**PGs mono-entity:** {len(mono_pgs)} de {len(pg_entities)} "
+    f"({len(mono_pgs)/len(pg_entities)*100:.0f}%)"
+)
 ```
 
 ---
@@ -466,16 +528,25 @@ fig.update_layout(height=500, hovermode='x unified')
 fig.show()
 
 # Pra cada top sub: quando começa e termina
-print("Ciclo de vida dos top 15 sub_entities:")
+life_rows = []
 for sub in top15_subs:
     s = merged[merged.sub_entity == sub]
     n = s.conversation_id.nunique()
     start = s.created_dt.min()
     end = s.created_dt.max()
     entity = s.entity.iloc[0]
-    s_str = start.strftime('%b/%Y') if pd.notna(start) else '?'
-    e_str = end.strftime('%b/%Y') if pd.notna(end) else '?'
-    print(f"  {sub:35s} ({entity}) → {n:3d} convs, {s_str} → {e_str}")
+    life_rows.append({
+        "sub_entity": sub,
+        "entity": entity,
+        "n_convs": int(n),
+        "primeira": start.strftime('%b/%Y') if pd.notna(start) else '?',
+        "ultima": end.strftime('%b/%Y') if pd.notna(end) else '?',
+    })
+life_df = pd.DataFrame(life_rows)
+(life_df.style
+    .format({"n_convs": "{:,}"})
+    .set_caption("Ciclo de vida dos top 15 sub_entities")
+    .hide(axis="index"))
 ```
 
 ---
@@ -485,17 +556,15 @@ for sub in top15_subs:
 ```{python}
 #| label: summary
 
-print("=" * 70)
-print("RESUMO — Hierarchy Deep Dive")
-print("=" * 70)
+Markdown(f"""
+### RESUMO — Hierarchy Deep Dive
 
-print(f"""
-Hierarquia: {hierarchy.entity.nunique()} entities → {hierarchy.sub_entity.nunique()} subs → {hierarchy.sub_sub_entity.dropna().nunique()} sub_subs
-PGs (scaffolding): {hierarchy.project_group.nunique()}
-Multi-membership: {len(multi):,} conversas ({len(multi)/len(membership_count)*100:.1f}%)
+- **Hierarquia:** {hierarchy.entity.nunique()} entities → {hierarchy.sub_entity.nunique()} subs → {hierarchy.sub_sub_entity.dropna().nunique()} sub_subs
+- **PGs (scaffolding):** {hierarchy.project_group.nunique()}
+- **Multi-membership:** {len(multi):,} conversas ({len(multi)/len(membership_count)*100:.1f}%)
 
-Profundidade varia muito: entities com 3 níveis cheios vs entities rasas (atômicas).
-Sub_entities são majoritariamente mono-plataforma → projetos nascem e vivem numa plataforma.
+Profundidade varia muito: entities com 3 níveis cheios vs entities rasas (atômicas).  \n
+Sub_entities são majoritariamente mono-plataforma → projetos nascem e vivem numa plataforma.  \n
 Multi-membership revela conversas que cruzam fronteiras temáticas.
 """)
 ```

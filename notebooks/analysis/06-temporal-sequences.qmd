@@ -36,6 +36,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
 
 db = DuckDBManager('data/unified')
@@ -61,8 +62,10 @@ merged = merged.merge(topics_pri, on='conversation_id', how='left')
 # Deduplicate multi-membership: pegar a primeira entity por conversa (pra sequências)
 seq = merged.drop_duplicates(subset='conversation_id', keep='first').sort_values('created_dt').reset_index(drop=True)
 
-print(f"Conversas ordenadas: {len(seq):,}")
-print(f"Período: {seq.created_dt.min():%b/%Y} → {seq.created_dt.max():%b/%Y}")
+Markdown(
+    f"**Conversas ordenadas:** {len(seq):,}  \n"
+    f"**Período:** {seq.created_dt.min():%b/%Y} → {seq.created_dt.max():%b/%Y}"
+)
 ```
 
 ---
@@ -101,11 +104,16 @@ fig.update_layout(height=500)
 fig.show()
 
 # Auto-transição (ficar na mesma plataforma)
-print("Auto-transição (ficar na mesma plataforma):")
+auto_rows = []
 for source in trans_pct.index:
     if source in trans_pct.columns:
-        auto = trans_pct.loc[source, source]
-        print(f"  {source:15s} → {auto:.0f}% permanece")
+        auto_rows.append({"source": source, "pct_permanece": trans_pct.loc[source, source]})
+auto_df = pd.DataFrame(auto_rows).sort_values("pct_permanece", ascending=False)
+(auto_df.style
+    .format({"pct_permanece": "{:.0f}%"})
+    .bar(subset=["pct_permanece"], color="#3498DB")
+    .set_caption("Auto-transição (ficar na mesma plataforma)")
+    .hide(axis="index"))
 ```
 
 ## 1.2 Transições entre entities
@@ -123,11 +131,16 @@ trans_entity.columns = ['from', 'to', 'count']
 # Filtrar auto-transições pra ver os switches
 switches = trans_entity[trans_entity['from'] != trans_entity['to']].sort_values('count', ascending=False)
 
-print(f"Transições entity→entity (gap <24h): {same_session_e.shape[0]:,}")
-print(f"Switches (de→para diferente): {switches['count'].sum():,}")
-print(f"\nTop 20 switches mais frequentes:")
-for _, r in switches.head(20).iterrows():
-    print(f"  {r['count']:3d}× | {r['from']:25s} → {r['to']}")
+display(Markdown(
+    f"**Transições entity→entity (gap <24h):** {same_session_e.shape[0]:,}  \n"
+    f"**Switches (de→para diferente):** {int(switches['count'].sum()):,}"
+))
+
+top_sw = switches.head(20).rename(columns={"count": "n"})
+(top_sw.style
+    .format({"n": "{:,}"})
+    .set_caption("Top 20 switches entity→entity mais frequentes")
+    .hide(axis="index"))
 ```
 
 ## 1.3 Sankey de fluxo source → entity (mês a mês)
@@ -198,8 +211,14 @@ fig.show()
 # Fins de semana vs dias úteis
 weekday = seq[seq.dow < 5]
 weekend = seq[seq.dow >= 5]
-print(f"Dias úteis: {len(weekday):,} conversas ({len(weekday)/len(seq)*100:.0f}%)")
-print(f"Fins de semana: {len(weekend):,} conversas ({len(weekend)/len(seq)*100:.0f}%)")
+ww_df = pd.DataFrame([
+    {"periodo": "Dias úteis", "n_convs": len(weekday), "pct": len(weekday)/len(seq)*100},
+    {"periodo": "Fins de semana", "n_convs": len(weekend), "pct": len(weekend)/len(seq)*100},
+])
+(ww_df.style
+    .format({"n_convs": "{:,}", "pct": "{:.0f}%"})
+    .set_caption("Distribuição semanal")
+    .hide(axis="index"))
 ```
 
 ## 2.2 Ritmo semanal por source
@@ -214,10 +233,12 @@ dow_source.columns = [dow_labels[int(i)] for i in dow_source.columns]
 dow_source['weekend_pct'] = (dow_source['Sáb'] + dow_source['Dom']) / dow_source.sum(axis=1) * 100
 dow_source = dow_source.sort_values('weekend_pct', ascending=False)
 
-print("Uso em fim de semana (% do total de cada source):")
-for source, row in dow_source.iterrows():
-    bar = '█' * int(row.weekend_pct / 2)
-    print(f"  {source:15s} {row.weekend_pct:5.1f}% {bar}")
+we_df = dow_source[["weekend_pct"]].reset_index().rename(columns={"weekend_pct": "pct_fim_de_semana"})
+(we_df.style
+    .format({"pct_fim_de_semana": "{:.1f}%"})
+    .bar(subset=["pct_fim_de_semana"], color="#7C3AED")
+    .set_caption("Uso em fim de semana (% do total de cada source)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -243,11 +264,17 @@ fig = px.histogram(
 fig.update_layout(height=350)
 fig.show()
 
-print(f"Gap mediano entre conversas: {gaps.median():.1f}h")
-print(f"Gap médio: {gaps.mean():.1f}h")
-print(f"Gaps < 1h (burst): {(gaps < 1).sum():,} ({(gaps < 1).mean()*100:.0f}%)")
-print(f"Gaps > 24h: {(gaps > 24).sum():,} ({(gaps > 24).mean()*100:.0f}%)")
-print(f"Gaps > 7 dias: {(gaps > 168).sum():,}")
+gap_summary = pd.DataFrame([
+    {"métrica": "Gap mediano (h)", "valor": gaps.median()},
+    {"métrica": "Gap médio (h)", "valor": gaps.mean()},
+    {"métrica": "Gaps < 1h (burst, %)", "valor": (gaps < 1).mean()*100},
+    {"métrica": "Gaps > 24h (%)", "valor": (gaps > 24).mean()*100},
+    {"métrica": "Gaps > 7 dias (n)", "valor": float((gaps > 168).sum())},
+])
+(gap_summary.style
+    .format({"valor": "{:,.1f}"})
+    .set_caption("Resumo dos gaps entre conversas")
+    .hide(axis="index"))
 ```
 
 ## 3.2 Cadência por entity — quais projetos são sprints vs maratonas
@@ -289,13 +316,23 @@ fig.update_traces(textposition='top center', textfont_size=8)
 fig.update_layout(height=500)
 fig.show()
 
-print("Sprints (gap mediano < 5h):")
-for _, r in cad_df[cad_df.median_gap_h < 5].iterrows():
-    print(f"  {r.entity:30s} gap={r.median_gap_h:.1f}h, {r.convs_per_week:.1f} convs/sem, {r.burst_pct:.0f}% burst")
+sprints = cad_df[cad_df.median_gap_h < 5][["entity", "median_gap_h", "convs_per_week", "burst_pct"]].copy()
+display(
+    sprints.style
+    .format({"median_gap_h": "{:.1f}h", "convs_per_week": "{:.1f}",
+             "burst_pct": "{:.0f}%"})
+    .set_caption("Sprints (gap mediano < 5h)")
+    .hide(axis="index")
+)
 
-print("\nMaratonas (gap mediano > 100h):")
-for _, r in cad_df[cad_df.median_gap_h > 100].iterrows():
-    print(f"  {r.entity:30s} gap={r.median_gap_h:.0f}h ({r.median_gap_h/24:.0f} dias), span={r.span_days:.0f} dias")
+maratonas = cad_df[cad_df.median_gap_h > 100].copy()
+maratonas["gap_dias"] = maratonas["median_gap_h"] / 24
+maratonas_view = maratonas[["entity", "median_gap_h", "gap_dias", "span_days"]]
+(maratonas_view.style
+    .format({"median_gap_h": "{:,.0f}h", "gap_dias": "{:,.0f}",
+             "span_days": "{:,.0f}"})
+    .set_caption("Maratonas (gap mediano > 100h)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -348,17 +385,28 @@ fig = px.bar(
 fig.update_layout(height=350, coloraxis_showscale=False)
 fig.show()
 
-print(f"Mediana: {daily_sources.n_sources.median():.0f} plataformas/dia")
-print(f"Máximo: {daily_sources.n_sources.max()} plataformas em um dia")
-print(f"Dias com 3+ plataformas: {(daily_sources.n_sources >= 3).sum()} ({(daily_sources.n_sources >= 3).mean()*100:.0f}%)")
+display(Markdown(
+    f"**Mediana:** {daily_sources.n_sources.median():.0f} plataformas/dia  \n"
+    f"**Máximo:** {daily_sources.n_sources.max()} plataformas em um dia  \n"
+    f"**Dias com 3+ plataformas:** {(daily_sources.n_sources >= 3).sum():,} "
+    f"({(daily_sources.n_sources >= 3).mean()*100:.0f}%)"
+))
 
 multi_days = daily_sources[daily_sources.n_sources >= 4].sort_values('n_sources', ascending=False)
 if len(multi_days) > 0:
-    print(f"\nDias com 4+ plataformas (AI shopping):")
+    multi_rows = []
     for _, r in multi_days.head(10).iterrows():
         day_convs = seq[seq.date == r.date.date()]
-        sources = ', '.join(day_convs.source.unique())
-        print(f"  {r.date:%d/%b/%Y} → {r.n_sources} plataformas: {sources}")
+        multi_rows.append({
+            "data": r.date.strftime('%d/%b/%Y'),
+            "n_plataformas": int(r.n_sources),
+            "plataformas": ', '.join(day_convs.source.unique()),
+        })
+    multi_df = pd.DataFrame(multi_rows)
+    (multi_df.style
+        .format({"n_plataformas": "{:,}"})
+        .set_caption("Dias com 4+ plataformas (AI shopping)")
+        .hide(axis="index"))
 ```
 
 ## 4.3 Streaks — períodos contínuos de atividade
@@ -391,18 +439,27 @@ streaks.append({'start': current_start, 'end': current_end, 'days': length, 'gap
 
 streak_df = pd.DataFrame(streaks).sort_values('days', ascending=False)
 
-print(f"Total de streaks: {len(streak_df)}")
-print(f"Streak mais longo: {streak_df.days.max()} dias")
-print(f"Streak mediano: {streak_df.days.median():.0f} dias")
+display(Markdown(
+    f"**Total de streaks:** {len(streak_df):,}  \n"
+    f"**Streak mais longo:** {streak_df.days.max()} dias  \n"
+    f"**Streak mediano:** {streak_df.days.median():.0f} dias"
+))
 
-print(f"\nTop 10 streaks mais longos:")
-for _, r in streak_df.head(10).iterrows():
-    print(f"  {r.days:3d} dias | {r['start']} → {r['end']}")
+top_streaks = streak_df.head(10)[["days", "start", "end"]].copy()
+display(
+    top_streaks.style
+    .format({"days": "{:,}"})
+    .set_caption("Top 10 streaks mais longos")
+    .hide(axis="index")
+)
 
-print(f"\nMaiores gaps (pausa do uso de AI):")
 gap_df = streak_df[streak_df.gap_after > 0].sort_values('gap_after', ascending=False)
-for _, r in gap_df.head(10).iterrows():
-    print(f"  {r.gap_after:3d} dias de pausa após {r['end']}")
+top_gaps = gap_df.head(10)[["gap_after", "end"]].copy()
+top_gaps.columns = ["dias_pausa", "apos"]
+(top_gaps.style
+    .format({"dias_pausa": "{:,}"})
+    .set_caption("Maiores gaps (pausa do uso de AI)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -412,27 +469,25 @@ for _, r in gap_df.head(10).iterrows():
 ```{python}
 #| label: summary
 
-print("=" * 70)
-print("RESUMO — Temporal Sequences")
-print("=" * 70)
-
 auto_trans = [trans_pct.loc[s, s] for s in trans_pct.index if s in trans_pct.columns]
 avg_auto = np.mean(auto_trans) if auto_trans else 0
 
-print(f"""
-Transições:
-  Auto-transição média (ficar na mesma plataforma): {avg_auto:.0f}%
-  Switches entity→entity mais comuns: ver seção 1.2
+Markdown(f"""
+### RESUMO — Temporal Sequences
 
-Ritmo:
-  Gap mediano entre conversas: {gaps.median():.1f}h
-  Bursts (<1h gap): {(gaps < 1).mean()*100:.0f}% das transições
-  Dias com 3+ plataformas: {(daily_sources.n_sources >= 3).mean()*100:.0f}%
+**Transições**
+- Auto-transição média (ficar na mesma plataforma): {avg_auto:.0f}%
+- Switches entity→entity mais comuns: ver seção 1.2
 
-Streaks:
-  Mais longo: {streak_df.days.max()} dias consecutivos
-  Mediano: {streak_df.days.median():.0f} dias
-  Maior pausa: {gap_df.gap_after.max() if len(gap_df) > 0 else 0} dias
+**Ritmo**
+- Gap mediano entre conversas: {gaps.median():.1f}h
+- Bursts (<1h gap): {(gaps < 1).mean()*100:.0f}% das transições
+- Dias com 3+ plataformas: {(daily_sources.n_sources >= 3).mean()*100:.0f}%
+
+**Streaks**
+- Mais longo: {streak_df.days.max()} dias consecutivos
+- Mediano: {streak_df.days.median():.0f} dias
+- Maior pausa: {gap_df.gap_after.max() if len(gap_df) > 0 else 0} dias
 """)
 ```
 

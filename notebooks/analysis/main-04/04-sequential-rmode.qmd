@@ -204,7 +204,11 @@ for i in mask.index:
                 'z_score': round(z_df.loc[i, j], 2)
             })
 pairs_df = pd.DataFrame(pairs).sort_values('z_score', ascending=False)
-print(pairs_df.head(25).to_string(index=False))
+pairs_view = pairs_df.head(25)
+(pairs_view.style
+    .format({"observado": "{:,}", "esperado": "{:,.1f}", "z_score": "{:,.2f}"})
+    .set_caption("Top 25 transições por z-score (observado vs esperado)")
+    .hide(axis="index"))
 ```
 
 ## Insights preliminares

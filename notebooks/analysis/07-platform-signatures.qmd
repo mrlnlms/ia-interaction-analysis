@@ -37,6 +37,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
 
 db = DuckDBManager('data/unified')
@@ -83,7 +84,7 @@ topics_pri = topics[topics.role == 'primary'][['conversation_id', 'topic']].rena
 merged = merged.merge(topics_pri, on='conversation_id', how='left')
 
 sources = sorted(merged.source.unique())
-print(f"Universo: {len(merged):,} conversas, {len(sources)} sources")
+Markdown(f"**Universo:** {len(merged):,} conversas, {len(sources)} sources")
 ```
 
 ---
@@ -129,8 +130,11 @@ fig.update_layout(
 fig.show()
 
 # Tabela bruta
-print("Valores absolutos (mediana):")
-print(metrics.round(1).to_string())
+metrics_view = metrics.round(1).reset_index()
+(metrics_view.style
+    .format({c: "{:,.1f}" for c in metrics_view.columns if c != "source"})
+    .set_caption("Valores absolutos (mediana) por source")
+    .hide(axis="index"))
 ```
 
 ---
@@ -160,11 +164,16 @@ fig.update_layout(
 fig.show()
 
 # Peak hours por source
-print("Horário de pico por plataforma:")
+peak_rows = []
 for source in hourly_pct.index:
     peak = hourly_pct.loc[source].idxmax()
     pct = hourly_pct.loc[source].max()
-    print(f"  {source:15s} → {int(peak):02d}h ({pct:.1f}%)")
+    peak_rows.append({"source": source, "hora_pico": f"{int(peak):02d}h", "pct": pct})
+peak_df = pd.DataFrame(peak_rows)
+(peak_df.style
+    .format({"pct": "{:.1f}%"})
+    .set_caption("Horário de pico por plataforma")
+    .hide(axis="index"))
 ```
 
 ## 2.1 Adoption curve — quando cada plataforma entra e sai
@@ -204,12 +213,24 @@ fig.show()
 
 # Churn: plataformas que não são usadas no último mês do dataset
 last_month = merged.created_dt.max() - pd.Timedelta(days=30)
-print("Status no último mês do dataset:")
+churn_rows = []
 for source, row in source_timeline.iterrows():
     if pd.isna(row['last']):
         continue
-    status = '✅ ativa' if row['last'] >= last_month else f'⏸ última vez {row["last"]:%b/%Y}'
-    print(f"  {source:15s} → {status} ({row.n_convs} convs total)")
+    if row['last'] >= last_month:
+        status = "ativa"
+    else:
+        status = f"última vez {row['last']:%b/%Y}"
+    churn_rows.append({
+        "source": source,
+        "status": status,
+        "n_convs_total": int(row.n_convs),
+    })
+churn_df = pd.DataFrame(churn_rows)
+(churn_df.style
+    .format({"n_convs_total": "{:,}"})
+    .set_caption("Status no último mês do dataset")
+    .hide(axis="index"))
 ```
 
 ---
@@ -264,10 +285,20 @@ fig.update_traces(marker_size=5)
 fig.update_layout(height=550)
 fig.show()
 
-print("Medianas por source:")
+med_rows = []
 for source in sources:
     s = merged[merged.source == source]
-    print(f"  {source:15s} user={s.avg_user_wc.median():.0f} wds/msg, asst={s.avg_asst_wc.median():.0f} wds/msg, ratio={s.word_ratio.median():.1f}")
+    med_rows.append({
+        "source": source,
+        "user_wds_msg": s.avg_user_wc.median(),
+        "asst_wds_msg": s.avg_asst_wc.median(),
+        "ratio": s.word_ratio.median(),
+    })
+med_df = pd.DataFrame(med_rows)
+(med_df.style
+    .format({"user_wds_msg": "{:,.0f}", "asst_wds_msg": "{:,.0f}", "ratio": "{:.1f}"})
+    .set_caption("Medianas por source")
+    .hide(axis="index"))
 ```
 
 ## 3.3 Conversas curtas vs longas — perfil por plataforma
@@ -332,16 +363,27 @@ for source in sources:
 spec_df = pd.DataFrame(specialization)
 
 # Top 3 "especialidades" de cada source (maior lift, mín 3 conversas)
-print("Especialidades de cada plataforma (lift = overrepresentation vs média):\n")
+spec_rows = []
 for source in sources:
     sub = spec_df[(spec_df.source == source) & (spec_df.n_convs >= 3)]
     if len(sub) == 0:
         continue
     top3 = sub.nlargest(3, 'lift')
-    print(f"  {source}:")
     for _, r in top3.iterrows():
-        print(f"    {r.topic:35s} lift={r.lift:.1f}× ({r.n_convs} convs, {r.local_pct:.1f}% local vs {r.global_pct:.1f}% global)")
-    print()
+        spec_rows.append({
+            "source": source,
+            "topic": r.topic,
+            "lift": r.lift,
+            "n_convs": int(r.n_convs),
+            "local_pct": r.local_pct,
+            "global_pct": r.global_pct,
+        })
+spec_table = pd.DataFrame(spec_rows)
+(spec_table.style
+    .format({"lift": "{:.1f}×", "n_convs": "{:,}",
+             "local_pct": "{:.1f}%", "global_pct": "{:.1f}%"})
+    .set_caption("Especialidades de cada plataforma (lift = overrepresentation vs média)")
+    .hide(axis="index"))
 ```
 
 ```{python}
@@ -403,7 +445,6 @@ fig.show()
 # Entropia do portfolio (diversidade)
 from scipy.stats import entropy
 
-print("Diversidade do portfolio de entities (entropia de Shannon):")
 portfolio_ent = []
 for source in sources:
     sub = merged[merged.source == source]
@@ -412,9 +453,11 @@ for source in sources:
     portfolio_ent.append({'source': source, 'entropy': h, 'n_entities': len(dist), 'n_convs': len(sub)})
 
 pe_df = pd.DataFrame(portfolio_ent).sort_values('entropy', ascending=False)
-for _, r in pe_df.iterrows():
-    bar = '█' * int(r.entropy * 3)
-    print(f"  {r.source:15s} H={r.entropy:.2f} ({r.n_entities:.0f} entities, {r.n_convs:.0f} convs) {bar}")
+(pe_df.style
+    .format({"entropy": "{:.2f}", "n_entities": "{:,}", "n_convs": "{:,}"})
+    .bar(subset=["entropy"], color="#10A37F")
+    .set_caption("Diversidade do portfolio de entities (entropia de Shannon)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -424,18 +467,15 @@ for _, r in pe_df.iterrows():
 ```{python}
 #| label: distinctiveness
 
-print("=" * 70)
-print("O QUE TORNA CADA PLATAFORMA ÚNICA")
-print("=" * 70)
+display(Markdown("### O QUE TORNA CADA PLATAFORMA ÚNICA"))
 
+dist_rows = []
 for source in sources:
     sub = merged[merged.source == source]
     if len(sub) < 5:
         continue
 
     n = len(sub)
-    median_msgs = sub.n_msgs.median()
-    median_ratio = sub.word_ratio.median()
     top_entity = sub.entity.value_counts().index[0]
     top_entity_pct = sub.entity.value_counts().iloc[0] / n * 100
 
@@ -446,15 +486,22 @@ for source in sources:
     spec_sub = spec_df[(spec_df.source == source) & (spec_df.n_convs >= 3)]
     top_spec = spec_sub.nlargest(1, 'lift').iloc[0] if len(spec_sub) > 0 else None
 
-    print(f"\n{'─' * 50}")
-    print(f"  {source.upper()} ({n} convs)")
-    print(f"  Conversas: mediana {median_msgs:.0f} msgs")
-    print(f"  Verbosidade AI: {median_ratio:.1f}× (ratio asst/user)")
-    print(f"  Entity dominante: {top_entity} ({top_entity_pct:.0f}%)")
-    if peak_hour is not None:
-        print(f"  Horário de pico: {int(peak_hour):02d}h")
-    if top_spec is not None:
-        print(f"  Especialidade: {top_spec.topic} (lift={top_spec.lift:.1f}×)")
+    dist_rows.append({
+        "source": source.upper(),
+        "n_convs": n,
+        "msgs_median": sub.n_msgs.median(),
+        "verb_ai_ratio": sub.word_ratio.median(),
+        "entity_dominante": f"{top_entity} ({top_entity_pct:.0f}%)",
+        "hora_pico": f"{int(peak_hour):02d}h" if peak_hour is not None else "—",
+        "especialidade": (f"{top_spec.topic} (lift={top_spec.lift:.1f}×)"
+                          if top_spec is not None else "—"),
+    })
+dist_df = pd.DataFrame(dist_rows)
+(dist_df.style
+    .format({"n_convs": "{:,}", "msgs_median": "{:,.0f}",
+             "verb_ai_ratio": "{:.1f}×"})
+    .set_caption("Assinatura distintiva de cada plataforma")
+    .hide(axis="index"))
 ```
 
 ```{python}

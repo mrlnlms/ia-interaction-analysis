@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import numpy as np
 from pathlib import Path
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
 
 db = DuckDBManager(Path("../../data/unified"))
@@ -81,7 +82,11 @@ plt.show()
 stats = prompt_len.groupby("source")["char_count"].describe()[["mean", "50%", "min", "max"]]
 stats.columns = ["media", "mediana", "min", "max"]
 stats.index = stats.index.map(LABELS)
-stats.sort_values("mediana", ascending=False).round(0)
+stats = stats.sort_values("mediana", ascending=False).reset_index().rename(columns={"source": "fonte"})
+(stats.style
+    .format({"media": "{:,.0f}", "mediana": "{:,.0f}", "min": "{:,.0f}", "max": "{:,.0f}"})
+    .set_caption("Comprimento de prompt: estatísticas por fonte")
+    .hide(axis="index"))
 ```
 
 # 2. Conversas de 1 turno vs multi-turno
@@ -123,7 +128,12 @@ plt.show()
 # Numeros absolutos
 turn_dist.index = turn_dist.index.map(LABELS)
 turn_dist["total"] = turn_dist.sum(axis=1)
-turn_dist
+turn_view = turn_dist.reset_index().rename(columns={"source": "fonte"})
+fmt = {c: "{:,.0f}" for c in turn_view.columns if c != "fonte"}
+(turn_view.style
+    .format(fmt)
+    .set_caption("Distribuição de tamanho de conversa (números absolutos)")
+    .hide(axis="index"))
 ```
 
 # 3. Horarios por plataforma
@@ -191,15 +201,23 @@ def tokenize(text):
     return [w for w in words if w not in stopwords]
 
 # Top termos por fonte
+top_rows = []
 for source in ["chatgpt", "claude_ai", "deepseek", "qwen", "perplexity"]:
     source_titles = titles[titles["source"] == source]["title"]
     all_words = []
     for t in source_titles:
         all_words.extend(tokenize(t))
     top = Counter(all_words).most_common(15)
-    print(f"\n=== {LABELS[source]} ({len(source_titles)} titulos) ===")
-    for word, count in top:
-        print(f"  {word:20s} {count}")
+    top_rows.append({
+        "fonte": LABELS[source],
+        "n_titulos": len(source_titles),
+        "top_15_termos": ", ".join(f"{w} ({n})" for w, n in top),
+    })
+top_terms_df = pd.DataFrame(top_rows)
+(top_terms_df.style
+    .format({"n_titulos": "{:,}"})
+    .set_caption("Top 15 termos nos títulos por fonte")
+    .hide(axis="index"))
 ```
 
 ```{python}
@@ -290,8 +308,13 @@ lang_sample["month"] = lang_sample["created_at"].dt.to_period("M").apply(lambda 
 lang_monthly = lang_sample.groupby(["month", "lang"]).size().unstack(fill_value=0)
 lang_monthly_pct = lang_monthly.div(lang_monthly.sum(axis=1), axis=0) * 100
 
-print("Evolucao pt vs en ao longo do tempo (% por mes):")
-lang_monthly_pct[cols_order].tail(12).round(1)
+lang_view = lang_monthly_pct[cols_order].tail(12).round(1).reset_index().rename(columns={"month": "mes"})
+lang_view["mes"] = lang_view["mes"].dt.strftime("%b/%Y")
+fmt_lang = {c: "{:.1f}%" for c in lang_view.columns if c != "mes"}
+(lang_view.style
+    .format(fmt_lang)
+    .set_caption("Evolução pt vs en ao longo do tempo (% por mês — últimos 12)")
+    .hide(axis="index"))
 ```
 
 # 6. Primeiro prompt de cada conversa
@@ -311,11 +334,15 @@ first_msgs["tipo"] = pd.cut(
     labels=["Curto (<50)", "Medio (50-200)", "Longo (200-1k)", "Dump (1k+)"]
 )
 
-print("=== Tipo de abertura por plataforma ===\n")
 opener_dist = first_msgs.groupby(["source", "tipo"]).size().unstack(fill_value=0)
 opener_dist.index = opener_dist.index.map(LABELS)
 opener_pct = opener_dist.div(opener_dist.sum(axis=1), axis=0) * 100
-opener_pct.round(1)
+opener_view = opener_pct.round(1).reset_index().rename(columns={"source": "fonte"})
+fmt_op = {c: "{:.1f}%" for c in opener_view.columns if c != "fonte"}
+(opener_view.style
+    .format(fmt_op)
+    .set_caption("Tipo de abertura por plataforma (%)")
+    .hide(axis="index"))
 ```
 
 ```{python}
@@ -343,18 +370,25 @@ attach_convs = db.query("""
     WHERE m.attachment_names IS NOT NULL
 """)
 
-print(f"Mensagens com anexos: {len(attach_convs)}")
-print(f"\nPor plataforma:")
+display(Markdown(f"**Mensagens com anexos:** {len(attach_convs):,}"))
+
 attach_by_source = attach_convs.groupby("source").size().reset_index(name="n")
 attach_by_source["fonte"] = attach_by_source["source"].map(LABELS)
-print(attach_by_source[["fonte", "n"]].sort_values("n", ascending=False).to_string(index=False))
+attach_view = attach_by_source[["fonte", "n"]].sort_values("n", ascending=False)
+(attach_view.style
+    .format({"n": "{:,}"})
+    .set_caption("Mensagens com anexos por plataforma")
+    .hide(axis="index"))
 ```
 
 ```{python}
 # Tipos de conteudo mais comuns nas mensagens com anexo
-print("\nContent types em mensagens com anexo:")
-ct_attach = attach_convs["content_types"].value_counts().head(10)
-print(ct_attach.to_string())
+ct_attach = (attach_convs["content_types"].value_counts().head(10)
+             .rename_axis("content_type").reset_index(name="n"))
+(ct_attach.style
+    .format({"n": "{:,}"})
+    .set_caption("Top 10 content_types em mensagens com anexo")
+    .hide(axis="index"))
 ```
 
 # 8. Chain-of-thought (thinking)
@@ -369,12 +403,28 @@ thinking_msgs = db.query("""
 """)
 
 if len(thinking_msgs) > 0:
-    print(f"Mensagens com thinking: {len(thinking_msgs)}")
-    print(f"\nPor fonte:")
-    print(thinking_msgs["source"].map(LABELS).value_counts().to_string())
-    print(f"\nComprimento do thinking:")
-    print(thinking_msgs["thinking_len"].describe().round(0))
-    print(f"\nCorrelacao thinking_len x response_len: {thinking_msgs['thinking_len'].corr(thinking_msgs['response_len']):.2f}")
+    display(Markdown(f"**Mensagens com thinking:** {len(thinking_msgs):,}"))
+
+    thinking_by_fonte = (thinking_msgs["source"].map(LABELS).value_counts()
+                        .rename_axis("fonte").reset_index(name="n"))
+    display(
+        thinking_by_fonte.style
+        .format({"n": "{:,}"})
+        .set_caption("Mensagens com thinking por fonte")
+        .hide(axis="index")
+    )
+
+    desc = (thinking_msgs["thinking_len"].describe().round(0)
+            .rename_axis("estatística").reset_index(name="thinking_len"))
+    display(
+        desc.style
+        .format({"thinking_len": "{:,.0f}"})
+        .set_caption("Comprimento do thinking")
+        .hide(axis="index")
+    )
+
+    corr = thinking_msgs['thinking_len'].corr(thinking_msgs['response_len'])
+    display(Markdown(f"**Correlação thinking_len × response_len:** {corr:.2f}"))
 ```
 
 ```{python}
@@ -477,9 +527,15 @@ plt.show()
 
 ```{python}
 # Resumo
-print(f"Semanas mono-plataforma: {(weekly_sources['n_sources'] == 1).sum()}")
-print(f"Semanas multi-plataforma: {(weekly_sources['n_sources'] > 1).sum()}")
-print(f"Maximo de plataformas numa semana: {weekly_sources['n_sources'].max()}")
+summary_df = pd.DataFrame([
+    {"métrica": "Semanas mono-plataforma", "valor": int((weekly_sources['n_sources'] == 1).sum())},
+    {"métrica": "Semanas multi-plataforma", "valor": int((weekly_sources['n_sources'] > 1).sum())},
+    {"métrica": "Máximo de plataformas numa semana", "valor": int(weekly_sources['n_sources'].max())},
+])
+(summary_df.style
+    .format({"valor": "{:,}"})
+    .set_caption("Resumo: diversificação semanal")
+    .hide(axis="index"))
 ```
 
 ```{python}

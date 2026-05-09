@@ -1,0 +1,12 @@
+# Configuracao global dos notebooks deste projeto.
+# Front matter individual sobrescreve o que estiver aqui.
+#
+# Convencao: todo bloco de codigo Python fica colapsado por default
+# (code-fold: true). Leitor ve a narrativa + tabelas + plots sem o ruido
+# do codigo, mas tem botao "Code" pra expandir bloco a bloco e botao
+# "Show All Code" no topo (code-tools: true).
+
+format:
+  html:
+    code-fold: true
+    code-tools: true

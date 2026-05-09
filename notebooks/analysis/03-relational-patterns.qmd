@@ -37,6 +37,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
 
 db = DuckDBManager('data/unified')
@@ -94,8 +95,12 @@ SOURCE_COLORS = {
     'gemini_cli': '#0F9D58',
 }
 
-print(f"Universo: {len(merged):,} conversas | {merged.source.nunique()} sources | {merged.entity.nunique()} entities")
-print(f"Com primary topic: {merged.primary_topic.notna().sum():,} | Com secondary: {merged.secondary_topic.notna().sum():,}")
+Markdown(
+    f"**Universo:** {len(merged):,} conversas | {merged.source.nunique()} sources | "
+    f"{merged.entity.nunique()} entities  \n"
+    f"**Com primary topic:** {merged.primary_topic.notna().sum():,} | "
+    f"**Com secondary:** {merged.secondary_topic.notna().sum():,}"
+)
 ```
 
 ---
@@ -141,23 +146,34 @@ topic_spread = with_topic.groupby('primary_topic').entity.nunique().sort_values(
 exclusive = topic_spread[topic_spread == 1]
 shared = topic_spread[topic_spread >= 5]
 
-print(f"Topics que aparecem em 1 entity só (exclusivos): {len(exclusive)}")
-print(f"Topics que aparecem em 5+ entities (transversais): {len(shared)}")
+display(Markdown(
+    f"**Topics em 1 entity só (exclusivos):** {len(exclusive)}  \n"
+    f"**Topics em 5+ entities (transversais):** {len(shared)}"
+))
 
 # Mostrar os exclusivos com mais conversas
 excl_detail = with_topic[with_topic.primary_topic.isin(exclusive.index)]
 excl_counts = excl_detail.groupby(['primary_topic', 'entity']).conversation_id.nunique().reset_index()
 excl_counts.columns = ['topic', 'entity', 'conversas']
-excl_counts = excl_counts.sort_values('conversas', ascending=False)
+excl_counts = excl_counts.sort_values('conversas', ascending=False).head(15)
+display(
+    excl_counts.style
+    .format({"conversas": "{:,}"})
+    .set_caption("Top 15 topics exclusivos de uma entity")
+    .hide(axis="index")
+)
 
-print(f"\nTop 15 topics exclusivos de uma entity:")
-for _, r in excl_counts.head(15).iterrows():
-    print(f"  {r.conversas:3d}× | {r.topic:40s} → só em {r.entity}")
-
-print(f"\nTopics transversais (5+ entities):")
+shared_rows = []
 for topic, n_ent in shared.items():
     n_convs = with_topic[with_topic.primary_topic == topic].conversation_id.nunique()
-    print(f"  {n_convs:3d}× | {topic:40s} → {n_ent} entities")
+    shared_rows.append({"topic": topic, "n_entities": int(n_ent), "n_convs": int(n_convs)})
+shared_df = pd.DataFrame(shared_rows, columns=["topic", "n_entities", "n_convs"])
+if not shared_df.empty:
+    shared_df = shared_df.sort_values("n_convs", ascending=False)
+(shared_df.style
+    .format({"n_convs": "{:,}", "n_entities": "{:,}"})
+    .set_caption(f"Topics transversais (5+ entities) — {len(shared_df)} topics")
+    .hide(axis="index"))
 ```
 
 ## 1.3 DNA temático de cada entity
@@ -168,16 +184,23 @@ for topic, n_ent in shared.items():
 # Pra cada entity: quais os top 5 topics? (perfil temático)
 entities_sorted = merged.entity.value_counts().index.tolist()
 
+dna_rows = []
 for entity in entities_sorted:
     sub = with_topic[with_topic.entity == entity]
     if len(sub) == 0:
         continue
     top5 = sub.primary_topic.value_counts().head(5)
     total = len(sub)
-    parts = [f"{t} ({n}, {n/total*100:.0f}%)" for t, n in top5.items()]
-    print(f"\n{entity} ({total} convs com topic):")
-    for p in parts:
-        print(f"  → {p}")
+    dna_rows.append({
+        "entity": entity,
+        "n_convs": total,
+        "top_5_topics": ", ".join(f"{t} ({n}, {n/total*100:.0f}%)" for t, n in top5.items()),
+    })
+dna_df = pd.DataFrame(dna_rows)
+(dna_df.style
+    .format({"n_convs": "{:,}"})
+    .set_caption("DNA temático: top 5 topics por entity")
+    .hide(axis="index"))
 ```
 
 ---
@@ -217,9 +240,12 @@ fig.update_traces(textposition='top center')
 fig.update_layout(height=450)
 fig.show()
 
-print("Leitura: alta entropia + muitos topics = generalista. Baixa entropia = especialista.")
-for _, r in se_df.iterrows():
-    print(f"  {r.source:15s} → {r.n_topics:2.0f} topics, H={r.entropy:.2f}, {r.n_convs:.0f} convs")
+display(Markdown("**Leitura:** alta entropia + muitos topics = generalista. Baixa entropia = especialista."))
+view = se_df[["source", "n_topics", "entropy", "n_convs"]].copy()
+(view.style
+    .format({"n_topics": "{:,.0f}", "entropy": "{:.2f}", "n_convs": "{:,.0f}"})
+    .set_caption("Diversidade temática por source")
+    .hide(axis="index"))
 ```
 
 ## 2.2 Topics que migram entre plataformas
@@ -231,16 +257,21 @@ for _, r in se_df.iterrows():
 topic_sources = with_topic.groupby('primary_topic').source.nunique()
 cross_topics = topic_sources[topic_sources >= 3].index
 
-print(f"Topics presentes em 3+ plataformas: {len(cross_topics)}\n")
+display(Markdown(f"**Topics presentes em 3+ plataformas:** {len(cross_topics)}"))
 
 # Pra cada um: timeline de primeira aparição por source
+mig_rows = []
 for topic in sorted(cross_topics):
     sub = with_topic[with_topic.primary_topic == topic]
     first_by_source = sub.groupby('source').created_dt.min().sort_values()
-    sources_str = " → ".join([f"{s} ({d:%b/%y})" for s, d in first_by_source.items()])
-    print(f"  {topic}")
-    print(f"    {sources_str}")
-    print()
+    mig_rows.append({
+        "topic": topic,
+        "trajetoria": " → ".join(f"{s} ({d:%b/%y})" for s, d in first_by_source.items()),
+    })
+mig_df = pd.DataFrame(mig_rows)
+(mig_df.style
+    .set_caption("Trajetória de primeira aparição por source (topics cross-platform)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -307,14 +338,22 @@ fig.update_xaxes(tickangle=45)
 fig.show()
 
 # Detectar picos
-print("Picos de atividade (>2× a média da entity):")
+peaks_rows = []
 for entity in eq.index:
     row = eq.loc[entity]
     mean_val = row[row > 0].mean()
     peaks = row[row > mean_val * 2]
     if len(peaks) > 0:
-        peak_str = ", ".join([f"{q} ({v:.0f})" for q, v in peaks.items()])
-        print(f"  {entity:30s} (média={mean_val:.0f}) → picos: {peak_str}")
+        peaks_rows.append({
+            "entity": entity,
+            "media": mean_val,
+            "picos": ", ".join(f"{q} ({v:.0f})" for q, v in peaks.items()),
+        })
+peaks_df = pd.DataFrame(peaks_rows)
+(peaks_df.style
+    .format({"media": "{:,.0f}"})
+    .set_caption("Picos de atividade (>2× a média da entity)")
+    .hide(axis="index"))
 ```
 
 ## 3.3 Ausências suspeitas
@@ -325,19 +364,39 @@ for entity in eq.index:
 # Entities que param de aparecer antes do fim do dataset
 dataset_end = merged.created_dt.max()
 
-print("Entities que desapareceram antes de 2026:\n")
+disappeared = []
 for entity, row in entity_periods.iterrows():
     last = row['end']
     if pd.notna(last) and last < pd.Timestamp('2026-01-01'):
         gap_days = (dataset_end - last).days
-        print(f"  {entity:30s} última conversa: {last:%d/%b/%Y} ({gap_days} dias atrás)")
+        disappeared.append({
+            "entity": entity,
+            "ultima_conversa": last.strftime('%d/%b/%Y'),
+            "dias_atras": gap_days,
+        })
+disappeared_df = pd.DataFrame(disappeared)
+display(
+    disappeared_df.style
+    .format({"dias_atras": "{:,}"})
+    .set_caption("Entities que desapareceram antes de 2026")
+    .hide(axis="index")
+)
 
 # Entities que aparecem SÓ recentemente
-print("\nEntities que só aparecem a partir de 2025:\n")
+recent = []
 for entity, row in entity_periods.iterrows():
     first = row['start']
     if pd.notna(first) and first >= pd.Timestamp('2025-01-01'):
-        print(f"  {entity:30s} primeira conversa: {first:%d/%b/%Y} ({row.n_convs} convs)")
+        recent.append({
+            "entity": entity,
+            "primeira_conversa": first.strftime('%d/%b/%Y'),
+            "n_convs": int(row.n_convs),
+        })
+recent_df = pd.DataFrame(recent)
+(recent_df.style
+    .format({"n_convs": "{:,}"})
+    .set_caption("Entities que só aparecem a partir de 2025")
+    .hide(axis="index"))
 ```
 
 ---
@@ -372,13 +431,19 @@ fig.add_vline(x=1, line_dash='dash', line_color='gray', annotation_text='paridad
 fig.update_layout(height=550, margin=dict(l=200), coloraxis_showscale=False)
 fig.show()
 
-print("Onde VOCÊ fala proporcionalmente mais (ratio < 2):")
-for _, r in entity_verb[entity_verb.ratio < 2].iterrows():
-    print(f"  {r.entity:30s} ratio={r.ratio:.1f}")
+user_strong = entity_verb[entity_verb.ratio < 2][["entity", "ratio"]].copy()
+display(
+    user_strong.style
+    .format({"ratio": "{:.1f}"})
+    .set_caption("Onde VOCÊ fala proporcionalmente mais (ratio < 2)")
+    .hide(axis="index")
+)
 
-print("\nOnde a AI domina (ratio > 5):")
-for _, r in entity_verb[entity_verb.ratio > 5].sort_values('ratio', ascending=False).iterrows():
-    print(f"  {r.entity:30s} ratio={r.ratio:.1f}")
+ai_strong = entity_verb[entity_verb.ratio > 5].sort_values("ratio", ascending=False)[["entity", "ratio"]].copy()
+(ai_strong.style
+    .format({"ratio": "{:.1f}"})
+    .set_caption("Onde a AI domina (ratio > 5)")
+    .hide(axis="index"))
 ```
 
 ## 4.2 Word ratio por source × entity (os extremos)
@@ -395,13 +460,19 @@ se_verb = se_verb[se_verb.n >= 5]  # mínimo 5 conversas
 se_verb['ratio'] = se_verb['total_asst'] / se_verb['total_user']
 
 # Top 10 mais desbalanceados pra cada lado
-print("Top 10 combinações source×entity onde AI é MAIS verbosa:")
-for _, r in se_verb.nlargest(10, 'ratio').iterrows():
-    print(f"  {r.ratio:5.1f}× | {r.source:15s} × {r.entity:25s} ({r.n:.0f} convs)")
+top_ai = se_verb.nlargest(10, 'ratio')[["source", "entity", "ratio", "n"]].copy()
+display(
+    top_ai.style
+    .format({"ratio": "{:.1f}×", "n": "{:,.0f}"})
+    .set_caption("Top 10 combinações source×entity onde AI é MAIS verbosa")
+    .hide(axis="index")
+)
 
-print(f"\nTop 10 onde VOCÊ fala mais (menor ratio):")
-for _, r in se_verb.nsmallest(10, 'ratio').iterrows():
-    print(f"  {r.ratio:5.1f}× | {r.source:15s} × {r.entity:25s} ({r.n:.0f} convs)")
+top_user = se_verb.nsmallest(10, 'ratio')[["source", "entity", "ratio", "n"]].copy()
+(top_user.style
+    .format({"ratio": "{:.1f}×", "n": "{:,.0f}"})
+    .set_caption("Top 10 onde VOCÊ fala mais (menor ratio)")
+    .hide(axis="index"))
 ```
 
 ## 4.3 Verbosidade ao longo do tempo
@@ -443,8 +514,10 @@ fig.add_hline(y=1, line_dash='dash', line_color='gray')
 fig.update_layout(height=450, hovermode='x unified')
 fig.show()
 
-print("Interpretação: ratio subindo = AI produzindo mais texto por unidade de input humano.")
-print("Pode refletir: modelos mais verbosos, prompts mais concisos, ou mudança de tipo de tarefa.")
+Markdown(
+    "**Interpretação:** ratio subindo = AI produzindo mais texto por unidade de input humano.  \n"
+    "Pode refletir: modelos mais verbosos, prompts mais concisos, ou mudança de tipo de tarefa."
+)
 ```
 
 ---
@@ -494,14 +567,19 @@ fig.update_layout(height=400)
 fig.show()
 
 # Madrugada vs dia
-print("Atividade noturna (22h-5h) como % do total por source:")
+nat_rows = []
 for source in sh.index:
     row = sh.loc[source]
     noturna = row[[h for h in row.index if h >= 22 or h <= 5]].sum()
     total = row.sum()
     pct = noturna / total * 100 if total > 0 else 0
-    bar = '█' * int(pct / 2)
-    print(f"  {source:15s} {pct:5.1f}% {bar}")
+    nat_rows.append({"source": source, "pct_noturno": pct})
+nat_df = pd.DataFrame(nat_rows).sort_values("pct_noturno", ascending=False)
+(nat_df.style
+    .format({"pct_noturno": "{:.1f}%"})
+    .bar(subset=["pct_noturno"], color="#7C3AED")
+    .set_caption("Atividade noturna (22h–5h) como % do total por source")
+    .hide(axis="index"))
 ```
 
 ## 5.3 Day period × entity — quem é trabalho, quem é madrugada
@@ -526,11 +604,13 @@ fig.update_layout(height=550, margin=dict(l=200))
 fig.show()
 
 # Entities mais noturnas
-print("Entities com >20% na madrugada:")
 if 'madrugada' in dp_pct.columns:
     noturnas = dp_pct[dp_pct['madrugada'] > 20].sort_values('madrugada', ascending=False)
-    for entity, row in noturnas.iterrows():
-        print(f"  {entity:30s} {row['madrugada']:.0f}% madrugada")
+    noturnas_df = noturnas[["madrugada"]].reset_index().rename(columns={"madrugada": "pct_madrugada"})
+    (noturnas_df.style
+        .format({"pct_madrugada": "{:.0f}%"})
+        .set_caption("Entities com >20% na madrugada")
+        .hide(axis="index"))
 ```
 
 ---
@@ -540,42 +620,54 @@ if 'madrugada' in dp_pct.columns:
 ```{python}
 #| label: anomalies
 
-print("=" * 70)
-print("ANOMALIAS E SURPRESAS — checklist para investigação qualitativa")
-print("=" * 70)
+display(Markdown("### ANOMALIAS E SURPRESAS — checklist para investigação qualitativa"))
 
 # 1. Entities mono-plataforma inesperadas
-print("\n1. ENTITIES EM UMA SÓ PLATAFORMA:")
 source_per_entity = merged.groupby('entity').source.nunique()
 mono = source_per_entity[source_per_entity == 1]
+mono_rows = []
 for entity in mono.index:
     src = merged[merged.entity == entity].source.iloc[0]
     n = len(merged[merged.entity == entity])
-    print(f"   {entity:30s} → só {src} ({n} convs)")
+    mono_rows.append({"entity": entity, "source": src, "n_convs": n})
+mono_df = pd.DataFrame(mono_rows)
+display(
+    mono_df.style
+    .format({"n_convs": "{:,}"})
+    .set_caption("1. Entities em uma só plataforma")
+    .hide(axis="index")
+)
 
 # 2. Conversas longas em plataformas "rápidas"
-print("\n2. CONVERSAS LONGAS EM PLATAFORMAS DE BUSCA (perplexity, notebooklm):")
 surprises = merged[
     (merged.source.isin(['perplexity', 'notebooklm'])) &
     (merged.message_count > 10)
-]
-for _, r in surprises.iterrows():
-    print(f"   {r.source:15s} | {r.message_count:3d} msgs | {str(r.title)[:50]}")
+][["source", "message_count", "title"]].copy()
+surprises["title"] = surprises["title"].astype(str).str.slice(0, 50)
+display(
+    surprises.style
+    .format({"message_count": "{:,}"})
+    .set_caption("2. Conversas longas em plataformas de busca (perplexity, notebooklm)")
+    .hide(axis="index")
+)
 
 # 3. Entities com word_ratio invertido (user > assistant)
-print("\n3. ENTITIES ONDE USUÁRIO ESCREVE MAIS QUE A AI (ratio < 1.5):")
-for _, r in entity_verb[entity_verb.ratio < 1.5].iterrows():
-    print(f"   {r.entity:30s} ratio={r.ratio:.2f} ({r.n:.0f} convs)")
+inv = entity_verb[entity_verb.ratio < 1.5][["entity", "ratio", "n"]].copy()
+display(
+    inv.style
+    .format({"ratio": "{:.2f}", "n": "{:,.0f}"})
+    .set_caption("3. Entities onde usuário escreve mais que a AI (ratio < 1.5)")
+    .hide(axis="index")
+)
 
 # 4. Topics que mudam de plataforma ao longo do tempo
-print("\n4. TOPICS COM MIGRAÇÃO TEMPORAL CLARA:")
-if len(cross_topics) > 0:
-    print(f"   (ver seção 2.2 — {len(cross_topics)} topics cross-platform)")
-else:
-    print("   Nenhum topic em 3+ plataformas")
+display(Markdown(
+    f"**4. Topics com migração temporal clara:** "
+    f"{f'ver seção 2.2 — {len(cross_topics)} topics cross-platform' if len(cross_topics) > 0 else 'nenhum topic em 3+ plataformas'}"
+))
 
 # 5. Gaps temporais por entity
-print("\n5. ENTITIES COM GAPS > 90 DIAS:")
+gap_rows = []
 for entity in entities_sorted:
     sub = merged[merged.entity == entity].sort_values('created_dt').reset_index(drop=True)
     if len(sub) < 5:
@@ -586,9 +678,20 @@ for entity in entities_sorted:
         gap_pos = diffs.idxmax()
         gap_date = sub.loc[gap_pos, 'created_dt']
         if pd.notna(gap_date):
-            print(f"   {entity:30s} gap de {max_gap:.0f} dias (retorno ~{gap_date:%b/%Y})")
+            gap_rows.append({
+                "entity": entity,
+                "max_gap_dias": int(max_gap),
+                "retorno_aprox": gap_date.strftime('%b/%Y'),
+            })
+gap_df = pd.DataFrame(gap_rows)
+display(
+    gap_df.style
+    .format({"max_gap_dias": "{:,}"})
+    .set_caption("5. Entities com gaps > 90 dias")
+    .hide(axis="index")
+)
 
-print("\n→ Cada item acima é candidato a deep-dive qualitativo.")
+Markdown("→ Cada item acima é candidato a deep-dive qualitativo.")
 ```
 
 ```{python}

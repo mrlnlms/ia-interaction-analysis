@@ -36,6 +36,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import matplotlib.pyplot as plt
 from scipy.stats import entropy
+from IPython.display import Markdown, display
 from src.db import DuckDBManager
 
 import os
@@ -79,9 +80,11 @@ SOURCE_COLORS = {
     'gemini_cli': '#0F9D58',
 }
 
-print(f"Conversas no universo human_ai: {len(convs):,}")
-print(f"Conversas com hierarquia (análise): {len(merged):,}")
-print(f"Mensagens carregadas: {len(msgs):,}")
+Markdown(
+    f"**Conversas no universo human_ai:** {len(convs):,}  \n"
+    f"**Conversas com hierarquia (análise):** {len(merged):,}  \n"
+    f"**Mensagens carregadas:** {len(msgs):,}"
+)
 ```
 
 ## Nota sobre cobertura {.callout-note}
@@ -101,11 +104,23 @@ gap_summary = gap.groupby('source').agg(
     max_msgs=('message_count', 'max')
 ).sort_values('conversas', ascending=False)
 
-print(f"Cobertura: {n_hier:,} de {n_human:,} conversas human_ai ({pct:.1f}%)")
-print(f"Gap: {n_gap} conversas sem hierarquia:\n")
-print(gap_summary.to_string())
-print(f"\nA maioria do gap são conversas descartadas no GT Lixo (nb 15) — ")
-print(f"vazias ou com conteúdo insuficiente. ~10 outliers com >20 msgs merecem revisão futura.")
+display(Markdown(
+    f"**Cobertura:** {n_hier:,} de {n_human:,} conversas human_ai ({pct:.1f}%)  \n"
+    f"**Gap:** {n_gap} conversas sem hierarquia"
+))
+
+gap_view = gap_summary.reset_index()
+display(
+    gap_view.style
+    .format({"conversas": "{:,}", "mediana_msgs": "{:,.0f}", "max_msgs": "{:,.0f}"})
+    .set_caption("Gap por source")
+    .hide(axis="index")
+)
+
+Markdown(
+    "A maioria do gap são conversas descartadas no GT Lixo (nb 15) — "
+    "vazias ou com conteúdo insuficiente. ~10 outliers com >20 msgs merecem revisão futura."
+)
 ```
 
 ---
@@ -147,11 +162,27 @@ gini_vals = np.sort(entity_counts.values)
 n = len(gini_vals)
 gini = (2 * np.sum((np.arange(1, n+1)) * gini_vals) - (n + 1) * np.sum(gini_vals)) / (n * np.sum(gini_vals))
 
-print(f"\nTop 3 entities concentram {top3_pct:.1f}% das conversas:")
-for name, val in top3.items():
-    print(f"  {name}: {val} ({val/total*100:.1f}%)")
-print(f"\nGini index: {gini:.3f} (0=perfeita igualdade, 1=total concentração)")
-print(f"→ Distribuição {'muito desigual' if gini > 0.5 else 'moderadamente desigual' if gini > 0.3 else 'relativamente equilibrada'}.")
+top3_df = pd.DataFrame({
+    "entity": top3.index,
+    "conversas": top3.values,
+    "pct": (top3.values / total * 100),
+})
+display(
+    top3_df.style
+    .format({"conversas": "{:,}", "pct": "{:.1f}%"})
+    .set_caption(f"Top 3 entities (concentram {top3_pct:.1f}% das conversas)")
+    .hide(axis="index")
+)
+
+dist_label = (
+    "muito desigual" if gini > 0.5
+    else "moderadamente desigual" if gini > 0.3
+    else "relativamente equilibrada"
+)
+Markdown(
+    f"**Gini index:** {gini:.3f} (0=perfeita igualdade, 1=total concentração)  \n"
+    f"→ Distribuição **{dist_label}**."
+)
 ```
 
 ## 1.2 Source × Entity
@@ -177,13 +208,20 @@ fig.update_layout(height=600, margin=dict(l=200))
 fig.show()
 
 # Dominância: pra cada entity, qual source tem mais?
-print("\nDominância por entity (source com mais conversas):")
+dom_rows = []
 for entity in cross.index:
     row = cross.loc[entity]
-    dominant = row.idxmax()
-    pct = row.max() / row.sum() * 100
-    n_sources = (row > 0).sum()
-    print(f"  {entity:30s} → {dominant:15s} ({pct:.0f}%, presente em {n_sources} sources)")
+    dom_rows.append({
+        "entity": entity,
+        "source_dominante": row.idxmax(),
+        "pct_dominante": row.max() / row.sum() * 100,
+        "n_sources": int((row > 0).sum()),
+    })
+dom_df = pd.DataFrame(dom_rows)
+(dom_df.style
+    .format({"pct_dominante": "{:.0f}%", "n_sources": "{:,}"})
+    .set_caption("Dominância por entity (source com mais conversas)")
+    .hide(axis="index"))
 ```
 
 ## 1.3 Timeline temporal de entities
@@ -210,15 +248,22 @@ fig.update_layout(height=500, hovermode='x unified')
 fig.show()
 
 # Primeira e última aparição
-print("\nPeríodo de atividade por entity:")
 entity_periods = merged.groupby('entity').created_at.agg(['min', 'max'])
 entity_periods = entity_periods.sort_values('min')
+
+period_rows = []
 for entity, row in entity_periods.iterrows():
     s = pd.to_datetime(row['min'])
     e = pd.to_datetime(row['max'])
-    start = s.strftime('%b/%Y') if pd.notna(s) else '?'
-    end = e.strftime('%b/%Y') if pd.notna(e) else '?'
-    print(f"  {entity:30s} {start} → {end}")
+    period_rows.append({
+        "entity": entity,
+        "primeira": s.strftime('%b/%Y') if pd.notna(s) else '?',
+        "ultima": e.strftime('%b/%Y') if pd.notna(e) else '?',
+    })
+period_df = pd.DataFrame(period_rows)
+(period_df.style
+    .set_caption("Período de atividade por entity")
+    .hide(axis="index"))
 ```
 
 ## 1.4 Dispersão: entities concentradas vs distribuídas
@@ -258,13 +303,19 @@ fig = px.scatter(
 fig.update_layout(height=500, margin=dict(l=200))
 fig.show()
 
-print("Entities mais concentradas (< 0.3 entropia norm):")
-for _, r in disp_df[disp_df.entropy_norm < 0.3].iterrows():
-    print(f"  {r.entity:30s} → {r.dominant_pct:.0f}% em {r.dominant_source} ({r.n_sources} sources)")
+conc = disp_df[disp_df.entropy_norm < 0.3][["entity", "dominant_source", "dominant_pct", "n_sources"]].copy()
+display(
+    conc.style
+    .format({"dominant_pct": "{:.0f}%", "n_sources": "{:,}"})
+    .set_caption("Entities mais concentradas (entropia norm. < 0.3)")
+    .hide(axis="index")
+)
 
-print("\nEntities mais distribuídas (> 0.7 entropia norm):")
-for _, r in disp_df[disp_df.entropy_norm > 0.7].iterrows():
-    print(f"  {r.entity:30s} → spread across {r.n_sources} sources (dominant: {r.dominant_pct:.0f}%)")
+spread = disp_df[disp_df.entropy_norm > 0.7][["entity", "n_sources", "dominant_source", "dominant_pct"]].copy()
+(spread.style
+    .format({"dominant_pct": "{:.0f}%", "n_sources": "{:,}"})
+    .set_caption("Entities mais distribuídas (entropia norm. > 0.7)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -280,8 +331,10 @@ topics_merged = topics.merge(
     on='conversation_id',
     how='inner'
 )
-print(f"Topic assignments com hierarquia: {len(topics_merged):,}")
-print(f"Conversas com topics: {topics_merged.conversation_id.nunique():,}")
+Markdown(
+    f"**Topic assignments com hierarquia:** {len(topics_merged):,}  \n"
+    f"**Conversas com topics:** {topics_merged.conversation_id.nunique():,}"
+)
 ```
 
 ## 2.1 Frequência de topics
@@ -321,12 +374,21 @@ fig.update_layout(
 )
 fig.show()
 
-print(f"\nTotal de topics distintos usados: {len(topic_freq)}")
-print(f"Conversas com primary topic: {primary.conversation_id.nunique():,}")
-print(f"Conversas com secondary topic: {secondary.conversation_id.nunique():,}")
-print(f"\nTop 5 topics:")
-for topic, row in topic_freq.head(5).iterrows():
-    print(f"  {topic:40s} → {row['total']:3.0f} convs (primary: {row.get('primary',0):.0f}, secondary: {row.get('secondary',0):.0f})")
+display(Markdown(
+    f"**Total de topics distintos usados:** {len(topic_freq)}  \n"
+    f"**Conversas com primary topic:** {primary.conversation_id.nunique():,}  \n"
+    f"**Conversas com secondary topic:** {secondary.conversation_id.nunique():,}"
+))
+
+top5 = topic_freq.head(5).reset_index().rename(columns={"index": "topic"})
+for col in ("primary", "secondary"):
+    if col not in top5.columns:
+        top5[col] = 0
+top5 = top5[["topic", "total", "primary", "secondary"]]
+(top5.style
+    .format({"total": "{:,.0f}", "primary": "{:,.0f}", "secondary": "{:,.0f}"})
+    .set_caption("Top 5 topics")
+    .hide(axis="index"))
 ```
 
 ## 2.2 Co-ocorrência primary + secondary
@@ -343,11 +405,18 @@ pair_counts = pairs.groupby(['primary_topic', 'secondary_topic']).conversation_i
 pair_counts.columns = ['primary', 'secondary', 'count']
 pair_counts = pair_counts.sort_values('count', ascending=False)
 
-print(f"Conversas com par primary+secondary: {pairs.conversation_id.nunique():,}")
-print(f"Pares únicos: {len(pair_counts)}")
-print(f"\nTop 20 co-ocorrências:")
-for _, r in pair_counts.head(20).iterrows():
-    print(f"  {r['count']:3d}× | {r['primary']:35s} + {r['secondary']}")
+display(Markdown(
+    f"**Conversas com par primary+secondary:** {pairs.conversation_id.nunique():,}  \n"
+    f"**Pares únicos:** {len(pair_counts)}"
+))
+
+top_pairs = pair_counts.head(20).rename(columns={"count": "n"})
+display(
+    top_pairs.style
+    .format({"n": "{:,}"})
+    .set_caption("Top 20 co-ocorrências primary + secondary")
+    .hide(axis="index")
+)
 
 # Heatmap dos top 15 primary × top 15 secondary
 top_pri = pair_counts.groupby('primary')['count'].sum().nlargest(12).index
@@ -393,8 +462,10 @@ fig = px.imshow(
 fig.update_layout(height=550, margin=dict(l=250))
 fig.show()
 
-print("Leitura: cada coluna mostra o 'DNA temático' de uma plataforma.")
-print("Valores altos = essa plataforma é proporcionalmente mais usada pra esse tema.")
+Markdown(
+    "**Leitura:** cada coluna mostra o 'DNA temático' de uma plataforma. "
+    "Valores altos = essa plataforma é proporcionalmente mais usada pra esse tema."
+)
 ```
 
 ---
@@ -418,10 +489,16 @@ msgs_with_source = msgs_h.merge(
     on='conversation_id', how='left'
 )
 
-print(f"Mensagens no universo: {len(msgs_h):,}")
-print(f"  Human: {len(msgs_human):,} ({len(msgs_human)/len(msgs_h)*100:.1f}%)")
-print(f"  Assistant: {len(msgs_assistant):,} ({len(msgs_assistant)/len(msgs_h)*100:.1f}%)")
-print(f"  Outros roles: {len(msgs_h) - len(msgs_human) - len(msgs_assistant):,}")
+role_rows = pd.DataFrame([
+    {"role": "Human", "n": len(msgs_human), "pct": len(msgs_human)/len(msgs_h)*100},
+    {"role": "Assistant", "n": len(msgs_assistant), "pct": len(msgs_assistant)/len(msgs_h)*100},
+    {"role": "Outros roles", "n": len(msgs_h) - len(msgs_human) - len(msgs_assistant),
+     "pct": (len(msgs_h) - len(msgs_human) - len(msgs_assistant)) / len(msgs_h) * 100},
+])
+(role_rows.style
+    .format({"n": "{:,}", "pct": "{:.1f}%"})
+    .set_caption(f"Mensagens no universo (total {len(msgs_h):,})")
+    .hide(axis="index"))
 ```
 
 ## 3.1 Distribuição de word_count por role
@@ -450,13 +527,23 @@ fig.update_layout(height=450, showlegend=False)
 fig.show()
 
 # Stats por role
-print("Estatísticas de word_count:")
+stat_rows = []
 for role_name, role_data in [('User', msgs_with_source[msgs_with_source.role == 'user']),
                               ('Assistant', msgs_with_source[msgs_with_source.role == 'assistant'])]:
     wc = role_data.word_count_safe
-    print(f"\n  {role_name}:")
-    print(f"    N={len(wc):,} | mean={wc.mean():.0f} | median={wc.median():.0f} | std={wc.std():.0f}")
-    print(f"    min={wc.min():.0f} | Q1={wc.quantile(0.25):.0f} | Q3={wc.quantile(0.75):.0f} | max={wc.max():.0f}")
+    stat_rows.append({
+        "role": role_name,
+        "N": len(wc),
+        "mean": wc.mean(), "median": wc.median(), "std": wc.std(),
+        "min": wc.min(), "Q1": wc.quantile(0.25),
+        "Q3": wc.quantile(0.75), "max": wc.max(),
+    })
+stats_df = pd.DataFrame(stat_rows)
+(stats_df.style
+    .format({"N": "{:,}", "mean": "{:,.0f}", "median": "{:,.0f}", "std": "{:,.0f}",
+             "min": "{:,.0f}", "Q1": "{:,.0f}", "Q3": "{:,.0f}", "max": "{:,.0f}"})
+    .set_caption("Estatísticas de word_count por role")
+    .hide(axis="index"))
 ```
 
 ## 3.2 Word count por role × source
@@ -506,11 +593,13 @@ fig.update_layout(height=450)
 fig.show()
 
 # Stats por source
-print("Message count por conversa, por source:")
 mc_stats = merged.groupby('source').message_count.describe()[['count', 'mean', '50%', 'max']]
 mc_stats.columns = ['N', 'Mean', 'Median', 'Max']
-mc_stats = mc_stats.sort_values('N', ascending=False)
-print(mc_stats.to_string(float_format='{:.0f}'.format))
+mc_stats = mc_stats.sort_values('N', ascending=False).reset_index()
+(mc_stats.style
+    .format({"N": "{:,.0f}", "Mean": "{:,.0f}", "Median": "{:,.0f}", "Max": "{:,.0f}"})
+    .set_caption("Message count por conversa, por source")
+    .hide(axis="index"))
 ```
 
 ## 3.4 Message count por entity
@@ -537,13 +626,15 @@ fig = px.bar(
 fig.update_layout(height=500, margin=dict(l=200), coloraxis_colorbar_title='Média msgs/conv')
 fig.show()
 
-print("Insights:")
-densest = entity_msg_stats.sort_values('mean_msgs', ascending=False).head(3)
-for entity, row in densest.iterrows():
-    print(f"  {entity}: {row.mean_msgs:.0f} msgs/conv em média (conversas mais densas)")
-lightest = entity_msg_stats.sort_values('mean_msgs').head(3)
-for entity, row in lightest.iterrows():
-    print(f"  {entity}: {row.mean_msgs:.0f} msgs/conv em média (interações mais curtas)")
+densest = entity_msg_stats.sort_values('mean_msgs', ascending=False).head(3).reset_index()
+densest = densest[["entity", "mean_msgs"]].assign(tipo="mais densa")
+lightest = entity_msg_stats.sort_values('mean_msgs').head(3).reset_index()
+lightest = lightest[["entity", "mean_msgs"]].assign(tipo="mais curta")
+insights_df = pd.concat([densest, lightest], ignore_index=True)
+(insights_df.style
+    .format({"mean_msgs": "{:,.0f}"})
+    .set_caption("Entities com conversas mais densas vs mais curtas")
+    .hide(axis="index"))
 ```
 
 ## 3.5 Proporção human/assistant em words por plataforma
@@ -589,10 +680,13 @@ fig.update_layout(
 )
 fig.show()
 
-print("Ratio assistant/human (>1 = AI fala mais):")
-for source, row in word_totals.dropna(subset=['ratio']).sort_values('ratio', ascending=False).iterrows():
-    bar = '█' * int(min(row['ratio'], 20))
-    print(f"  {source:15s} {row['ratio']:5.1f}× {bar}")
+ratio_view = word_totals.dropna(subset=['ratio']).sort_values('ratio', ascending=False).reset_index()
+ratio_view = ratio_view[["source", "ratio"]]
+(ratio_view.style
+    .format({"ratio": "{:.1f}×"})
+    .bar(subset=["ratio"], color="#F97316")
+    .set_caption("Ratio assistant/human por source (>1 = AI fala mais)")
+    .hide(axis="index"))
 ```
 
 ---
@@ -602,15 +696,17 @@ for source, row in word_totals.dropna(subset=['ratio']).sort_values('ratio', asc
 ```{python}
 #| label: summary
 
-print("=" * 70)
-print("RESUMO — Descriptive Quantitizing")
-print("=" * 70)
-print(f"\nUniverso: {n_hier:,} conversas categorizadas ({pct:.1f}% do human_ai)")
-print(f"Mensagens: {len(msgs_h):,}")
-print(f"Entities: {merged.entity.nunique()}")
-print(f"Topics distintos: {len(topic_freq)}")
-print(f"\n→ Ver cada seção acima para achados específicos.")
-print(f"→ Próximo passo: 02-exploratory-quantitizing.qmd (MCA, clusters, eras temporais)")
+Markdown(f"""
+### RESUMO — Descriptive Quantitizing
+
+- **Universo:** {n_hier:,} conversas categorizadas ({pct:.1f}% do human_ai)
+- **Mensagens:** {len(msgs_h):,}
+- **Entities:** {merged.entity.nunique()}
+- **Topics distintos:** {len(topic_freq)}
+
+→ Ver cada seção acima para achados específicos.
+→ Próximo passo: `02-exploratory-quantitizing.qmd` (MCA, clusters, eras temporais)
+""")
 ```
 
 ```{python}
