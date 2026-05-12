@@ -180,6 +180,18 @@ Notebooks originais que liam JSON raw. Substituidos pelo data-profile. Preservad
 
 `data/curated/` eh o trabalho ativo deste projeto. NUNCA deve ser deletado ou sobrescrito por nada. `dvc update` em processed/unified nao toca em curated (paths separados), mas atencao a scripts que processem unified e cuspam output em curated — sempre LER de unified, MERGEAR no que ja existe em curated.
 
+## Itens pendentes de revisao (gitignored ate decisao)
+
+Arquivos/pastas que entraram no working tree mas ainda nao foram triados. Estao no `.gitignore` pra manter o repo limpo. **Nao deletar.** Quando der tempo, decidir destino (committar, mover pra outro lugar, ou descartar).
+
+| Item | Tipo | Observacao |
+|---|---|---|
+| `Claude files & resources/` | pasta | 5 subpastas: Claude Errors, Claude Insights, Claude Skills, IA user-profile (Me), yt-nblm-skill |
+| `plans/` | pasta | 61 arquivos `.md` (planos antigos jan-fev/2026), pode ser scratch ou material util |
+| `README_public.md` | arquivo | 19KB, criado 25/abr/2026 — versao publica do README? |
+| `docs/research/Screen Recording 2026-04-27 at 22.36.55.mov` | arquivo | 7.6MB, gravacao de tela 27/abr — provavelmente relacionada a algum achado de pesquisa |
+| `scripts/generate_usp_provas_md.py` | modified | +25/-1 linhas nao commitadas — revisar diff antes de decidir |
+
 ## Conventions
 
 - Commits: conventional commits em portugues via `~/.claude/scripts/commit.sh`.

@@ -50,3 +50,9 @@ data/_backups/
 # Diretorios locais (scratch, material pendente)
 local/
 .claude/
+
+# Pendentes de revisao (ver CLAUDE.md secao "Itens pendentes de revisao")
+Claude files & resources/
+plans/
+README_public.md
+docs/research/Screen Recording 2026-04-27 at 22.36.55.mov
