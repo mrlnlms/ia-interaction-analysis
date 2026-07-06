@@ -11,7 +11,7 @@ import re
 import shutil
 from pathlib import Path
 
-RAW = Path("/Users/mosx/Desktop/AI Interaction Analysis/data/raw/Claude Data 2026-04-24T11-28")
+RAW = Path("/Users/mosx/Desktop/multi-ai-session-data-extractor/data/raw/Claude.ai")
 CLASSES = Path("/Users/mosx/Desktop/Data Science & Analytics/classes")
 ASSETS_SRC = RAW / "assets"
 STAGING = Path.home() / "Desktop" / "provas"
@@ -362,6 +362,30 @@ CHAT_PROVAS = [
         "realizada": "15/04/2026", "nota": "9/10",
         "conv": "d6e83af7-4b0b-46a8-beee-a48ec217408a", "chat_title": "Prova de estatística",
         "seq_start": 59, "seq_end": 82,
+    },
+    {
+        "filename": "2026-04-24-multinivel-ii.md",
+        "dest_pasta": "04 - Supervised Machine Learning - Luiz Paulo Fávero/04 - Modelagem Multinível/2026-04-14 Supervised Machine Learning Modelagem Multinível II",
+        "nome": "Avaliação de Supervised Machine Learning: Modelagem Multinível II",
+        "realizada": "24/04/2026", "nota": "10/10",
+        "conv": "2863e21f-ba6f-485a-85cf-d5e1a7818561", "chat_title": "Prova de machine learning multinível",
+        "seq_start": 0, "seq_end": 25,
+    },
+    {
+        "filename": "2026-05-11-big-data-i.md",
+        "dest_pasta": "05 - Big Data/2026-04-24 Big Data e Deployment de Modelos I - Helder Prado Santos",
+        "nome": "Avaliação de Big Data e Deployment de Modelos I",
+        "realizada": "11/05/2026", "nota": "10/10",
+        "conv": "7c80f65f-630f-4bab-8936-a8ed132473ca", "chat_title": "Prova de Big Data e Deployment de Modelos",
+        "seq_start": 0, "seq_end": 23,
+    },
+    {
+        "filename": "2026-05-11-big-data-ii.md",
+        "dest_pasta": "05 - Big Data/2026-04-28 Big Data e Deployment de Modelos II - Helder Prado Santos",
+        "nome": "Avaliação de Big Data e Deployment de Modelos II",
+        "realizada": "11/05/2026", "nota": "10/10",
+        "conv": "7c80f65f-630f-4bab-8936-a8ed132473ca", "chat_title": "Prova de Big Data e Deployment de Modelos",
+        "seq_start": 24, "seq_end": 47,
     },
 ]
 

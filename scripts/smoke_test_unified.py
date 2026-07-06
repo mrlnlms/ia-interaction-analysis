@@ -58,7 +58,7 @@ SCHEMA: dict[str, dict[str, str]] = {
         "created_at": "TIMESTAMP",
         "account": "VARCHAR",
         "token_count": "DOUBLE",
-        "word_count": "BIGINT",
+        "word_count": "DOUBLE",
         "attachment_names": "VARCHAR",
         "content_types": "VARCHAR",
         "thinking": "VARCHAR",

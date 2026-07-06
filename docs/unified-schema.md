@@ -61,7 +61,7 @@ Fonte: `data/unified/` (frozen, importado do filho `multi-ai-session-data-extrac
 | `created_at` | TIMESTAMP (BRT naive) | YES | ChatGPT: ~4.46% null em system hidden msgs |
 | `account` | VARCHAR | YES | |
 | `token_count` | DOUBLE | YES | |
-| `word_count` | BIGINT | YES | preenchido em todas |
+| `word_count` | DOUBLE | YES | preenchido em todas |
 | `attachment_names` | VARCHAR | YES | csv de paths (`_images/...png,_images/...jpg`) — claude_code: 781 msgs com refs em `data/raw/Claude Code/_images/` (importado via subpath) |
 | `content_types` | VARCHAR | YES | csv tipos de bloco (text, image, tool_use, tool_result, etc) |
 | `thinking` | VARCHAR | YES | extended thinking (Claude) |

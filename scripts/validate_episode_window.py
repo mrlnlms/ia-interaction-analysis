@@ -5,9 +5,13 @@ Uso: python scripts/validate_episode_window.py
 Output: tabela comparativa no terminal + CSV em data/unified/episode_window_validation.csv
 """
 
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 from src.features.episode_id import compute_episodes
 

@@ -1,0 +1,13 @@
+# Fluxo completo para atualizar e processar os dados
+
+# 1. Ativar o ambiente virtual
+source .venv/bin/activate
+
+# 2. Atualizar dados vindo do projeto "filho" via GDrive
+dvc update data/processed.dvc data/unified.dvc
+
+# 3. Validar se o schema e integridade estao ok
+python scripts/smoke_test_unified.py
+
+# 4. Rodar o enrichment de episode_id (comparative prompting)
+python scripts/run_enrichment.py
